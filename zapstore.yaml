@@ -14,6 +14,9 @@ description: |
   - Multi-language UI (10 languages) + Fold/tablet side-by-side split layout
   - System-wide text selection integration (highlight text in any app -> Perfect Offline Translator)
   - Optional private LAN mode to offload to your own Linux PC (public cloud blocked)
+
+  Supported languages (55 production languages):
+  Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, Traditional), Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French (France, Canada), German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Korean, Latvian, Lithuanian, Malayalam, Marathi, Norwegian, Persian, Polish, Portuguese (Europe, Brazil), Punjabi, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish (Spain, Mexico), Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
 icon: ./assets/icon.png
 license: MIT
 tags:
