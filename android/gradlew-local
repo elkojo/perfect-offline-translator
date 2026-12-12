@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export JAVA_HOME="${JAVA_HOME:-/home/wilder/.gradle/jdks/jetbrains_s_r_o_-21-amd64-linux.2}"
+export ANDROID_HOME="${ANDROID_HOME:-/home/wilder/Android/Sdk}"
+GRADLE_BIN="/home/wilder/.gradle/wrapper/dists/gradle-9.1.0-all/7wzd0jkjit61aq2p43wpjgij9/gradle-9.1.0/bin/gradle"
+cd "$(dirname "$0")"
+exec "$GRADLE_BIN" "$@"

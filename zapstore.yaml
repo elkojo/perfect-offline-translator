@@ -1,0 +1,27 @@
+repository: https://github.com/wilderko/perfect-offline-translator
+name: Perfect Offline Translator
+summary: 100% offline context-aware AI translator (55 languages, .odt/.docx, glossary, on-device GGUF)
+description: |
+  Perfect Offline Translator is a privacy-first, 100% offline context-aware neural translator for Android and Linux.
+  Unlike word-for-word offline dictionaries, it runs modern on-device GGUF models (TranslateGemma 12B/4B, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration — understanding idioms, tone, formality, domain context, and custom glossaries completely offline, even in Airplane Mode.
+
+  Highlights:
+  - 55 production languages with offline auto-detection
+  - Automatic hardware benchmark selects the optimal memory-safe model for your phone (TranslateGemma 4B i1-Q6_K for 12-16 GB flagships, 4B i1-Q4_K_M for mid-range, Qwen3.5 2B for older phones)
+  - Background resumable downloads that continue even when the screen is locked
+  - Offline .odt and .docx document translation preserving styles, tables, and images
+  - Tone/Formality presets, custom context guidance, terminology glossary, code/URL protection, and alternatives/idiom nuances
+  - Multi-language UI (10 languages) + Fold/tablet side-by-side split layout
+  - System-wide text selection integration (highlight text in any app -> Perfect Offline Translator)
+  - Optional private LAN mode to offload to your own Linux PC (public cloud blocked)
+icon: ./assets/icon.png
+license: MIT
+tags:
+  - translator
+  - offline
+  - ai
+  - privacy
+  - llm
+  - productivity
+match: '.*arm64-v8a.*\.apk$'
+release_notes: ./CHANGELOG.md

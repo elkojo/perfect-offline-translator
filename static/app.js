@@ -1,0 +1,1159 @@
+(() => {
+  "use strict";
+
+  const I18N = {
+    sk: {
+      tagline: "Kontextový Offline Prekladač",
+      tab_text: "Text",
+      tab_documents: "Dokumenty",
+      tab_glossary: "Glosár",
+      tab_history: "História",
+      tab_models: "Modely",
+      tone_label: "Tón:",
+      preserve_code: "Zachovať kód / URL",
+      context_btn: "Kontext",
+      context_title: "Kontext a inštrukcie pre preklad",
+      context_hint: "Pomôž modelu pochopiť situáciu, cieľovú skupinu, pohlavie hovoriaceho alebo odbor.",
+      save_preset: "+ Uložiť profil",
+      clear: "Vymazať",
+      paste: "Vložiť",
+      stop: "Zastaviť",
+      translate_btn: "Preložiť",
+      output_placeholder: "Tu sa zobrazí kontextový preklad v reálnom čase...",
+      ready_status: "Pripravený (100% lokálne)",
+      alternatives_btn: "Alternatívy a nuansy",
+      copy: "Kopírovať",
+      alt_title: "Alternatívne formulácie a kontextové nuansy",
+      alt_sub: "Kliknutím na alternatívu ju prevezmete ako hlavný preklad.",
+      alt_loading: "Analyzujem kontext, idiómy a alternatívy lokálne...",
+      alt_list_heading: "Alternatívne preklady",
+      nuances_heading: "Vysvetlenie kontextu a idiómov",
+      doc_title: "Offline preklad dokumentov",
+      doc_sub: "Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf, .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
+      doc_uses_current: "Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu:",
+      drop_prompt: "Pretiahnite súbor sem alebo kliknite pre výber",
+      choose_file: "Vybrať súbor",
+      translate_doc_btn: "Preložiť dokument",
+      doc_done: "Dokument je preložený",
+      download_doc: "Stiahnuť preložený súbor",
+      glossary_title: "Slovník pojmov (Glosár)",
+      glossary_sub: "Vynúťte presný preklad odborných výrazov, firemných názvov alebo terminológie — rovnako ako v DeepL Glossary.",
+      import_csv: "Import CSV",
+      export_csv: "Export CSV",
+      add_term: "+ Pridať",
+      run_import: "Importovať riadky",
+      col_active: "Aktívne",
+      col_pair: "Jazyky",
+      col_source: "Zdrojový pojem",
+      col_target: "Cieľový pojem",
+      col_note: "Poznámka",
+      history_title: "Lokálna história a Pamäť prekladov",
+      fav_only: "Len obľúbené ★",
+      clear_tm: "Vyčistiť TM cache",
+      clear_history: "Vyčistiť históriu",
+      models_title: "Lokálne offline modely (Ollama)",
+      models_sub: "LinguaLocal prísne blokuje cloudové modely (:cloud) a spúšťa preklad výhradne lokálne na vašom hardvéri.",
+      refresh: "Obnoviť zoznam",
+      installed_models: "Nainštalované modely",
+      recommended_models: "Odporúčané offline prekladové modely",
+      pull_note: "Jednorazové stiahnutie modelu vyžaduje internet; po stiahnutí funguje model 100% offline natrvalo.",
+      auto_detect: "Rozpoznať jazyk",
+      any_lang: "Všetky (*)",
+      chars: "znakov",
+      words: "slov",
+      copied: "Preklad skopírovaný do schránky",
+      translating: "Prekladám lokálne...",
+      cached_hit: "⚡ Pamäť prekladov",
+      use_model: "Použiť model",
+      active_model: "Aktívny",
+      download_model: "Stiahnuť do Ollamy",
+      installed: "Nainštalovaný",
+      blocked_cloud: "Blokovaný (Cloud)",
+      embedding_only: "Embedding (nie preklad)",
+      dedicated_mt: "Špecializovaný prekladač",
+      context_llm: "Kontextový LLM",
+    },
+    en: {
+      tagline: "Context-Aware Offline Translator",
+      tab_text: "Text",
+      tab_documents: "Documents",
+      tab_glossary: "Glossary",
+      tab_history: "History",
+      tab_models: "Models",
+      tone_label: "Tone:",
+      preserve_code: "Preserve code / URLs",
+      context_btn: "Context",
+      context_title: "Translation Context & Guidance",
+      context_hint: "Help the model understand the domain, audience, speaker gender, or situation.",
+      save_preset: "+ Save preset",
+      clear: "Clear",
+      paste: "Paste",
+      stop: "Stop",
+      translate_btn: "Translate",
+      output_placeholder: "Context-aware translation will stream here in real time...",
+      ready_status: "Ready (100% local)",
+      alternatives_btn: "Alternatives & nuances",
+      copy: "Copy",
+      alt_title: "Alternative Phrasings & Contextual Nuances",
+      alt_sub: "Click any alternative to adopt it as the main translation.",
+      alt_loading: "Analyzing context, idioms, and alternatives locally...",
+      alt_list_heading: "Alternative translations",
+      nuances_heading: "Contextual & idiomatic notes",
+      doc_title: "Offline Document Translation",
+      doc_sub: "Supports .docx & .odt (preserves styles & tables), .pdf, .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
+      doc_uses_current: "Uses your currently selected languages, tone, context, glossary, and model:",
+      drop_prompt: "Drag & drop a file here or click to browse",
+      choose_file: "Choose file",
+      translate_doc_btn: "Translate document",
+      doc_done: "Document translated",
+      download_doc: "Download translated file",
+      glossary_title: "Terminology Glossary",
+      glossary_sub: "Enforce exact translations for technical terms, product names, or domain vocabulary — just like DeepL Glossary.",
+      import_csv: "Import CSV",
+      export_csv: "Export CSV",
+      add_term: "+ Add",
+      run_import: "Import rows",
+      col_active: "Active",
+      col_pair: "Languages",
+      col_source: "Source term",
+      col_target: "Target term",
+      col_note: "Note",
+      history_title: "Local History & Translation Memory",
+      fav_only: "Favorites only ★",
+      clear_tm: "Clear TM cache",
+      clear_history: "Clear history",
+      models_title: "Local Offline Models (Ollama)",
+      models_sub: "LinguaLocal strictly blocks cloud-routed models (:cloud) and runs exclusively on your local hardware.",
+      refresh: "Refresh",
+      installed_models: "Installed models",
+      recommended_models: "Recommended offline translation models",
+      pull_note: "One-time weight download requires internet; once downloaded, models run 100% offline permanently.",
+      auto_detect: "Auto-detect",
+      any_lang: "Any (*)",
+      chars: "chars",
+      words: "words",
+      copied: "Copied translation to clipboard",
+      translating: "Translating locally...",
+      cached_hit: "⚡ Translation Memory",
+      use_model: "Use model",
+      active_model: "Active",
+      download_model: "Pull into Ollama",
+      installed: "Installed",
+      blocked_cloud: "Blocked (Cloud)",
+      embedding_only: "Embedding only",
+      dedicated_mt: "Dedicated MT",
+      context_llm: "Context LLM",
+    },
+  };
+
+  const state = {
+    uiLang: localStorage.getItem("ll_ui_lang") || ((navigator.language || "en").toLowerCase().startsWith("sk") ? "sk" : "en"),
+    theme: localStorage.getItem("ll_theme") || "light",
+    languages: [],
+    tones: [],
+    presets: [],
+    models: [],
+    recommendedModels: [],
+    selectedModel: localStorage.getItem("ll_model") || "",
+    lastResult: null,
+    detectedLang: null,
+    abortCtrl: null,
+    selectedDocFile: null,
+    detectTimer: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function t(key) {
+    return (I18N[state.uiLang] && I18N[state.uiLang][key]) || I18N.sk[key] || key;
+  }
+
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.add("hidden"), 2800);
+  }
+
+  function showBanner(msg) {
+    const el = $("alert-banner");
+    if (!msg) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme;
+    localStorage.setItem("ll_theme", theme);
+    document.documentElement.setAttribute("data-theme", theme);
+    $("theme-icon-moon").classList.toggle("hidden", theme === "dark");
+    $("theme-icon-sun").classList.toggle("hidden", theme !== "dark");
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.uiLang;
+    $("ui-lang-btn").textContent = state.uiLang.toUpperCase();
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      el.textContent = t(k);
+    });
+    populateLanguages();
+    populateTones();
+    updateCounts();
+    renderModels();
+    updateDocSummary();
+  }
+
+  function langLabel(lang) {
+    return state.uiLang === "sk" ? lang.name_sk : lang.name_en;
+  }
+
+  function populateLanguages() {
+    const srcSel = $("source-lang");
+    const tgtSel = $("target-lang");
+    const gSrc = $("gloss-src-lang");
+    const gTgt = $("gloss-tgt-lang");
+    const prevSrc = srcSel.value || localStorage.getItem("ll_src_lang") || "auto";
+    const prevTgt = tgtSel.value || localStorage.getItem("ll_tgt_lang") || "en";
+    const prevGSrc = gSrc.value || "*";
+    const prevGTgt = gTgt.value || "*";
+
+    srcSel.innerHTML = `<option value="auto">✦ ${t("auto_detect")}</option>`;
+    tgtSel.innerHTML = "";
+    gSrc.innerHTML = `<option value="*">${t("any_lang")}</option>`;
+    gTgt.innerHTML = `<option value="*">${t("any_lang")}</option>`;
+
+    state.languages.forEach((l) => {
+      const lbl = langLabel(l);
+      srcSel.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl}</option>`);
+      tgtSel.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl}</option>`);
+      gSrc.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl} (${l.code})</option>`);
+      gTgt.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl} (${l.code})</option>`);
+    });
+
+    srcSel.value = prevSrc;
+    tgtSel.value = prevTgt;
+    gSrc.value = prevGSrc;
+    gTgt.value = prevGTgt;
+  }
+
+  function populateTones() {
+    const sel = $("tone-select");
+    const prev = sel.value || localStorage.getItem("ll_tone") || "neutral";
+    sel.innerHTML = "";
+    state.tones.forEach((tone) => {
+      const label = state.uiLang === "sk" ? tone.label_sk : tone.label_en;
+      sel.insertAdjacentHTML("beforeend", `<option value="${tone.id}">${label}</option>`);
+    });
+    sel.value = prev;
+  }
+
+  function populateModelPicker() {
+    const sel = $("model-select");
+    const usable = state.models.filter((m) => m.usable);
+    sel.innerHTML = "";
+    if (usable.length === 0) {
+      sel.innerHTML = `<option value="">(Žiadny lokálny model)</option>`;
+      return;
+    }
+    usable.forEach((m) => {
+      const tag = m.is_translation_specialized ? "⚡ " : "";
+      sel.insertAdjacentHTML(
+        "beforeend",
+        `<option value="${m.name}">${tag}${m.name} (${m.size_gb} GB)</option>`
+      );
+    });
+    if (usable.some((m) => m.name === state.selectedModel)) {
+      sel.value = state.selectedModel;
+    } else {
+      state.selectedModel = usable[0].name;
+      sel.value = state.selectedModel;
+    }
+    localStorage.setItem("ll_model", state.selectedModel);
+  }
+
+  function renderPresets() {
+    const wrap = $("preset-chips");
+    wrap.innerHTML = "";
+    state.presets.forEach((p) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip";
+      btn.textContent = p.name;
+      btn.title = p.context_note;
+      btn.addEventListener("click", () => {
+        $("context-note-input").value = p.context_note;
+        $("tone-select").value = p.tone;
+        updateContextDot();
+        updateDocSummary();
+        showToast(`Profil: ${p.name}`);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function updateContextDot() {
+    const hasCtx = $("context-note-input").value.trim().length > 0;
+    $("context-active-dot").classList.toggle("hidden", !hasCtx);
+  }
+
+  function updateCounts() {
+    const txt = $("source-text").value;
+    const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+    $("char-count").textContent = `${txt.length} ${t("chars")}`;
+    $("word-count").textContent = `${words} ${t("words")}`;
+  }
+
+  function updateDocSummary() {
+    const src = $("source-lang").value;
+    const tgt = $("target-lang").value;
+    const tone = $("tone-select").value;
+    const model = state.selectedModel || "—";
+    $("doc-active-summary").textContent = ` ${src.toUpperCase()} → ${tgt.toUpperCase()} • ${tone} • ${model}`;
+  }
+
+  async function bootstrap() {
+    try {
+      const res = await fetch("/api/bootstrap");
+      const data = await res.json();
+      state.languages = data.languages || [];
+      state.tones = data.tones || [];
+      state.presets = data.presets || [];
+      state.models = data.models || [];
+      state.recommendedModels = data.recommended_models || [];
+      if (!state.selectedModel && data.default_model) {
+        state.selectedModel = data.default_model;
+      }
+
+      const badge = $("offline-status-badge");
+      if (data.ollama && data.ollama.online) {
+        badge.classList.remove("offline-error");
+        $("offline-badge-text").textContent = `100% Offline • Ollama ${data.ollama.version}`;
+        showBanner("");
+      } else {
+        badge.classList.add("offline-error");
+        $("offline-badge-text").textContent = "Ollama offline";
+        showBanner("Lokálny Ollama server nebeží na 127.0.0.1:11434. Spustite v termináli: ollama serve");
+      }
+
+      $("glossary-count-badge").textContent = (data.stats && data.stats.glossary_entries) || 0;
+      populateLanguages();
+      populateTones();
+      populateModelPicker();
+      renderPresets();
+      renderModels();
+      updateDocSummary();
+      loadGlossary();
+      loadHistory();
+    } catch (err) {
+      showBanner(`Chyba pripojenia na lokálny server: ${err.message}`);
+    }
+  }
+
+  // ---- Auto Language Detection ----
+  async function runDetect() {
+    const text = $("source-text").value.trim();
+    const badge = $("detected-badge");
+    if (!text || $("source-lang").value !== "auto") {
+      badge.classList.add("hidden");
+      state.detectedLang = null;
+      return;
+    }
+    try {
+      const r = await fetch("/api/detect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const d = await r.json();
+      if (d.code && d.confidence > 0.3) {
+        state.detectedLang = d.code;
+        const name = state.uiLang === "sk" ? d.name_sk : d.name_en;
+        badge.textContent = `${name} (${Math.round(d.confidence * 100)}%)`;
+        badge.classList.remove("hidden");
+        // Smart target auto-switch if detected == target
+        if ($("target-lang").value === d.code) {
+          $("target-lang").value = d.code === "sk" ? "en" : "sk";
+          updateDocSummary();
+        }
+      } else {
+        badge.classList.add("hidden");
+      }
+    } catch (_) {}
+  }
+
+  // ---- Streaming Translation ----
+  async function translateNow() {
+    const text = $("source-text").value;
+    if (!text.trim()) {
+      showToast(state.uiLang === "sk" ? "Zadajte text na preklad." : "Enter text to translate.");
+      return;
+    }
+
+    if (state.abortCtrl) {
+      state.abortCtrl.abort();
+    }
+    state.abortCtrl = new AbortController();
+
+    const outputEl = $("target-output");
+    const teleEl = $("translation-telemetry");
+    const altPanel = $("alternatives-panel");
+    altPanel.classList.add("hidden");
+    $("alternatives-btn").classList.add("hidden");
+    $("fav-btn").classList.add("hidden");
+    $("applied-glossary-pill").classList.add("hidden");
+
+    outputEl.textContent = "";
+    outputEl.classList.add("streaming");
+    $("translate-btn").disabled = true;
+    $("stop-btn").classList.remove("hidden");
+    teleEl.innerHTML = `<span>${t("translating")}</span>`;
+
+    const payload = {
+      text,
+      source_lang: $("source-lang").value,
+      target_lang: $("target-lang").value,
+      model: state.selectedModel || null,
+      tone: $("tone-select").value,
+      context_note: $("context-note-input").value.trim(),
+      preserve_code: $("preserve-code-cb").checked,
+      use_saved_glossary: true,
+      use_cache: true,
+      save_history: true,
+    };
+
+    try {
+      const resp = await fetch("/api/translate/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: state.abortCtrl.signal,
+      });
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({ error: resp.statusText }));
+        throw new Error(errData.error || `HTTP ${resp.status}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let accumulated = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
+
+        for (const chunk of events) {
+          const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+
+          if (ev.type === "meta") {
+            if (ev.detected_lang && $("source-lang").value === "auto") {
+              const langObj = state.languages.find((l) => l.code === ev.detected_lang);
+              if (langObj) {
+                $("detected-badge").textContent = `${langLabel(langObj)}`;
+                $("detected-badge").classList.remove("hidden");
+              }
+            }
+            const gCount = ev.applied_glossary ? Object.keys(ev.applied_glossary).length : 0;
+            if (gCount > 0) {
+              const pill = $("applied-glossary-pill");
+              pill.textContent = `Glosár: ${gCount}`;
+              pill.title = Object.entries(ev.applied_glossary)
+                .map(([k, v]) => `${k} → ${v}`)
+                .join("\n");
+              pill.classList.remove("hidden");
+            }
+          } else if (ev.type === "chunk_start" && ev.total > 1) {
+            teleEl.innerHTML = `<span>${t("translating")} (${ev.index}/${ev.total})</span>`;
+          } else if (ev.type === "token") {
+            accumulated += ev.text;
+            outputEl.textContent = accumulated;
+          } else if (ev.type === "done") {
+            const res = ev.result;
+            state.lastResult = res;
+            outputEl.textContent = res.translated_text;
+            const sec = (res.duration_ms / 1000).toFixed(2);
+            const speedInfo = res.from_cache
+              ? `<span class="info-chip">${t("cached_hit")} (${res.duration_ms} ms)</span>`
+              : `<span>${sec}s</span><span class="sep">•</span><span>${res.tokens_per_sec} tok/s</span>`;
+            teleEl.innerHTML = `${speedInfo}<span class="sep">•</span><span>${res.model}</span>`;
+            if (res.translated_text.trim()) {
+              $("alternatives-btn").classList.remove("hidden");
+              if (res.history_id) {
+                const favBtn = $("fav-btn");
+                favBtn.textContent = "☆";
+                favBtn.classList.remove("fav-active", "hidden");
+              }
+            }
+            loadHistory();
+          } else if (ev.type === "error") {
+            throw new Error(ev.error);
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name === "AbortError") {
+        teleEl.innerHTML = `<span class="muted">Zastavené používateľom</span>`;
+      } else {
+        outputEl.textContent = "";
+        showBanner(err.message);
+        teleEl.innerHTML = `<span style="color: var(--danger);">${err.message}</span>`;
+      }
+    } finally {
+      outputEl.classList.remove("streaming");
+      $("translate-btn").disabled = false;
+      $("stop-btn").classList.add("hidden");
+      state.abortCtrl = null;
+    }
+  }
+
+  // ---- Alternatives & Nuances ----
+  async function loadAlternatives() {
+    if (!state.lastResult || !state.lastResult.translated_text) return;
+    const panel = $("alternatives-panel");
+    const loading = $("alternatives-loading");
+    const content = $("alternatives-content");
+    panel.classList.remove("hidden");
+    loading.classList.remove("hidden");
+    content.classList.add("hidden");
+
+    try {
+      const resp = await fetch("/api/alternatives", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_text: $("source-text").value,
+          primary_translation: state.lastResult.translated_text,
+          source_lang: state.lastResult.source_lang,
+          target_lang: state.lastResult.target_lang,
+          model: state.selectedModel || null,
+          context_note: $("context-note-input").value.trim(),
+          ui_lang: state.uiLang,
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || "Failed");
+
+      const altList = $("alternatives-list");
+      const nList = $("nuances-list");
+      altList.innerHTML = "";
+      nList.innerHTML = "";
+
+      (data.alternatives || []).forEach((a) => {
+        const card = document.createElement("div");
+        card.className = "alt-card";
+        card.innerHTML = `<span class="alt-style"></span><div class="alt-text"></div>`;
+        card.querySelector(".alt-style").textContent = a.style || "Alternatíva";
+        card.querySelector(".alt-text").textContent = a.translation || "";
+        card.addEventListener("click", () => {
+          $("target-output").textContent = a.translation;
+          state.lastResult.translated_text = a.translation;
+          showToast(state.uiLang === "sk" ? "Alternatíva použitá" : "Alternative adopted");
+        });
+        altList.appendChild(card);
+      });
+
+      if ((data.nuances || []).length === 0) {
+        nList.innerHTML = `<div class="muted small">—</div>`;
+      } else {
+        data.nuances.forEach((n) => {
+          const card = document.createElement("div");
+          card.className = "nuance-card";
+          card.innerHTML = `<strong></strong><span></span>`;
+          card.querySelector("strong").textContent = n.source_phrase || "";
+          card.querySelector("span").textContent = n.explanation || "";
+          nList.appendChild(card);
+        });
+      }
+
+      loading.classList.add("hidden");
+      content.classList.remove("hidden");
+    } catch (err) {
+      loading.textContent = `Chyba: ${err.message}`;
+    }
+  }
+
+  // ---- Document Translation ----
+  function setSelectedDoc(file) {
+    if (!file) return;
+    state.selectedDocFile = file;
+    $("doc-filename").textContent = file.name;
+    $("doc-filesize").textContent = ` (${(file.size / 1024).toFixed(1)} KB)`;
+    $("doc-selected-bar").classList.remove("hidden");
+    $("doc-result-wrap").classList.add("hidden");
+  }
+
+  async function startDocumentTranslation() {
+    if (!state.selectedDocFile) return;
+    const fd = new FormData();
+    fd.append("file", state.selectedDocFile);
+    fd.append("source_lang", $("source-lang").value);
+    fd.append("target_lang", $("target-lang").value);
+    fd.append("tone", $("tone-select").value);
+    fd.append("context_note", $("context-note-input").value.trim());
+    fd.append("preserve_code", $("preserve-code-cb").checked ? "true" : "false");
+    if (state.selectedModel) fd.append("model", state.selectedModel);
+
+    $("start-doc-btn").disabled = true;
+    $("doc-progress-wrap").classList.remove("hidden");
+    $("doc-result-wrap").classList.add("hidden");
+    $("doc-progress-bar").style.width = "5%";
+    $("doc-progress-msg").textContent = "Spúšťam offline preklad...";
+    $("doc-progress-pct").textContent = "5%";
+
+    try {
+      const r = await fetch("/api/documents/translate", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Upload failed");
+      pollDocJob(data.job_id);
+    } catch (err) {
+      $("start-doc-btn").disabled = false;
+      showBanner(err.message);
+    }
+  }
+
+  async function pollDocJob(jobId) {
+    try {
+      const r = await fetch(`/api/documents/jobs/${jobId}`);
+      const job = await r.json();
+      const pct = Math.max(5, job.percent || 0);
+      $("doc-progress-bar").style.width = `${pct}%`;
+      $("doc-progress-pct").textContent = `${pct}%`;
+      $("doc-progress-msg").textContent = job.message || "Prekladám...";
+
+      if (job.status === "done") {
+        $("start-doc-btn").disabled = false;
+        $("doc-result-wrap").classList.remove("hidden");
+        $("doc-result-meta").textContent = `${job.output_filename} • ${job.source_lang} → ${job.target_lang} • ${job.units_translated} blokov • ${job.model}`;
+        $("doc-download-link").href = `/api/documents/jobs/${jobId}/download`;
+        $("doc-download-link").setAttribute("download", job.output_filename);
+        $("doc-preview").textContent = job.preview_text || "";
+        showToast("Dokument preložený!");
+      } else if (job.status === "error") {
+        $("start-doc-btn").disabled = false;
+        showBanner(job.error || "Preklad dokumentu zlyhal");
+      } else {
+        setTimeout(() => pollDocJob(jobId), 700);
+      }
+    } catch (err) {
+      $("start-doc-btn").disabled = false;
+      showBanner(err.message);
+    }
+  }
+
+  // ---- Glossary ----
+  async function loadGlossary() {
+    try {
+      const r = await fetch("/api/glossary");
+      const data = await r.json();
+      const entries = data.entries || [];
+      $("glossary-count-badge").textContent = entries.filter((e) => e.enabled).length;
+      const tbody = $("glossary-tbody");
+      tbody.innerHTML = "";
+      if (entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 1.5rem;">Zatiaľ žiadne pojmy v glosári. Pridajte prvý pojem vyššie.</td></tr>`;
+        return;
+      }
+      entries.forEach((e) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="checkbox" ${e.enabled ? "checked" : ""} /></td>
+          <td><code>${e.source_lang} → ${e.target_lang}</code></td>
+          <td><strong></strong></td>
+          <td></td>
+          <td class="muted small"></td>
+          <td style="text-align:right;"><button class="btn btn-ghost btn-xs" type="button">✕</button></td>
+        `;
+        tr.querySelector("strong").textContent = e.source_term;
+        tr.children[3].textContent = e.target_term;
+        tr.children[4].textContent = e.note || "";
+        tr.querySelector("input").addEventListener("change", async (ev) => {
+          await fetch(`/api/glossary/${e.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: ev.target.checked }),
+          });
+          loadGlossary();
+        });
+        tr.querySelector("button").addEventListener("click", async () => {
+          await fetch(`/api/glossary/${e.id}`, { method: "DELETE" });
+          loadGlossary();
+        });
+        tbody.appendChild(tr);
+      });
+    } catch (_) {}
+  }
+
+  // ---- History ----
+  async function loadHistory() {
+    const q = encodeURIComponent($("history-search").value.trim());
+    const fav = $("history-fav-only").checked ? "1" : "0";
+    try {
+      const r = await fetch(`/api/history?q=${q}&favorites=${fav}`);
+      const data = await r.json();
+      const s = data.stats || {};
+      $("history-stats-line").textContent =
+        `Záznamy: ${s.history_count || 0} • Obľúbené: ${s.favorites_count || 0} • Pamäť prekladov (TM): ${s.tm_entries || 0}`;
+
+      const list = $("history-list");
+      list.innerHTML = "";
+      const entries = data.entries || [];
+      if (entries.length === 0) {
+        list.innerHTML = `<div class="muted" style="padding:1.5rem; text-align:center;">Žiadne záznamy v histórii.</div>`;
+        return;
+      }
+
+      entries.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = `
+          <div class="history-item-head">
+            <span><strong>${item.source_lang.toUpperCase()} → ${item.target_lang.toUpperCase()}</strong> • ${item.tone} • ${item.model} • ${item.created_at.replace("T", " ").slice(0, 16)}</span>
+            <div class="row-actions">
+              <button class="btn btn-ghost btn-xs fav-toggle" type="button">${item.favorite ? "★" : "☆"}</button>
+              <button class="btn btn-ghost btn-xs del-hist" type="button">✕</button>
+            </div>
+          </div>
+          <div class="history-item-body">
+            <div class="history-text src-col"></div>
+            <div class="history-text tgt-col" style="color: var(--primary);"></div>
+          </div>
+        `;
+        div.querySelector(".src-col").textContent = item.source_text;
+        div.querySelector(".tgt-col").textContent = item.translated_text;
+        div.querySelector(".history-item-body").addEventListener("click", () => {
+          $("source-text").value = item.source_text;
+          $("source-lang").value = item.source_lang;
+          $("target-lang").value = item.target_lang;
+          $("tone-select").value = item.tone || "neutral";
+          $("context-note-input").value = item.context_note || "";
+          $("target-output").textContent = item.translated_text;
+          state.lastResult = {
+            translated_text: item.translated_text,
+            source_lang: item.source_lang,
+            target_lang: item.target_lang,
+            model: item.model,
+            history_id: item.id,
+          };
+          $("alternatives-btn").classList.remove("hidden");
+          updateCounts();
+          updateContextDot();
+          switchTab("text");
+        });
+        div.querySelector(".fav-toggle").addEventListener("click", async () => {
+          await fetch(`/api/history/${item.id}/favorite`, { method: "POST" });
+          loadHistory();
+        });
+        div.querySelector(".del-hist").addEventListener("click", async () => {
+          await fetch(`/api/history/${item.id}`, { method: "DELETE" });
+          loadHistory();
+        });
+        list.appendChild(div);
+      });
+    } catch (_) {}
+  }
+
+  // ---- Models ----
+  function renderModels() {
+    const instGrid = $("installed-models-grid");
+    const recGrid = $("recommended-models-grid");
+    instGrid.innerHTML = "";
+    recGrid.innerHTML = "";
+
+    const installedNames = new Set(state.models.map((m) => m.name));
+
+    state.models.forEach((m) => {
+      const card = document.createElement("div");
+      const isActive = m.name === state.selectedModel;
+      card.className = `model-card ${isActive ? "active-model" : ""} ${!m.usable ? "blocked-model" : ""}`;
+
+      let badgeHtml = "";
+      if (m.is_cloud) {
+        badgeHtml = `<span class="badge badge-blocked">${t("blocked_cloud")}</span>`;
+      } else if (m.is_embedding_only) {
+        badgeHtml = `<span class="badge badge-warn">${t("embedding_only")}</span>`;
+      } else if (m.is_translation_specialized) {
+        badgeHtml = `<span class="badge badge-ok">${t("dedicated_mt")}</span>`;
+      } else {
+        badgeHtml = `<span class="badge badge-info">${t("context_llm")}</span>`;
+      }
+
+      const meta = [m.parameter_size, m.quantization, `${m.size_gb} GB`].filter(Boolean).join(" • ");
+      const actionHtml = m.usable
+        ? `<button class="btn ${isActive ? "btn-secondary" : "btn-primary"} btn-xs use-model-btn" ${isActive ? "disabled" : ""}>${isActive ? t("active_model") : t("use_model")}</button>`
+        : `<span class="muted small">${m.is_cloud ? `Blokované pre ochranu súkromia (${m.remote_host || "cloud"})` : "Určené pre embeddingy"}</span>`;
+
+      card.innerHTML = `
+        <div class="model-card-top">
+          <div class="model-name"></div>
+          ${badgeHtml}
+        </div>
+        <div class="muted small">${meta}</div>
+        <div>${actionHtml}</div>
+      `;
+      card.querySelector(".model-name").textContent = m.name;
+      const btn = card.querySelector(".use-model-btn");
+      if (btn) {
+        btn.addEventListener("click", () => {
+          state.selectedModel = m.name;
+          localStorage.setItem("ll_model", m.name);
+          $("model-select").value = m.name;
+          renderModels();
+          updateDocSummary();
+          showToast(`Aktívny model: ${m.name}`);
+        });
+      }
+      instGrid.appendChild(card);
+    });
+
+    state.recommendedModels.forEach((rm) => {
+      const isInstalled = installedNames.has(rm.name) || installedNames.has(`${rm.name}:latest`);
+      const card = document.createElement("div");
+      card.className = "model-card";
+      const note = state.uiLang === "sk" ? rm.note_sk : rm.note_en;
+      card.innerHTML = `
+        <div class="model-card-top">
+          <div class="model-name">${rm.name}</div>
+          <span class="badge ${isInstalled ? "badge-ok" : "badge-info"}">${isInstalled ? t("installed") : rm.size_label}</span>
+        </div>
+        <div class="small muted">${note}</div>
+        <div>
+          <button class="btn ${isInstalled ? "btn-secondary" : "btn-primary"} btn-xs pull-btn" ${isInstalled ? "disabled" : ""}>
+            ${isInstalled ? t("installed") : t("download_model")}
+          </button>
+        </div>
+      `;
+      const btn = card.querySelector(".pull-btn");
+      if (btn && !isInstalled) {
+        btn.addEventListener("click", () => pullRecommendedModel(rm.name));
+      }
+      recGrid.appendChild(card);
+    });
+  }
+
+  async function pullRecommendedModel(name) {
+    const box = $("pull-progress-box");
+    const msg = $("pull-progress-msg");
+    const pct = $("pull-progress-pct");
+    const bar = $("pull-progress-bar");
+    box.classList.remove("hidden");
+    msg.textContent = `Sťahujem ${name}...`;
+    pct.textContent = "0%";
+    bar.style.width = "3%";
+
+    try {
+      const resp = await fetch("/api/models/pull", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder("utf-8");
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+        for (const p of parts) {
+          const line = p.split("\n").find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.error) throw new Error(ev.error);
+          msg.textContent = `${name}: ${ev.status || ""}`;
+          if (ev.percent != null) {
+            pct.textContent = `${ev.percent}%`;
+            bar.style.width = `${ev.percent}%`;
+          }
+          if (ev.done) {
+            pct.textContent = "100%";
+            bar.style.width = "100%";
+            showToast(`Model ${name} je stiahnutý a pripravený offline!`);
+            await refreshModels();
+          }
+        }
+      }
+    } catch (err) {
+      showBanner(`Sťahovanie modelu zlyhalo: ${err.message}`);
+    }
+  }
+
+  async function refreshModels() {
+    const r = await fetch("/api/models");
+    const d = await r.json();
+    if (d.models) {
+      state.models = d.models;
+      populateModelPicker();
+      renderModels();
+      updateDocSummary();
+    }
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll(".nav-tab").forEach((b) => {
+      const active = b.dataset.tab === tabName;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("hidden", p.id !== `tab-${tabName}`);
+      p.classList.toggle("active", p.id === `tab-${tabName}`);
+    });
+    if (tabName === "history") loadHistory();
+    if (tabName === "glossary") loadGlossary();
+    if (tabName === "models") renderModels();
+    if (tabName === "documents") updateDocSummary();
+  }
+
+  // ---- Wire Events ----
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  $("theme-btn").addEventListener("click", () => {
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  });
+
+  $("ui-lang-btn").addEventListener("click", () => {
+    state.uiLang = state.uiLang === "sk" ? "en" : "sk";
+    localStorage.setItem("ll_ui_lang", state.uiLang);
+    applyI18n();
+  });
+
+  $("model-select").addEventListener("change", (e) => {
+    state.selectedModel = e.target.value;
+    localStorage.setItem("ll_model", state.selectedModel);
+    renderModels();
+    updateDocSummary();
+  });
+
+  $("source-lang").addEventListener("change", () => {
+    localStorage.setItem("ll_src_lang", $("source-lang").value);
+    runDetect();
+    updateDocSummary();
+  });
+
+  $("target-lang").addEventListener("change", () => {
+    localStorage.setItem("ll_tgt_lang", $("target-lang").value);
+    updateDocSummary();
+  });
+
+  $("tone-select").addEventListener("change", () => {
+    localStorage.setItem("ll_tone", $("tone-select").value);
+    updateDocSummary();
+  });
+
+  $("swap-btn").addEventListener("click", () => {
+    const srcSel = $("source-lang");
+    const tgtSel = $("target-lang");
+    const effectiveSrc = srcSel.value === "auto" ? state.detectedLang || "sk" : srcSel.value;
+    const prevTgt = tgtSel.value;
+    srcSel.value = prevTgt;
+    tgtSel.value = effectiveSrc;
+    localStorage.setItem("ll_src_lang", srcSel.value);
+    localStorage.setItem("ll_tgt_lang", tgtSel.value);
+    $("detected-badge").classList.add("hidden");
+
+    if (state.lastResult && state.lastResult.translated_text) {
+      $("source-text").value = state.lastResult.translated_text;
+      $("target-output").textContent = "";
+      updateCounts();
+    }
+    updateDocSummary();
+  });
+
+  $("toggle-context-btn").addEventListener("click", () => {
+    $("context-drawer").classList.toggle("hidden");
+  });
+
+  $("context-note-input").addEventListener("input", updateContextDot);
+  $("clear-context-btn").addEventListener("click", () => {
+    $("context-note-input").value = "";
+    updateContextDot();
+  });
+
+  $("save-preset-btn").addEventListener("click", async () => {
+    const note = $("context-note-input").value.trim();
+    if (!note) {
+      showToast("Najprv zadajte text kontextu.");
+      return;
+    }
+    const name = window.prompt("Názov nového kontextového profilu:");
+    if (!name || !name.trim()) return;
+    await fetch("/api/presets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim(), tone: $("tone-select").value, context_note: note }),
+    });
+    const r = await fetch("/api/presets");
+    const d = await r.json();
+    state.presets = d.presets || [];
+    renderPresets();
+    showToast("Kontextový profil uložený");
+  });
+
+  $("source-text").addEventListener("input", () => {
+    updateCounts();
+    clearTimeout(state.detectTimer);
+    state.detectTimer = setTimeout(runDetect, 260);
+  });
+
+  $("translate-btn").addEventListener("click", translateNow);
+  $("stop-btn").addEventListener("click", () => {
+    if (state.abortCtrl) state.abortCtrl.abort();
+  });
+
+  $("clear-btn").addEventListener("click", () => {
+    $("source-text").value = "";
+    $("target-output").innerHTML = `<span class="placeholder-text">${t("output_placeholder")}</span>`;
+    $("detected-badge").classList.add("hidden");
+    $("alternatives-panel").classList.add("hidden");
+    $("alternatives-btn").classList.add("hidden");
+    $("fav-btn").classList.add("hidden");
+    state.lastResult = null;
+    updateCounts();
+  });
+
+  $("paste-btn").addEventListener("click", async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      $("source-text").value = txt;
+      updateCounts();
+      runDetect();
+    } catch (_) {
+      showToast("Povoľte prístup ku schránke alebo použite Ctrl+V");
+    }
+  });
+
+  $("copy-btn").addEventListener("click", async () => {
+    const txt = (state.lastResult && state.lastResult.translated_text) || $("target-output").textContent;
+    if (!txt.trim()) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast(t("copied"));
+    } catch (_) {}
+  });
+
+  $("fav-btn").addEventListener("click", async () => {
+    if (!state.lastResult || !state.lastResult.history_id) return;
+    const r = await fetch(`/api/history/${state.lastResult.history_id}/favorite`, { method: "POST" });
+    const d = await r.json();
+    const btn = $("fav-btn");
+    btn.textContent = d.favorite ? "★" : "☆";
+    btn.classList.toggle("fav-active", !!d.favorite);
+  });
+
+  $("alternatives-btn").addEventListener("click", loadAlternatives);
+  $("close-alternatives-btn").addEventListener("click", () => $("alternatives-panel").classList.add("hidden"));
+
+  // Documents events
+  const dz = $("dropzone");
+  $("pick-file-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    $("doc-file-input").click();
+  });
+  dz.addEventListener("click", () => $("doc-file-input").click());
+  $("doc-file-input").addEventListener("change", (e) => setSelectedDoc(e.target.files[0]));
+  dz.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dz.classList.add("dragover");
+  });
+  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+  dz.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dz.classList.remove("dragover");
+    if (e.dataTransfer.files.length) setSelectedDoc(e.dataTransfer.files[0]);
+  });
+  $("start-doc-btn").addEventListener("click", startDocumentTranslation);
+
+  // Glossary events
+  $("glossary-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const resp = await fetch("/api/glossary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_lang: $("gloss-src-lang").value,
+        target_lang: $("gloss-tgt-lang").value,
+        source_term: $("gloss-src-term").value,
+        target_term: $("gloss-tgt-term").value,
+        note: $("gloss-note").value,
+      }),
+    });
+    if (resp.ok) {
+      $("gloss-src-term").value = "";
+      $("gloss-tgt-term").value = "";
+      $("gloss-note").value = "";
+      loadGlossary();
+      showToast("Pojem pridaný do glosára");
+    }
+  });
+  $("glossary-import-toggle").addEventListener("click", () => {
+    $("glossary-import-box").classList.toggle("hidden");
+  });
+  $("glossary-import-submit").addEventListener("click", async () => {
+    const csv = $("glossary-csv-input").value;
+    if (!csv.trim()) return;
+    const r = await fetch("/api/glossary/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        csv,
+        source_lang: $("gloss-src-lang").value,
+        target_lang: $("gloss-tgt-lang").value,
+      }),
+    });
+    const d = await r.json();
+    $("glossary-csv-input").value = "";
+    $("glossary-import-box").classList.add("hidden");
+    loadGlossary();
+    showToast(`Importovaných pojmov: ${d.imported || 0}`);
+  });
+
+  // History events
+  $("history-search").addEventListener("input", loadHistory);
+  $("history-fav-only").addEventListener("change", loadHistory);
+  $("clear-history-btn").addEventListener("click", async () => {
+    await fetch("/api/history/clear", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keep_favorites: true }),
+    });
+    loadHistory();
+    showToast("História vyčistená (obľúbené ponechané)");
+  });
+  $("clear-cache-btn").addEventListener("click", async () => {
+    await fetch("/api/cache/clear", { method: "POST" });
+    loadHistory();
+    showToast("Pamäť prekladov vyčistená");
+  });
+
+  $("refresh-models-btn").addEventListener("click", refreshModels);
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      translateNow();
+    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      $("swap-btn").click();
+    }
+  });
+
+  // Init
+  applyTheme(state.theme);
+  applyI18n();
+  bootstrap();
+})();

@@ -1,0 +1,239 @@
+"""Configuration, supported languages, tones, and recommended offline models."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("LINGUALOCAL_DATA_DIR", BASE_DIR / "data"))
+DB_PATH = DATA_DIR / "lingualocal.db"
+
+DEFAULT_OLLAMA_HOST = os.environ.get("LINGUALOCAL_OLLAMA_HOST", "http://127.0.0.1:11434")
+DEFAULT_SERVER_HOST = os.environ.get("LINGUALOCAL_HOST", "127.0.0.1")
+DEFAULT_SERVER_PORT = int(os.environ.get("LINGUALOCAL_PORT", "8765"))
+ALLOW_NON_LOOPBACK = os.environ.get("LINGUALOCAL_ALLOW_REMOTE_OLLAMA", "0") == "1"
+
+
+@dataclass(frozen=True)
+class Language:
+    code: str
+    bcp47: str
+    name_en: str
+    name_sk: str
+    native: str
+
+
+# All 55 official production-tier TranslateGemma languages & locales
+LANGUAGES: tuple[Language, ...] = (
+    Language("sk", "sk-SK", "Slovak", "Slovenčina", "Slovenčina"),
+    Language("en", "en-US", "English", "Angličtina", "English"),
+    Language("cs", "cs-CZ", "Czech", "Čeština", "Čeština"),
+    Language("de", "de-DE", "German", "Nemčina", "Deutsch"),
+    Language("fr", "fr-FR", "French", "Francúzština", "Français"),
+    Language("fr-CA", "fr-CA", "French (Canada)", "Francúzština (Kanada)", "Français (Canada)"),
+    Language("es", "es-ES", "Spanish", "Španielčina", "Español"),
+    Language("es-MX", "es-MX", "Spanish (Mexico)", "Španielčina (Mexiko)", "Español (México)"),
+    Language("it", "it-IT", "Italian", "Taliančina", "Italiano"),
+    Language("pl", "pl-PL", "Polish", "Poľština", "Polski"),
+    Language("hu", "hu-HU", "Hungarian", "Maďarčina", "Magyar"),
+    Language("uk", "uk-UA", "Ukrainian", "Ukrajinčina", "Українська"),
+    Language("ru", "ru-RU", "Russian", "Ruština", "Русский"),
+    Language("pt", "pt-PT", "Portuguese (Europe)", "Portugalčina (Európa)", "Português"),
+    Language("pt-BR", "pt-BR", "Portuguese (Brazil)", "Portugalčina (Brazília)", "Português (Brasil)"),
+    Language("nl", "nl-NL", "Dutch", "Holandčina", "Nederlands"),
+    Language("sv", "sv-SE", "Swedish", "Švédčina", "Svenska"),
+    Language("no", "no-NO", "Norwegian", "Nórčina", "Norsk"),
+    Language("da", "da-DK", "Danish", "Dánčina", "Dansk"),
+    Language("fi", "fi-FI", "Finnish", "Fínčina", "Suomi"),
+    Language("ro", "ro-RO", "Romanian", "Rumunčina", "Română"),
+    Language("bg", "bg-BG", "Bulgarian", "Bulharčina", "Български"),
+    Language("hr", "hr-HR", "Croatian", "Chorvátčina", "Hrvatski"),
+    Language("sr", "sr-RS", "Serbian", "Srbčina", "Srpski"),
+    Language("sl", "sl-SI", "Slovenian", "Slovinčina", "Slovenščina"),
+    Language("el", "el-GR", "Greek", "Gréčtina", "Ελληνικά"),
+    Language("tr", "tr-TR", "Turkish", "Turečtina", "Türkçe"),
+    Language("lt", "lt-LT", "Lithuanian", "Litovčina", "Lietuvių"),
+    Language("lv", "lv-LV", "Latvian", "Lotyština", "Latviešu"),
+    Language("et", "et-EE", "Estonian", "Estónčina", "Eesti"),
+    Language("ca", "ca-ES", "Catalan", "Katalánčina", "Català"),
+    Language("is", "is-IS", "Icelandic", "Islandčina", "Íslenska"),
+    Language("ar", "ar-SA", "Arabic", "Arabčina", "العربية"),
+    Language("ar-EG", "ar-EG", "Arabic (Egypt)", "Arabčina (Egypt)", "العربية (مصر)"),
+    Language("he", "he-IL", "Hebrew", "Hebrejčina", "עברית"),
+    Language("fa", "fa-IR", "Persian", "Perzština", "فارسی"),
+    Language("zh", "zh-CN", "Chinese (Simplified)", "Čínština (zjednodušená)", "简体中文"),
+    Language("zh-TW", "zh-TW", "Chinese (Traditional)", "Čínština (tradičná)", "繁體中文"),
+    Language("ja", "ja-JP", "Japanese", "Japončina", "日本語"),
+    Language("ko", "ko-KR", "Korean", "Kórejčina", "한국어"),
+    Language("vi", "vi-VN", "Vietnamese", "Vietnamčina", "Tiếng Việt"),
+    Language("th", "th-TH", "Thai", "Thajčina", "ไทย"),
+    Language("id", "id-ID", "Indonesian", "Indonézština", "Bahasa Indonesia"),
+    Language("fil", "fil-PH", "Filipino", "Filipínčina", "Filipino"),
+    Language("hi", "hi-IN", "Hindi", "Hindčina", "हिन्दी"),
+    Language("bn", "bn-IN", "Bengali", "Bengálčina", "বাংলা"),
+    Language("ur", "ur-PK", "Urdu", "Urdčina", "اردو"),
+    Language("ta", "ta-IN", "Tamil", "Tamilčina", "தமிழ்"),
+    Language("te", "te-IN", "Telugu", "Telugčina", "తెలుగు"),
+    Language("mr", "mr-IN", "Marathi", "Maráthčina", "मराठी"),
+    Language("gu", "gu-IN", "Gujarati", "Gudžarátčina", "ગુજરાતી"),
+    Language("kn", "kn-IN", "Kannada", "Kannadčina", "ಕನ್ನಡ"),
+    Language("ml", "ml-IN", "Malayalam", "Malajálamčina", "മലയാളം"),
+    Language("pa", "pa-IN", "Punjabi", "Pandžábčina", "ਪੰਜਾਬੀ"),
+    Language("sw", "sw-KE", "Swahili", "Svahilčina", "Kiswahili"),
+)
+
+LANGUAGES_BY_CODE: dict[str, Language] = {lang.code: lang for lang in LANGUAGES}
+
+
+@dataclass(frozen=True)
+class ToneProfile:
+    id: str
+    label_sk: str
+    label_en: str
+    description_sk: str
+    prompt_instruction: str
+
+
+TONES: tuple[ToneProfile, ...] = (
+    ToneProfile(
+        id="neutral",
+        label_sk="Neutrálny (prirodzený)",
+        label_en="Neutral (Natural)",
+        description_sk="Prirodzený, plynulý preklad verný tónu originálu.",
+        prompt_instruction=(
+            "Preserve the exact register, tone, and intent of the original text. "
+            "Produce natural, idiomatic prose in the target language rather than word-for-word calques."
+        ),
+    ),
+    ToneProfile(
+        id="formal",
+        label_sk="Formálny (vykanie)",
+        label_en="Formal",
+        description_sk="Zdvorilý, oficiálny štýl; v slovenčine/nemčine/češtine používa vykanie.",
+        prompt_instruction=(
+            "Use a polite, formal, and professional register. Where the target language distinguishes "
+            "formality (e.g., Slovak/Czech 'Vy', German 'Sie', French 'vous', Spanish 'usted'), "
+            "consistently use the formal pronoun and verb forms."
+        ),
+    ),
+    ToneProfile(
+        id="informal",
+        label_sk="Neformálny (tykanie)",
+        label_en="Informal",
+        description_sk="Priateľský, hovorový štýl; v slovenčine/nemčine/češtine používa tykanie.",
+        prompt_instruction=(
+            "Use a warm, conversational, informal register. Where the target language distinguishes "
+            "formality (e.g., Slovak/Czech 'ty', German 'du', French 'tu', Spanish 'tú'), "
+            "consistently use the informal pronoun and natural spoken phrasing."
+        ),
+    ),
+    ToneProfile(
+        id="business",
+        label_sk="Biznis / E-mail",
+        label_en="Business",
+        description_sk="Jasná, vecná a kultivovaná firemná komunikácia.",
+        prompt_instruction=(
+            "Use clear, polished, concise business communication style suitable for executive emails, "
+            "proposals, and client correspondence. Use formal address where appropriate."
+        ),
+    ),
+    ToneProfile(
+        id="technical",
+        label_sk="Technický / IT",
+        label_en="Technical / IT",
+        description_sk="Presná odborná terminológia, zachováva identifikátory a technické výrazy.",
+        prompt_instruction=(
+            "Use precise technical and engineering terminology. Preserve software identifiers, "
+            "API names, commands, file paths, and industry-standard technical terms accurately."
+        ),
+    ),
+    ToneProfile(
+        id="legal",
+        label_sk="Právny / Zmluvný",
+        label_en="Legal",
+        description_sk="Presné právne formulácie bez domýšľania a skracovania.",
+        prompt_instruction=(
+            "Use accurate, unambiguous legal phrasing and strict semantic fidelity. "
+            "Do not omit qualifiers, obligations, conditions, or legal distinctions."
+        ),
+    ),
+    ToneProfile(
+        id="literary",
+        label_sk="Literárny / Kreatívny",
+        label_en="Literary / Creative",
+        description_sk="Plynulý štylistický preklad idiómov, metafor a kultúrnych odkazov.",
+        prompt_instruction=(
+            "Prioritize stylistic elegance, emotional resonance, rhythm, and cultural adaptation of "
+            "idioms and metaphors so the text reads like it was originally written in the target language."
+        ),
+    ),
+)
+
+TONES_BY_ID: dict[str, ToneProfile] = {t.id: t for t in TONES}
+
+
+@dataclass(frozen=True)
+class RecommendedModel:
+    name: str
+    family: str
+    size_label: str
+    speed_tier: str
+    quality_tier: str
+    note_sk: str
+    note_en: str
+
+
+RECOMMENDED_OFFLINE_MODELS: tuple[RecommendedModel, ...] = (
+    RecommendedModel(
+        name="translategemma:12b",
+        family="translategemma",
+        size_label="~8.1 GB",
+        speed_tier="balanced",
+        quality_tier="flagship",
+        note_sk="Predvolený špecializovaný prekladač od Google (55 jazykov vrátane slovenčiny). Na WMT24++ poráža aj 27B base modely — najlepší pomer kvality a rýchlosti na CPU.",
+        note_en="Default dedicated Google translator (55 languages incl. Slovak). Outperforms 27B base models on WMT24++ with balanced CPU speed.",
+    ),
+    RecommendedModel(
+        name="translategemma:4b",
+        family="translategemma",
+        size_label="~3.3 GB",
+        speed_tier="ultra_fast",
+        quality_tier="high",
+        note_sk="Blesková verzia TranslateGemma pre okamžité každodenné preklady a prácu na batérii.",
+        note_en="Ultra-fast TranslateGemma variant for instant everyday translation and battery savings.",
+    ),
+    RecommendedModel(
+        name="translategemma:27b",
+        family="translategemma",
+        size_label="~17 GB",
+        speed_tier="slow",
+        quality_tier="max",
+        note_sk="Najväčší špecializovaný TranslateGemma pre maximálnu presnosť pri dlhých dokumentoch (vyžaduje 24+ GB RAM).",
+        note_en="Largest dedicated TranslateGemma for peak fidelity on long documents (24+ GB RAM).",
+    ),
+    RecommendedModel(
+        name="huihui_ai/Qwen4-abliterated",
+        family="qwen4",
+        size_label="~23 GB (MoE 35B-A3B)",
+        speed_tier="fast",
+        quality_tier="flagship",
+        note_sk="Voliteľný necenzurovaný kontextový LLM (3B aktívnych) — výborný na glosár, zložité inštrukcie a alternatívy/nuansy (vyžaduje najnovšiu Ollamu).",
+        note_en="Optional uncensored contextual LLM (3B active MoE) — excels at glossary, custom instructions, and alternatives/nuances (requires latest Ollama).",
+    ),
+)
+
+
+def get_language(code: str) -> Language:
+    """Resolve a language code (exact or normalized prefix)."""
+    norm = (code or "").strip()
+    if norm in LANGUAGES_BY_CODE:
+        return LANGUAGES_BY_CODE[norm]
+    lower = norm.lower()
+    if lower in LANGUAGES_BY_CODE:
+        return LANGUAGES_BY_CODE[lower]
+    prefix = lower.split("-")[0].split("_")[0]
+    if prefix in LANGUAGES_BY_CODE:
+        return LANGUAGES_BY_CODE[prefix]
+    raise ValueError(f"Unsupported language code: {code!r}")

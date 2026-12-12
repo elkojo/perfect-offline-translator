@@ -1,0 +1,829 @@
+package sk.lingualocal.translator
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import sk.lingualocal.translator.data.GlossaryItem
+import sk.lingualocal.translator.data.HistoryItem
+import sk.lingualocal.translator.data.LocalDatabase
+import sk.lingualocal.translator.engine.AndroidDocResult
+import sk.lingualocal.translator.engine.DeviceBenchmarkReport
+import sk.lingualocal.translator.engine.DeviceProfiler
+import sk.lingualocal.translator.engine.DocumentTranslator
+import sk.lingualocal.translator.engine.DownloadBus
+import sk.lingualocal.translator.engine.EngineMode
+import sk.lingualocal.translator.engine.LanguageCatalog
+import sk.lingualocal.translator.engine.LanguageDetector
+import sk.lingualocal.translator.engine.LocalGgufFile
+import sk.lingualocal.translator.engine.LocalInferenceEngine
+import sk.lingualocal.translator.engine.ModelDownloadService
+import sk.lingualocal.translator.engine.ModelManager
+import sk.lingualocal.translator.engine.PromptBuilder
+import sk.lingualocal.translator.engine.PromptRequest
+import sk.lingualocal.translator.engine.RecommendedGguf
+import sk.lingualocal.translator.engine.StreamEvent
+
+data class AlternativeItem(val style: String, val translation: String)
+data class NuanceItem(val sourcePhrase: String, val explanation: String)
+
+data class TranslatorUiState(
+    val uiLang: String = "auto",
+    val sourceText: String = "",
+    val translatedText: String = "",
+    val sourceLang: String = "auto",
+    val targetLang: String = "en",
+    val detectedLang: String? = null,
+    val detectedConfidence: Float = 0f,
+    val toneId: String = "neutral",
+    val contextNote: String = "",
+    val preserveCode: Boolean = true,
+    val isTranslating: Boolean = false,
+    val statusLine: String = "Pripravený (100% offline)",
+    val errorMessage: String? = null,
+    val lastHistoryId: Long? = null,
+    val lastIsFavorite: Boolean = false,
+    val appliedGlossaryCount: Int = 0,
+    val alternatives: List<AlternativeItem> = emptyList(),
+    val nuances: List<NuanceItem> = emptyList(),
+    val isLoadingAlternatives: Boolean = false,
+    // Engine & models
+    val engineMode: EngineMode = EngineMode.ON_DEVICE_GGUF,
+    val installedModels: List<LocalGgufFile> = emptyList(),
+    val activeModelPath: String? = null,
+    val isLoadingModel: Boolean = false,
+    val downloadingModelId: String? = null,
+    val downloadProgress: Float = 0f,
+    val downloadLabel: String = "",
+    val isAutoDownload: Boolean = false,
+    val deviceReport: DeviceBenchmarkReport? = null,
+    val deviceRamGb: Double = 8.0,
+    val recommendedAutoTitle: String = "",
+    val lanServerUrl: String = "http://192.168.1.100:8765",
+    val lanModelName: String = "huihui_ai/Qwen4-abliterated",
+    // Documents tab
+    val selectedDocUri: Uri? = null,
+    val selectedDocName: String = "",
+    val isTranslatingDoc: Boolean = false,
+    val docProgress: Float = 0f,
+    val docProgressLabel: String = "",
+    val docResult: AndroidDocResult? = null,
+    val docError: String? = null,
+    // Data tabs
+    val glossary: List<GlossaryItem> = emptyList(),
+    val history: List<HistoryItem> = emptyList(),
+    val historyQuery: String = "",
+    val historyFavoritesOnly: Boolean = false,
+)
+
+class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("lingualocal_prefs", Context.MODE_PRIVATE)
+    private val db = LocalDatabase(app)
+    private val modelManager = ModelManager(app)
+    private val docTranslator = DocumentTranslator(app)
+    private val engine = LocalInferenceEngine()
+
+    private val _ui = MutableStateFlow(
+        TranslatorUiState(
+            uiLang = prefs.getString("ui_lang", "auto") ?: "auto",
+            sourceLang = prefs.getString("source_lang", "auto") ?: "auto",
+            targetLang = prefs.getString("target_lang", if (java.util.Locale.getDefault().language == "en") "es" else "en") ?: "en",
+            toneId = prefs.getString("tone", "neutral") ?: "neutral",
+            engineMode = EngineMode.valueOf(
+                prefs.getString("engine_mode", EngineMode.ON_DEVICE_GGUF.name)
+                    ?: EngineMode.ON_DEVICE_GGUF.name
+            ),
+            lanServerUrl = prefs.getString("lan_url", "http://192.168.1.100:8765") ?: "http://192.168.1.100:8765",
+            lanModelName = prefs.getString("lan_model", "huihui_ai/Qwen4-abliterated") ?: "huihui_ai/Qwen4-abliterated",
+        )
+    )
+    val ui: StateFlow<TranslatorUiState> = _ui.asStateFlow()
+
+    private var translateJob: Job? = null
+    private var docJob: Job? = null
+    private var downloadJob: Job? = null
+
+    init {
+        val report = DeviceProfiler.evaluate(app, modelManager.modelsDir)
+        _ui.update {
+            it.copy(
+                deviceReport = report,
+                deviceRamGb = report.totalRamGb,
+                recommendedAutoTitle = report.recommendedModel.title,
+            )
+        }
+
+        refreshInstalledModels()
+        refreshGlossary()
+        refreshHistory()
+        observeDownloadService()
+
+        val savedPath = prefs.getString("active_model_path", null)
+        val installed = _ui.value.installedModels
+        val toLoad = installed.firstOrNull { it.path == savedPath } ?: installed.firstOrNull()
+        if (toLoad != null && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
+            selectOnDeviceModel(toLoad)
+        } else if (installed.isEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
+            // Automatic first-launch download matched to actual hardware benchmark tier
+            val dismissed = prefs.getBoolean("auto_download_dismissed", false)
+            if (!dismissed && !DownloadBus.state.value.active) {
+                downloadRecommendedModel(report.recommendedModel, isAuto = true)
+            }
+        }
+    }
+
+    private fun observeDownloadService() {
+        viewModelScope.launch {
+            DownloadBus.state.collect { ds ->
+                if (ds.active) {
+                    _ui.update {
+                        it.copy(
+                            downloadingModelId = ds.modelId,
+                            isAutoDownload = ds.isAuto,
+                            downloadProgress = ds.progress,
+                            downloadLabel = ds.label,
+                            errorMessage = null,
+                        )
+                    }
+                } else {
+                    if (ds.completedPath != null) {
+                        refreshInstalledModels()
+                        _ui.update {
+                            it.copy(
+                                downloadingModelId = null,
+                                isAutoDownload = false,
+                                downloadProgress = 1f,
+                                downloadLabel = "",
+                            )
+                        }
+                        val installed = _ui.value.installedModels.firstOrNull { it.path == ds.completedPath }
+                        DownloadBus.clearCompletionAndError()
+                        if (installed != null) selectOnDeviceModel(installed)
+                    } else if (ds.error != null) {
+                        _ui.update {
+                            it.copy(
+                                downloadingModelId = null,
+                                isAutoDownload = false,
+                                downloadLabel = "",
+                                errorMessage = ds.error,
+                            )
+                        }
+                        DownloadBus.clearCompletionAndError()
+                    } else if (_ui.value.downloadingModelId != "import") {
+                        _ui.update {
+                            it.copy(
+                                downloadingModelId = null,
+                                isAutoDownload = false,
+                                downloadLabel = "",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun onIncomingExternalText(text: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+        onSourceTextChange(cleaned)
+        if (_ui.value.activeModelPath != null || _ui.value.engineMode == EngineMode.PRIVATE_LAN_PC) {
+            translate()
+        }
+    }
+
+    fun onSourceTextChange(text: String) {
+        var detCode: String? = null
+        var detConf = 0f
+        var newTarget = _ui.value.targetLang
+        if (_ui.value.sourceLang == "auto" && text.trim().length >= 3) {
+            val d = LanguageDetector.detect(text)
+            if (d.confidence >= 0.35f) {
+                detCode = d.code
+                detConf = d.confidence
+                if (newTarget == d.code) {
+                    newTarget = if (d.code == "sk") "en" else "sk"
+                }
+            }
+        }
+        _ui.update {
+            it.copy(
+                sourceText = text,
+                detectedLang = detCode,
+                detectedConfidence = detConf,
+                targetLang = newTarget,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun setUiLang(code: String) {
+        prefs.edit().putString("ui_lang", code).apply()
+        _ui.update { it.copy(uiLang = code) }
+    }
+
+    fun setSourceLang(code: String) {
+        prefs.edit().putString("source_lang", code).apply()
+        _ui.update { it.copy(sourceLang = code, detectedLang = if (code == "auto") it.detectedLang else null) }
+    }
+
+    fun setTargetLang(code: String) {
+        prefs.edit().putString("target_lang", code).apply()
+        _ui.update { it.copy(targetLang = code) }
+    }
+
+    fun swapLanguages() {
+        val cur = _ui.value
+        val effSrc = if (cur.sourceLang == "auto") (cur.detectedLang ?: "sk") else cur.sourceLang
+        val newSrc = cur.targetLang
+        val newTgt = effSrc
+        prefs.edit().putString("source_lang", newSrc).putString("target_lang", newTgt).apply()
+        _ui.update {
+            it.copy(
+                sourceLang = newSrc,
+                targetLang = newTgt,
+                detectedLang = null,
+                sourceText = if (cur.translatedText.isNotBlank()) cur.translatedText else cur.sourceText,
+                translatedText = if (cur.translatedText.isNotBlank()) "" else cur.translatedText,
+                alternatives = emptyList(),
+                nuances = emptyList(),
+            )
+        }
+    }
+
+    fun setTone(toneId: String) {
+        prefs.edit().putString("tone", toneId).apply()
+        _ui.update { it.copy(toneId = toneId) }
+    }
+
+    fun setContextNote(note: String) {
+        _ui.update { it.copy(contextNote = note) }
+    }
+
+    fun applyPreset(toneId: String, note: String) {
+        setTone(toneId)
+        _ui.update { it.copy(contextNote = note) }
+    }
+
+    fun setPreserveCode(enabled: Boolean) {
+        _ui.update { it.copy(preserveCode = enabled) }
+    }
+
+    fun clearEditor() {
+        cancelTranslation()
+        _ui.update {
+            it.copy(
+                sourceText = "",
+                translatedText = "",
+                detectedLang = null,
+                alternatives = emptyList(),
+                nuances = emptyList(),
+                lastHistoryId = null,
+                errorMessage = null,
+                appliedGlossaryCount = 0,
+                statusLine = "Pripravený (100% offline)",
+            )
+        }
+    }
+
+    fun adoptAlternative(text: String) {
+        _ui.update { it.copy(translatedText = text) }
+    }
+
+    fun translate() {
+        val cur = _ui.value
+        val raw = cur.sourceText.trim()
+        if (raw.isEmpty()) return
+
+        translateJob?.cancel()
+
+        val resolvedSrcCode = if (cur.sourceLang == "auto") {
+            LanguageDetector.detect(raw).code
+        } else {
+            cur.sourceLang
+        }
+        val srcLang = LanguageCatalog.find(resolvedSrcCode)
+        val tgtLang = LanguageCatalog.find(cur.targetLang)
+        val tone = LanguageCatalog.findTone(cur.toneId)
+        val fullGlossary = db.activeGlossaryMap(srcLang.code, tgtLang.code)
+        val relevantGlossary = PromptBuilder.relevantGlossary(raw, fullGlossary)
+
+        val modelLabel = when (cur.engineMode) {
+            EngineMode.ON_DEVICE_GGUF -> cur.installedModels.firstOrNull { it.path == cur.activeModelPath }?.name ?: ""
+            EngineMode.PRIVATE_LAN_PC -> cur.lanModelName.ifBlank { "LAN Qwen4" }
+        }
+
+        // Instant Translation Memory check (0 ms)
+        val tmKey = db.computeTmKey(raw, srcLang.code, tgtLang.code, tone.id, cur.contextNote, relevantGlossary, modelLabel)
+        val cached = db.lookupTm(tmKey)
+        if (cached != null) {
+            val hid = db.addHistory(srcLang.code, tgtLang.code, tone.id, cur.contextNote, modelLabel, raw, cached, 0L)
+            refreshHistory()
+            _ui.update {
+                it.copy(
+                    translatedText = cached,
+                    detectedLang = if (cur.sourceLang == "auto") srcLang.code else null,
+                    appliedGlossaryCount = relevantGlossary.size,
+                    lastHistoryId = hid,
+                    lastIsFavorite = false,
+                    statusLine = "⚡ Pamäť prekladov (0 ms) • $modelLabel",
+                    errorMessage = null,
+                )
+            }
+            return
+        }
+
+        val protected = if (cur.preserveCode) PromptBuilder.protectInline(raw) else null
+        val promptText = protected?.masked ?: raw
+
+        _ui.update {
+            it.copy(
+                isTranslating = true,
+                translatedText = "",
+                errorMessage = null,
+                alternatives = emptyList(),
+                nuances = emptyList(),
+                appliedGlossaryCount = relevantGlossary.size,
+                detectedLang = if (cur.sourceLang == "auto") srcLang.code else null,
+                statusLine = if (cur.engineMode == EngineMode.ON_DEVICE_GGUF)
+                    "Prekladám priamo v mobile (100% offline)..."
+                else
+                    "Prekladám cez lokálny PC (${cur.lanModelName})...",
+            )
+        }
+
+        translateJob = viewModelScope.launch {
+            val flow = when (cur.engineMode) {
+                EngineMode.ON_DEVICE_GGUF -> {
+                    val req = PromptRequest(
+                        text = promptText,
+                        sourceLang = srcLang,
+                        targetLang = tgtLang,
+                        tone = tone,
+                        contextNote = cur.contextNote,
+                        glossary = relevantGlossary,
+                        hasPlaceholders = protected != null && protected.tokens.isNotEmpty(),
+                    )
+                    engine.streamOnDevice(req)
+                }
+                EngineMode.PRIVATE_LAN_PC -> {
+                    engine.streamPrivateLanPc(
+                        serverBaseUrl = cur.lanServerUrl,
+                        sourceText = raw,
+                        sourceLang = srcLang.code,
+                        targetLang = tgtLang.code,
+                        toneId = tone.id,
+                        contextNote = cur.contextNote,
+                        glossary = relevantGlossary,
+                        preserveCode = cur.preserveCode,
+                        modelName = cur.lanModelName.ifBlank { null },
+                    )
+                }
+            }
+
+            val streamBuf = StringBuilder()
+            flow.collect { ev ->
+                when (ev) {
+                    is StreamEvent.Token -> {
+                        streamBuf.append(ev.text)
+                        val live = if (protected != null && protected.tokens.isNotEmpty()) {
+                            PromptBuilder.restoreInline(PromptBuilder.cleanOutput(streamBuf.toString()), protected.tokens)
+                        } else {
+                            PromptBuilder.cleanOutput(streamBuf.toString())
+                        }
+                        _ui.update { it.copy(translatedText = live) }
+                    }
+                    is StreamEvent.Done -> {
+                        val finalOut = if (protected != null && protected.tokens.isNotEmpty()) {
+                            PromptBuilder.restoreInline(ev.fullText, protected.tokens)
+                        } else {
+                            ev.fullText
+                        }
+                        if (finalOut.isNotBlank()) {
+                            db.saveTm(tmKey, finalOut)
+                        }
+                        val hid = if (finalOut.isNotBlank()) {
+                            db.addHistory(srcLang.code, tgtLang.code, tone.id, cur.contextNote, modelLabel, raw, finalOut, ev.durationMs)
+                        } else null
+                        refreshHistory()
+                        val sec = "%.2f".format(ev.durationMs / 1000.0)
+                        val tps = "%.1f".format(ev.tokensPerSec)
+                        _ui.update {
+                            it.copy(
+                                isTranslating = false,
+                                translatedText = finalOut,
+                                lastHistoryId = hid,
+                                lastIsFavorite = false,
+                                statusLine = "${sec}s • $tps tok/s • $modelLabel",
+                            )
+                        }
+                    }
+                    is StreamEvent.Error -> {
+                        _ui.update {
+                            it.copy(
+                                isTranslating = false,
+                                errorMessage = ev.message,
+                                statusLine = "Chyba prekladu",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelTranslation() {
+        translateJob?.cancel()
+        engine.cancelGeneration()
+        _ui.update { it.copy(isTranslating = false, statusLine = "Zastavené") }
+    }
+
+    fun analyzeAlternatives() {
+        val cur = _ui.value
+        if (cur.sourceText.isBlank() || cur.translatedText.isBlank()) return
+        if (cur.engineMode != EngineMode.ON_DEVICE_GGUF || cur.activeModelPath == null) return
+
+        val src = LanguageCatalog.find(cur.detectedLang ?: if (cur.sourceLang == "auto") "en" else cur.sourceLang)
+        val tgt = LanguageCatalog.find(cur.targetLang)
+        val prompt = PromptBuilder.buildAlternativesPrompt(
+            cur.sourceText, cur.translatedText, src, tgt, cur.contextNote
+        )
+
+        _ui.update { it.copy(isLoadingAlternatives = true) }
+        viewModelScope.launch {
+            try {
+                val raw = engine.generateRawOnDevice(prompt)
+                val start = raw.indexOf('{')
+                val end = raw.lastIndexOf('}')
+                val json = if (start != -1 && end > start) JSONObject(raw.substring(start, end + 1)) else JSONObject()
+                val alts = mutableListOf<AlternativeItem>()
+                val altArr = json.optJSONArray("alternatives")
+                if (altArr != null) {
+                    for (i in 0 until altArr.length()) {
+                        val o = altArr.getJSONObject(i)
+                        alts += AlternativeItem(o.optString("style", "Alternatíva"), o.optString("translation"))
+                    }
+                }
+                val nu = mutableListOf<NuanceItem>()
+                val nuArr = json.optJSONArray("nuances")
+                if (nuArr != null) {
+                    for (i in 0 until nuArr.length()) {
+                        val o = nuArr.getJSONObject(i)
+                        nu += NuanceItem(o.optString("source_phrase"), o.optString("explanation"))
+                    }
+                }
+                _ui.update { it.copy(isLoadingAlternatives = false, alternatives = alts, nuances = nu) }
+            } catch (t: Throwable) {
+                _ui.update { it.copy(isLoadingAlternatives = false, errorMessage = "Analýza zlyhala: ${t.message}") }
+            }
+        }
+    }
+
+    fun toggleCurrentFavorite() {
+        val id = _ui.value.lastHistoryId ?: return
+        val fav = db.toggleFavorite(id)
+        _ui.update { it.copy(lastIsFavorite = fav) }
+        refreshHistory()
+    }
+
+    // ---- Offline Document Translation (.docx / .odt / .txt / .md) ----
+
+    fun pickDocument(uri: Uri) {
+        val name = docTranslator.resolveFilename(uri)
+        _ui.update {
+            it.copy(
+                selectedDocUri = uri,
+                selectedDocName = name,
+                docResult = null,
+                docError = null,
+                docProgress = 0f,
+                docProgressLabel = "",
+            )
+        }
+    }
+
+    fun startDocumentTranslation() {
+        val cur = _ui.value
+        val uri = cur.selectedDocUri ?: return
+        if (cur.isTranslatingDoc) return
+        if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && cur.activeModelPath == null) {
+            _ui.update { it.copy(docError = "Najprv počkajte na dokončenie stiahnutia offline modelu.") }
+            return
+        }
+
+        docJob?.cancel()
+        _ui.update {
+            it.copy(
+                isTranslatingDoc = true,
+                docProgress = 0.02f,
+                docProgressLabel = "Analyzujem dokument ${cur.selectedDocName}...",
+                docResult = null,
+                docError = null,
+            )
+        }
+
+        docJob = viewModelScope.launch {
+            try {
+                val tone = LanguageCatalog.findTone(cur.toneId)
+                val res = docTranslator.translateUri(
+                    uri = uri,
+                    sourceLang = cur.sourceLang,
+                    targetLang = cur.targetLang,
+                    translateUnit = { unitText, srcCode, tgtCode, prevSrc, prevTgt ->
+                        translateSingleUnit(
+                            unitText = unitText,
+                            srcCode = srcCode,
+                            tgtCode = tgtCode,
+                            tone = tone,
+                            contextNote = cur.contextNote,
+                            preserveCode = cur.preserveCode,
+                            prevSrc = prevSrc,
+                            prevTgt = prevTgt,
+                        )
+                    },
+                    onProgress = { done, total, label ->
+                        val pct = (done.toFloat() / total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                        _ui.update { it.copy(docProgress = pct, docProgressLabel = "$label (${(pct * 100).toInt()}%)") }
+                    },
+                )
+                _ui.update {
+                    it.copy(
+                        isTranslatingDoc = false,
+                        docProgress = 1f,
+                        docProgressLabel = "Hotovo • ${res.unitsTranslated} odsekov (${res.sourceLang} → ${res.targetLang})",
+                        docResult = res,
+                    )
+                }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        isTranslatingDoc = false,
+                        docProgressLabel = if (cancelled) "Zastavené" else "",
+                        docError = if (cancelled) null else (t.message ?: "Preklad dokumentu zlyhal."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelDocumentTranslation() {
+        docJob?.cancel()
+        engine.cancelGeneration()
+        _ui.update { it.copy(isTranslatingDoc = false, docProgressLabel = "Zastavené") }
+    }
+
+    fun saveTranslatedDocumentTo(targetUri: Uri, onDone: (Boolean, String) -> Unit) {
+        val result = _ui.value.docResult ?: return
+        viewModelScope.launch {
+            try {
+                getApplication<Application>().contentResolver.openOutputStream(targetUri)?.use { out ->
+                    result.outputFile.inputStream().use { inp -> inp.copyTo(out) }
+                } ?: error("Nepodarilo sa zapísať výstupný súbor.")
+                onDone(true, "Uložené: ${result.outputFilename}")
+            } catch (t: Throwable) {
+                onDone(false, "Chyba ukladania: ${t.message}")
+            }
+        }
+    }
+
+    private suspend fun translateSingleUnit(
+        unitText: String,
+        srcCode: String,
+        tgtCode: String,
+        tone: sk.lingualocal.translator.engine.ToneProfile,
+        contextNote: String,
+        preserveCode: Boolean,
+        prevSrc: String,
+        prevTgt: String,
+    ): String {
+        val cur = _ui.value
+        val srcLang = LanguageCatalog.find(srcCode)
+        val tgtLang = LanguageCatalog.find(tgtCode)
+        val glossary = PromptBuilder.relevantGlossary(unitText, db.activeGlossaryMap(srcCode, tgtCode))
+        val protected = if (preserveCode) PromptBuilder.protectInline(unitText) else null
+        val promptText = protected?.masked ?: unitText
+
+        val event = when (cur.engineMode) {
+            EngineMode.ON_DEVICE_GGUF -> {
+                val req = PromptRequest(
+                    text = promptText,
+                    sourceLang = srcLang,
+                    targetLang = tgtLang,
+                    tone = tone,
+                    contextNote = contextNote,
+                    glossary = glossary,
+                    previousSource = prevSrc,
+                    previousTranslation = prevTgt,
+                    hasPlaceholders = protected != null && protected.tokens.isNotEmpty(),
+                )
+                engine.streamOnDevice(req).last()
+            }
+            EngineMode.PRIVATE_LAN_PC -> {
+                engine.streamPrivateLanPc(
+                    serverBaseUrl = cur.lanServerUrl,
+                    sourceText = unitText,
+                    sourceLang = srcCode,
+                    targetLang = tgtCode,
+                    toneId = tone.id,
+                    contextNote = contextNote,
+                    glossary = glossary,
+                    preserveCode = preserveCode,
+                    modelName = cur.lanModelName.ifBlank { null },
+                ).last()
+            }
+        }
+
+        return when (event) {
+            is StreamEvent.Done -> {
+                if (protected != null && protected.tokens.isNotEmpty()) {
+                    PromptBuilder.restoreInline(event.fullText, protected.tokens)
+                } else {
+                    event.fullText
+                }
+            }
+            is StreamEvent.Error -> error(event.message)
+            else -> unitText
+        }
+    }
+
+    // ---- Models & Engine Mode ----
+
+    fun setEngineMode(mode: EngineMode) {
+        prefs.edit().putString("engine_mode", mode.name).apply()
+        _ui.update { it.copy(engineMode = mode, errorMessage = null) }
+    }
+
+    fun updateLanSettings(url: String, modelName: String) {
+        prefs.edit().putString("lan_url", url.trim()).putString("lan_model", modelName.trim()).apply()
+        _ui.update { it.copy(lanServerUrl = url.trim(), lanModelName = modelName.trim()) }
+    }
+
+    fun refreshInstalledModels() {
+        val list = modelManager.listInstalledModels()
+        _ui.update { it.copy(installedModels = list) }
+    }
+
+    fun selectOnDeviceModel(file: LocalGgufFile) {
+        viewModelScope.launch {
+            val availRam = modelManager.getAvailableRamBytes()
+            val estimatedNeeded = (file.sizeBytes * 1.15).toLong() + 500_000_000L
+            if (estimatedNeeded > availRam) {
+                val availGb = availRam / (1024.0 * 1024.0 * 1024.0)
+                val sizeGb = file.sizeBytes / (1024.0 * 1024.0 * 1024.0)
+                _ui.update {
+                    it.copy(
+                        isLoadingModel = false,
+                        errorMessage = "Model ${file.name} (%.1f GB) exceeds currently free RAM (%.1f GB) and Android would kill the app. Please use TranslateGemma 4B (i1-Q6_K or i1-Q4_K_M).".format(sizeGb, availGb),
+                    )
+                }
+                return@launch
+            }
+            _ui.update { it.copy(isLoadingModel = true, errorMessage = null, statusLine = "Loading ${file.name}...") }
+            try {
+                val ok = engine.loadOnDeviceModel(file.path, file.profile)
+                if (ok) {
+                    prefs.edit().putString("active_model_path", file.path).apply()
+                    _ui.update {
+                        it.copy(
+                            isLoadingModel = false,
+                            activeModelPath = file.path,
+                            statusLine = "Ready (100% offline • ${file.name})",
+                        )
+                    }
+                } else {
+                    _ui.update {
+                        it.copy(
+                            isLoadingModel = false,
+                            errorMessage = "Failed to load ${file.name} (insufficient RAM or unsupported GGUF).",
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                _ui.update { it.copy(isLoadingModel = false, errorMessage = "Model load error: ${t.message}") }
+            }
+        }
+    }
+
+    fun downloadRecommendedModel(spec: RecommendedGguf, isAuto: Boolean = false) {
+        if (DownloadBus.state.value.active) return
+        if (!isAuto) {
+            prefs.edit().putBoolean("auto_download_dismissed", false).apply()
+        }
+        ModelDownloadService.start(getApplication(), spec.id, isAuto)
+    }
+
+    fun cancelDownload() {
+        prefs.edit().putBoolean("auto_download_dismissed", true).apply()
+        downloadJob?.cancel()
+        ModelDownloadService.cancel(getApplication())
+        _ui.update { it.copy(downloadingModelId = null, isAutoDownload = false, downloadLabel = "") }
+    }
+
+    fun importLocalGguf(uri: Uri) {
+        viewModelScope.launch {
+            _ui.update { it.copy(downloadingModelId = "import", downloadLabel = "Kopírujem lokálny .gguf súbor...") }
+            try {
+                val dest = modelManager.importLocalGguf(uri) { bytes ->
+                    _ui.update { it.copy(downloadLabel = "Kopírujem GGUF: ${bytes / (1024 * 1024)} MB") }
+                }
+                refreshInstalledModels()
+                _ui.update { it.copy(downloadingModelId = null, downloadLabel = "") }
+                _ui.value.installedModels.firstOrNull { it.path == dest.absolutePath }?.let { selectOnDeviceModel(it) }
+            } catch (t: Throwable) {
+                _ui.update { it.copy(downloadingModelId = null, downloadLabel = "", errorMessage = t.message) }
+            }
+        }
+    }
+
+    fun deleteInstalledModel(file: LocalGgufFile) {
+        if (_ui.value.activeModelPath == file.path) {
+            engine.unloadModel()
+            _ui.update { it.copy(activeModelPath = null) }
+        }
+        modelManager.deleteModel(file.path)
+        refreshInstalledModels()
+    }
+
+    // ---- Glossary & History ----
+
+    fun refreshGlossary() {
+        _ui.update { it.copy(glossary = db.listGlossary()) }
+    }
+
+    fun addGlossary(srcLang: String, tgtLang: String, srcTerm: String, tgtTerm: String) {
+        db.upsertGlossary(srcLang, tgtLang, srcTerm, tgtTerm)
+        refreshGlossary()
+    }
+
+    fun toggleGlossary(id: Long, enabled: Boolean) {
+        db.toggleGlossary(id, enabled)
+        refreshGlossary()
+    }
+
+    fun deleteGlossary(id: Long) {
+        db.deleteGlossary(id)
+        refreshGlossary()
+    }
+
+    fun refreshHistory() {
+        val cur = _ui.value
+        _ui.update { it.copy(history = db.listHistory(cur.historyQuery, cur.historyFavoritesOnly)) }
+    }
+
+    fun setHistoryFilter(query: String, favOnly: Boolean) {
+        _ui.update { it.copy(historyQuery = query, historyFavoritesOnly = favOnly) }
+        refreshHistory()
+    }
+
+    fun toggleHistoryFavorite(id: Long) {
+        db.toggleFavorite(id)
+        refreshHistory()
+    }
+
+    fun deleteHistoryItem(id: Long) {
+        db.deleteHistory(id)
+        refreshHistory()
+    }
+
+    fun clearTranslationMemory() {
+        db.clearTm()
+        _ui.update { it.copy(statusLine = "Pamäť prekladov vyčistená") }
+    }
+
+    fun restoreFromHistory(item: HistoryItem) {
+        _ui.update {
+            it.copy(
+                sourceText = item.sourceText,
+                translatedText = item.translatedText,
+                sourceLang = item.sourceLang,
+                targetLang = item.targetLang,
+                toneId = item.tone,
+                contextNote = item.contextNote,
+                lastHistoryId = item.id,
+                lastIsFavorite = item.favorite,
+            )
+        }
+    }
+
+    fun onMemoryPressure() {
+        if (!_ui.value.isTranslating && !_ui.value.isTranslatingDoc && _ui.value.activeModelPath != null) {
+            engine.unloadModel()
+            _ui.update { it.copy(activeModelPath = null) }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        engine.unloadModel()
+    }
+}

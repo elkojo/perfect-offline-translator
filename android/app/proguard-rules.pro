@@ -1,0 +1,2 @@
+-keep class com.llamatik.** { *; }
+-keep interface com.llamatik.** { *; }

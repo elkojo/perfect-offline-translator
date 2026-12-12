@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Local SQLite database & user runtime data
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Android & Gradle build artifacts
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/.idea/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keystores & secrets (NEVER commit!)
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*~

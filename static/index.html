@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="sk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perfect Offline Translator — 100% Offline Kontextový Prekladač</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/>
+              <path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">Perfect Offline Translator</span>
+            <span class="brand-sub" data-i18n="tagline">Kontextový Offline Prekladač</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" role="tablist">
+          <button class="nav-tab active" data-tab="text" role="tab" aria-selected="true" data-i18n="tab_text">Text</button>
+          <button class="nav-tab" data-tab="documents" role="tab" aria-selected="false" data-i18n="tab_documents">Dokumenty</button>
+          <button class="nav-tab" data-tab="glossary" role="tab" aria-selected="false">
+            <span data-i18n="tab_glossary">Glosár</span>
+            <span class="pill-count" id="glossary-count-badge">0</span>
+          </button>
+          <button class="nav-tab" data-tab="history" role="tab" aria-selected="false" data-i18n="tab_history">História</button>
+          <button class="nav-tab" data-tab="models" role="tab" aria-selected="false" data-i18n="tab_models">Modely</button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <div class="offline-badge" id="offline-status-badge" title="Všetky preklady bežia lokálne na vašom PC">
+          <span class="status-dot" id="ollama-dot"></span>
+          <span id="offline-badge-text">100% Offline</span>
+        </div>
+
+        <div class="model-picker-wrap">
+          <label for="model-select" class="sr-only">Model</label>
+          <select id="model-select" class="select-compact" title="Lokálny offline AI model"></select>
+        </div>
+
+        <button class="icon-btn" id="ui-lang-btn" title="Prepnúť jazyk rozhrania (SK / EN)">SK</button>
+        <button class="icon-btn" id="theme-btn" title="Prepnúť svetlý / tmavý režim" aria-label="Theme">
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Offline/Ollama Alert Banner -->
+    <div id="alert-banner" class="alert-banner hidden" role="alert"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-container">
+      <!-- ==================== TEXT TRANSLATOR TAB ==================== -->
+      <section id="tab-text" class="tab-panel active">
+        <!-- Control Bar -->
+        <div class="translator-toolbar card">
+          <div class="lang-controls">
+            <div class="lang-select-group">
+              <select id="source-lang" class="lang-select" aria-label="Source language"></select>
+              <span id="detected-badge" class="detected-badge hidden"></span>
+            </div>
+
+            <button id="swap-btn" class="swap-btn" title="Vymeniť jazyky (Ctrl+Shift+S)" aria-label="Swap languages">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+              </svg>
+            </button>
+
+            <div class="lang-select-group">
+              <select id="target-lang" class="lang-select" aria-label="Target language"></select>
+            </div>
+          </div>
+
+          <div class="style-controls">
+            <div class="control-item">
+              <label for="tone-select" data-i18n="tone_label">Tón:</label>
+              <select id="tone-select" class="select-compact"></select>
+            </div>
+
+            <label class="checkbox-pill" title="Chráni URL, e-maily, kód v backtickoch a premenné pred poškodením">
+              <input type="checkbox" id="preserve-code-cb" checked />
+              <span data-i18n="preserve_code">Zachovať kód / URL</span>
+            </label>
+
+            <button id="toggle-context-btn" class="btn btn-ghost btn-sm" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span data-i18n="context_btn">Kontext</span>
+              <span id="context-active-dot" class="mini-dot hidden"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Expandable Context Guidance Drawer -->
+        <div id="context-drawer" class="context-drawer card hidden">
+          <div class="context-header">
+            <div>
+              <strong data-i18n="context_title">Kontext a inštrukcie pre preklad</strong>
+              <span class="muted" data-i18n="context_hint">Pomôž modelu pochopiť situáciu, cieľovú skupinu, pohlavie hovoriaceho alebo odbor.</span>
+            </div>
+            <button id="save-preset-btn" class="btn btn-ghost btn-xs" type="button" data-i18n="save_preset">+ Uložiť profil</button>
+          </div>
+          <div class="preset-chips" id="preset-chips"></div>
+          <div class="context-input-row">
+            <input
+              type="text"
+              id="context-note-input"
+              class="text-input"
+              placeholder="Napr.: Dialóg dvoch programátorov, neformálne tykanie; 'branch' prekladať ako 'vetva'..."
+            />
+            <button id="clear-context-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
+          </div>
+        </div>
+
+        <!-- Dual Pane Editor -->
+        <div class="editor-grid">
+          <!-- Source Pane -->
+          <div class="editor-pane card">
+            <div class="pane-body">
+              <textarea
+                id="source-text"
+                class="editor-textarea"
+                placeholder="Napíšte alebo vložte text na preklad... (Ctrl+Enter pre okamžitý preklad)"
+                spellcheck="false"
+              ></textarea>
+            </div>
+            <div class="pane-footer">
+              <div class="pane-meta">
+                <span id="char-count">0 znakov</span>
+                <span class="sep">•</span>
+                <span id="word-count">0 slov</span>
+                <span id="applied-glossary-pill" class="info-chip hidden"></span>
+              </div>
+              <div class="pane-actions">
+                <button id="paste-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="paste">Vložiť</button>
+                <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
+                <button id="stop-btn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="stop">Zastaviť</button>
+                <button id="translate-btn" class="btn btn-primary" type="button">
+                  <span data-i18n="translate_btn">Preložiť</span>
+                  <kbd>Ctrl+↵</kbd>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Pane -->
+          <div class="editor-pane card target-pane">
+            <div class="pane-body">
+              <div id="target-output" class="output-area" tabindex="0" aria-live="polite">
+                <span class="placeholder-text" data-i18n="output_placeholder">Tu sa zobrazí kontextový preklad v reálnom čase...</span>
+              </div>
+            </div>
+            <div class="pane-footer">
+              <div class="pane-meta" id="translation-telemetry">
+                <span class="muted" data-i18n="ready_status">Pripravený (100% lokálne)</span>
+              </div>
+              <div class="pane-actions">
+                <button id="fav-btn" class="icon-btn hidden" title="Pridať do obľúbených" aria-label="Favorite">☆</button>
+                <button id="alternatives-btn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="alternatives_btn">Alternatívy a nuansy</button>
+                <button id="copy-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="copy">Kopírovať</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alternatives & Contextual Nuances Panel -->
+        <div id="alternatives-panel" class="card alternatives-panel hidden">
+          <div class="section-header">
+            <div>
+              <h3 data-i18n="alt_title">Alternatívne formulácie a kontextové nuansy</h3>
+              <p class="muted small" data-i18n="alt_sub">Kliknutím na alternatívu ju prevezmete ako hlavný preklad.</p>
+            </div>
+            <button id="close-alternatives-btn" class="btn btn-ghost btn-xs" type="button">✕</button>
+          </div>
+          <div id="alternatives-loading" class="loading-inline hidden" data-i18n="alt_loading">Analyzujem kontext, idiómy a alternatívy lokálne...</div>
+          <div id="alternatives-content" class="alternatives-grid">
+            <div>
+              <h4 class="subhead" data-i18n="alt_list_heading">Alternatívne preklady</h4>
+              <div id="alternatives-list" class="alt-list"></div>
+            </div>
+            <div>
+              <h4 class="subhead" data-i18n="nuances_heading">Vysvetlenie kontextu a idiómov</h4>
+              <div id="nuances-list" class="nuance-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== DOCUMENTS TAB ==================== -->
+      <section id="tab-documents" class="tab-panel hidden">
+        <div class="card doc-card">
+          <div class="section-header">
+            <div>
+              <h2 data-i18n="doc_title">Offline preklad dokumentov</h2>
+              <p class="muted" data-i18n="doc_sub">Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf, .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.</p>
+            </div>
+          </div>
+
+          <div class="doc-settings-bar">
+            <div class="muted small">
+              <span data-i18n="doc_uses_current">Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu z hornej lišty:</span>
+              <strong id="doc-active-summary"></strong>
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone">
+            <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.pdf,.srt,.vtt" hidden />
+            <div class="dropzone-icon">📄</div>
+            <p class="dropzone-title" data-i18n="drop_prompt">Pretiahnite súbor sem alebo kliknite pre výber</p>
+            <p class="muted small">.docx • .odt • .pdf • .md • .txt • .srt • .vtt</p>
+            <button id="pick-file-btn" class="btn btn-secondary" type="button" data-i18n="choose_file">Vybrať súbor</button>
+          </div>
+
+          <div id="doc-selected-bar" class="doc-selected hidden">
+            <div>
+              <strong id="doc-filename"></strong>
+              <span class="muted small" id="doc-filesize"></span>
+            </div>
+            <button id="start-doc-btn" class="btn btn-primary" type="button" data-i18n="translate_doc_btn">Preložiť dokument</button>
+          </div>
+
+          <div id="doc-progress-wrap" class="doc-progress hidden">
+            <div class="progress-top">
+              <span id="doc-progress-msg">Prekladám...</span>
+              <strong id="doc-progress-pct">0%</strong>
+            </div>
+            <div class="progress-track"><div id="doc-progress-bar" class="progress-fill"></div></div>
+          </div>
+
+          <div id="doc-result-wrap" class="doc-result hidden">
+            <div class="doc-result-header">
+              <div>
+                <h3 data-i18n="doc_done">Dokument je preložený</h3>
+                <span class="muted small" id="doc-result-meta"></span>
+              </div>
+              <a id="doc-download-link" class="btn btn-primary" href="#" download data-i18n="download_doc">Stiahnuť preložený súbor</a>
+            </div>
+            <pre id="doc-preview" class="doc-preview"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GLOSSARY TAB ==================== -->
+      <section id="tab-glossary" class="tab-panel hidden">
+        <div class="card panel-card">
+          <div class="section-header">
+            <div>
+              <h2 data-i18n="glossary_title">Slovník pojmov (Glosár)</h2>
+              <p class="muted" data-i18n="glossary_sub">Vynúťte presný preklad odborných výrazov, firemných názvov alebo terminológie — rovnako ako v DeepL Glossary.</p>
+            </div>
+            <div class="row-actions">
+              <button id="glossary-import-toggle" class="btn btn-ghost btn-sm" type="button" data-i18n="import_csv">Import CSV</button>
+              <a href="/api/glossary/export" class="btn btn-secondary btn-sm" data-i18n="export_csv">Export CSV</a>
+            </div>
+          </div>
+
+          <form id="glossary-form" class="glossary-form">
+            <select id="gloss-src-lang" class="select-compact"></select>
+            <span class="arrow">→</span>
+            <select id="gloss-tgt-lang" class="select-compact"></select>
+            <input type="text" id="gloss-src-term" class="text-input" placeholder="Zdrojový pojem (napr. deployment)" required />
+            <input type="text" id="gloss-tgt-term" class="text-input" placeholder="Cieľový preklad (napr. nasadenie)" required />
+            <input type="text" id="gloss-note" class="text-input" placeholder="Poznámka (voliteľné)" />
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="add_term">+ Pridať</button>
+          </form>
+
+          <div id="glossary-import-box" class="import-box hidden">
+            <textarea id="glossary-csv-input" class="text-input" rows="4" placeholder="source_term,target_term,note&#10;machine learning,strojové učenie,IT&#10;pull request,žiadosť o začlenenie,Git"></textarea>
+            <div class="row-actions">
+              <button id="glossary-import-submit" class="btn btn-primary btn-sm" type="button" data-i18n="run_import">Importovať riadky</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="col_active">Aktívne</th>
+                  <th data-i18n="col_pair">Jazyky</th>
+                  <th data-i18n="col_source">Zdrojový pojem</th>
+                  <th data-i18n="col_target">Cieľový pojem</th>
+                  <th data-i18n="col_note">Poznámka</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="glossary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== HISTORY TAB ==================== -->
+      <section id="tab-history" class="tab-panel hidden">
+        <div class="card panel-card">
+          <div class="section-header">
+            <div>
+              <h2 data-i18n="history_title">Lokálna história a Pamäť prekladov</h2>
+              <p class="muted" id="history-stats-line"></p>
+            </div>
+            <div class="row-actions">
+              <input type="search" id="history-search" class="text-input search-input" placeholder="Hľadať v prekladoch..." />
+              <label class="checkbox-pill">
+                <input type="checkbox" id="history-fav-only" />
+                <span data-i18n="fav_only">Len obľúbené ★</span>
+              </label>
+              <button id="clear-cache-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_tm">Vyčistiť TM cache</button>
+              <button id="clear-history-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_history">Vyčistiť históriu</button>
+            </div>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== MODELS TAB ==================== -->
+      <section id="tab-models" class="tab-panel hidden">
+        <div class="card panel-card">
+          <div class="section-header">
+            <div>
+              <h2 data-i18n="models_title">Lokálne offline modely (Ollama)</h2>
+              <p class="muted" data-i18n="models_sub">LinguaLocal prísne blokuje cloudové modely (:cloud) a spúšťa preklad výhradne lokálne na vašom hardvéri.</p>
+            </div>
+            <button id="refresh-models-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="refresh">Obnoviť zoznam</button>
+          </div>
+
+          <h3 class="subhead" data-i18n="installed_models">Nainštalované modely</h3>
+          <div id="installed-models-grid" class="models-grid"></div>
+
+          <h3 class="subhead" style="margin-top: 1.75rem;" data-i18n="recommended_models">Odporúčané offline prekladové modely</h3>
+          <p class="muted small" style="margin-bottom: 0.75rem;" data-i18n="pull_note">Jednorazové stiahnutie modelu vyžaduje internet; po stiahnutí funguje model 100% offline natrvalo.</p>
+          <div id="recommended-models-grid" class="models-grid"></div>
+
+          <div id="pull-progress-box" class="doc-progress hidden" style="margin-top: 1rem;">
+            <div class="progress-top">
+              <span id="pull-progress-msg">Sťahujem model...</span>
+              <strong id="pull-progress-pct"></strong>
+            </div>
+            <div class="progress-track"><div id="pull-progress-bar" class="progress-fill"></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

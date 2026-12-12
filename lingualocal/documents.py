@@ -1,0 +1,571 @@
+"""Offline document translation pipeline (.txt, .md, .docx, .pdf, .srt, .vtt)."""
+
+from __future__ import annotations
+
+import io
+import re
+import xml.etree.ElementTree as ET
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from docx import Document
+from pypdf import PdfReader
+
+from .chunker import extract_context_tail
+from .config import get_language
+from .engine import (
+    TranslationEngine,
+    TranslationRequest,
+    clean_model_output,
+    filter_relevant_glossary,
+    protect_inline_tokens,
+    restore_inline_tokens,
+)
+from .lang_detect import detect_language
+from .ollama_client import detect_model_profile
+from .prompts import TranslationContext, build_translation_messages
+
+SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"}
+
+_SRT_TIMESTAMP_RE = re.compile(
+    r"^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}"
+)
+
+ProgressCallback = Callable[[int, int, str], None]
+
+
+@dataclass
+class DocumentTranslationResult:
+    output_bytes: bytes
+    output_filename: str
+    mime_type: str
+    units_translated: int
+    source_lang: str
+    target_lang: str
+    model: str
+    preview_text: str
+
+
+def translate_document(
+    engine: TranslationEngine,
+    *,
+    filename: str,
+    content: bytes,
+    source_lang: str = "auto",
+    target_lang: str = "sk",
+    model: str | None = None,
+    tone: str = "neutral",
+    context_note: str = "",
+    preserve_code: bool = True,
+    progress_cb: ProgressCallback | None = None,
+) -> DocumentTranslationResult:
+    """Translate an uploaded or local document completely offline."""
+    path = Path(filename)
+    ext = path.suffix.lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        raise ValueError(
+            f"Unsupported document format {ext!r}. Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
+
+    out_stem = f"{path.stem}_{target_lang}"
+
+    if ext in {".txt", ".md", ".markdown"}:
+        text = content.decode("utf-8", errors="replace")
+        if progress_cb:
+            progress_cb(0, 1, "Prekladám textový dokument...")
+        res = engine.translate(
+            TranslationRequest(
+                text=text,
+                source_lang=source_lang,
+                target_lang=target_lang,
+                model=model,
+                tone=tone,
+                context_note=context_note,
+                preserve_code=preserve_code,
+                save_history=True,
+            )
+        )
+        if progress_cb:
+            progress_cb(1, 1, "Hotovo")
+        return DocumentTranslationResult(
+            output_bytes=res.translated_text.encode("utf-8"),
+            output_filename=f"{out_stem}{ext}",
+            mime_type="text/markdown; charset=utf-8" if ext != ".txt" else "text/plain; charset=utf-8",
+            units_translated=res.chunks_count,
+            source_lang=res.source_lang,
+            target_lang=res.target_lang,
+            model=res.model,
+            preview_text=res.translated_text[:3000],
+        )
+
+    if ext == ".docx":
+        return _translate_docx(
+            engine=engine,
+            out_stem=out_stem,
+            content=content,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            progress_cb=progress_cb,
+        )
+
+    if ext == ".odt":
+        return _translate_odt(
+            engine=engine,
+            out_stem=out_stem,
+            content=content,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            progress_cb=progress_cb,
+        )
+
+    if ext == ".pdf":
+        return _translate_pdf(
+            engine=engine,
+            out_stem=out_stem,
+            content=content,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            progress_cb=progress_cb,
+        )
+
+    # .srt or .vtt subtitles
+    return _translate_subtitles(
+        engine=engine,
+        out_stem=out_stem,
+        ext=ext,
+        content=content,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        model=model,
+        tone=tone,
+        context_note=context_note,
+        progress_cb=progress_cb,
+    )
+
+
+def _translate_unit_with_context(
+    engine: TranslationEngine,
+    *,
+    text: str,
+    source_lang_code: str,
+    target_lang_code: str,
+    model_name: str,
+    model_profile: str,
+    tone: str,
+    context_note: str,
+    glossary: dict[str, str],
+    prev_source: str,
+    prev_translation: str,
+    preserve_code: bool,
+) -> str:
+    src = get_language(source_lang_code)
+    tgt = get_language(target_lang_code)
+
+    token_map: dict[str, str] = {}
+    prompt_text = text
+    if preserve_code:
+        prompt_text, token_map = protect_inline_tokens(text)
+
+    rel_glossary = filter_relevant_glossary(text, glossary)
+    ctx = TranslationContext(
+        source_lang=src,
+        target_lang=tgt,
+        tone_id=tone,
+        user_context=context_note,
+        glossary=rel_glossary if rel_glossary else None,
+        previous_source=prev_source,
+        previous_translation=prev_translation,
+        has_placeholders=bool(token_map),
+    )
+    msgs = build_translation_messages(prompt_text, ctx, model_profile=model_profile)
+    temp = 0.1 if tone in {"legal", "technical"} else 0.2
+    raw_out, _ = engine.ollama.chat(model_name, msgs, temperature=temp, disable_thinking=True)
+    cleaned = clean_model_output(raw_out)
+    if token_map:
+        cleaned = restore_inline_tokens(cleaned, token_map)
+    return cleaned
+
+
+def _translate_docx(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    preserve_code: bool,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    doc = Document(io.BytesIO(content))
+    model_name, model_profile = engine.resolve_model(model)
+
+    # Collect all non-empty paragraphs (body + tables) preserving original styles
+    paragraphs = [p for p in doc.paragraphs if p.text.strip()]
+    for table in doc.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    if p.text.strip():
+                        paragraphs.append(p)
+
+    sample = "\n".join(p.text for p in paragraphs[:15])
+    resolved_src = detect_language(sample).code if source_lang == "auto" else get_language(source_lang).code
+    resolved_tgt = get_language(target_lang).code
+    glossary = engine.storage.get_active_glossary_map(resolved_src, resolved_tgt)
+
+    total = len(paragraphs)
+    prev_src = ""
+    prev_tgt = ""
+    preview_lines: list[str] = []
+
+    for idx, para in enumerate(paragraphs, start=1):
+        original = para.text
+        if progress_cb:
+            progress_cb(idx - 1, max(total, 1), f"Odsek {idx}/{total}")
+        translated = _translate_unit_with_context(
+            engine,
+            text=original,
+            source_lang_code=resolved_src,
+            target_lang_code=resolved_tgt,
+            model_name=model_name,
+            model_profile=model_profile,
+            tone=tone,
+            context_note=context_note,
+            glossary=glossary,
+            prev_source=prev_src,
+            prev_translation=prev_tgt,
+            preserve_code=preserve_code,
+        )
+        # Preserve paragraph-level and primary run-level formatting cleanly
+        if para.runs:
+            para.runs[0].text = translated
+            for extra_run in para.runs[1:]:
+                extra_run.text = ""
+        else:
+            para.text = translated
+
+        prev_src = extract_context_tail(original)
+        prev_tgt = extract_context_tail(translated)
+        if len("\n".join(preview_lines)) < 3000:
+            preview_lines.append(translated)
+
+    if progress_cb:
+        progress_cb(max(total, 1), max(total, 1), "Hotovo")
+
+    out_buf = io.BytesIO()
+    doc.save(out_buf)
+    return DocumentTranslationResult(
+        output_bytes=out_buf.getvalue(),
+        output_filename=f"{out_stem}.docx",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        units_translated=total,
+        source_lang=resolved_src,
+        target_lang=resolved_tgt,
+        model=model_name,
+        preview_text="\n\n".join(preview_lines)[:3000],
+    )
+
+
+def _translate_odt(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    preserve_code: bool,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    """Translate LibreOffice/OpenDocument .odt files in-place preserving styles, tables, and images."""
+    ODF_TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    para_tags = {f"{{{ODF_TEXT_NS}}}p", f"{{{ODF_TEXT_NS}}}h"}
+
+    with zipfile.ZipFile(io.BytesIO(content), "r") as zin:
+        if "content.xml" not in zin.namelist():
+            raise ValueError("Neplatný .odt súbor (chýba content.xml).")
+        raw_xml = zin.read("content.xml")
+
+        # Register existing XML namespaces so LibreOffice opens output cleanly without ns0 prefixes
+        for _event, (prefix, uri) in ET.iterparse(io.BytesIO(raw_xml), events=["start-ns"]):
+            ET.register_namespace(prefix, uri)
+
+        root = ET.fromstring(raw_xml)
+        # Collect translatable leaf paragraphs & headings (including inside tables/lists)
+        units: list[tuple[ET.Element, str]] = []
+        for elem in root.iter():
+            if elem.tag in para_tags:
+                full_text = "".join(elem.itertext()).strip()
+                if full_text:
+                    units.append((elem, full_text))
+
+        model_name, model_profile = engine.resolve_model(model)
+        sample = "\n".join(txt for _, txt in units[:15])
+        resolved_src = (
+            detect_language(sample).code if source_lang == "auto" else get_language(source_lang).code
+        )
+        resolved_tgt = get_language(target_lang).code
+        glossary = engine.storage.get_active_glossary_map(resolved_src, resolved_tgt)
+
+        total = len(units)
+        prev_src = ""
+        prev_tgt = ""
+        preview_lines: list[str] = []
+
+        for idx, (elem, original) in enumerate(units, start=1):
+            if progress_cb:
+                progress_cb(idx - 1, max(total, 1), f"Odsek {idx}/{total}")
+            translated = _translate_unit_with_context(
+                engine,
+                text=original,
+                source_lang_code=resolved_src,
+                target_lang_code=resolved_tgt,
+                model_name=model_name,
+                model_profile=model_profile,
+                tone=tone,
+                context_note=context_note,
+                glossary=glossary,
+                prev_source=prev_src,
+                prev_translation=prev_tgt,
+                preserve_code=preserve_code,
+            )
+            # Keep paragraph style attributes & first span style if present; clear nested text spans cleanly
+            spans = [child for child in list(elem) if child.tag == f"{{{ODF_TEXT_NS}}}span"]
+            if spans and not (elem.text and elem.text.strip()):
+                spans[0].text = translated
+                spans[0].tail = ""
+                for extra in spans[1:]:
+                    elem.remove(extra)
+                for child in list(elem):
+                    if child is not spans[0] and child.tag in {
+                        f"{{{ODF_TEXT_NS}}}s",
+                        f"{{{ODF_TEXT_NS}}}tab",
+                        f"{{{ODF_TEXT_NS}}}line-break",
+                    }:
+                        elem.remove(child)
+            else:
+                elem.text = translated
+                for child in list(elem):
+                    if child.tag in {
+                        f"{{{ODF_TEXT_NS}}}span",
+                        f"{{{ODF_TEXT_NS}}}s",
+                        f"{{{ODF_TEXT_NS}}}tab",
+                        f"{{{ODF_TEXT_NS}}}line-break",
+                    }:
+                        elem.remove(child)
+                    else:
+                        child.tail = ""
+
+            prev_src = extract_context_tail(original)
+            prev_tgt = extract_context_tail(translated)
+            if len("\n".join(preview_lines)) < 3000:
+                preview_lines.append(translated)
+
+        if progress_cb:
+            progress_cb(max(total, 1), max(total, 1), "Hotovo")
+
+        updated_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        out_buf = io.BytesIO()
+        with zipfile.ZipFile(out_buf, "w") as zout:
+            # ODF specification requires 'mimetype' as the first uncompressed (STORED) entry
+            if "mimetype" in zin.namelist():
+                zout.writestr("mimetype", zin.read("mimetype"), compress_type=zipfile.ZIP_STORED)
+            for info in zin.infolist():
+                if info.filename == "mimetype":
+                    continue
+                if info.filename == "content.xml":
+                    zout.writestr("content.xml", updated_xml, compress_type=zipfile.ZIP_DEFLATED)
+                else:
+                    zout.writestr(info, zin.read(info.filename))
+
+    return DocumentTranslationResult(
+        output_bytes=out_buf.getvalue(),
+        output_filename=f"{out_stem}.odt",
+        mime_type="application/vnd.oasis.opendocument.text",
+        units_translated=total,
+        source_lang=resolved_src,
+        target_lang=resolved_tgt,
+        model=model_name,
+        preview_text="\n\n".join(preview_lines)[:3000],
+    )
+
+
+def _translate_pdf(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    preserve_code: bool,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    reader = PdfReader(io.BytesIO(content))
+    pages_text = [(page.extract_text() or "").strip() for page in reader.pages]
+    non_empty_pages = [(i + 1, t) for i, t in enumerate(pages_text) if t]
+
+    if not non_empty_pages:
+        raise ValueError("PDF neobsahuje extrahovateľný text (pravdepodobne ide o naskenovaný obrázok bez OCR).")
+
+    model_name, model_profile = engine.resolve_model(model)
+    sample = "\n".join(t for _, t in non_empty_pages[:3])
+    resolved_src = detect_language(sample).code if source_lang == "auto" else get_language(source_lang).code
+    resolved_tgt = get_language(target_lang).code
+    glossary = engine.storage.get_active_glossary_map(resolved_src, resolved_tgt)
+
+    translated_pages: list[str] = []
+    prev_src = ""
+    prev_tgt = ""
+    total = len(non_empty_pages)
+
+    for idx, (page_num, page_text) in enumerate(non_empty_pages, start=1):
+        if progress_cb:
+            progress_cb(idx - 1, total, f"Strana {page_num} ({idx}/{total})")
+        translated = _translate_unit_with_context(
+            engine,
+            text=page_text,
+            source_lang_code=resolved_src,
+            target_lang_code=resolved_tgt,
+            model_name=model_name,
+            model_profile=model_profile,
+            tone=tone,
+            context_note=context_note,
+            glossary=glossary,
+            prev_source=prev_src,
+            prev_translation=prev_tgt,
+            preserve_code=preserve_code,
+        )
+        translated_pages.append(f"## Strana {page_num}\n\n{translated}")
+        prev_src = extract_context_tail(page_text)
+        prev_tgt = extract_context_tail(translated)
+
+    if progress_cb:
+        progress_cb(total, total, "Hotovo")
+
+    full_md = "\n\n---\n\n".join(translated_pages)
+    return DocumentTranslationResult(
+        output_bytes=full_md.encode("utf-8"),
+        output_filename=f"{out_stem}.md",
+        mime_type="text/markdown; charset=utf-8",
+        units_translated=total,
+        source_lang=resolved_src,
+        target_lang=resolved_tgt,
+        model=model_name,
+        preview_text=full_md[:3000],
+    )
+
+
+def _translate_subtitles(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    ext: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    """Translate .srt / .vtt subtitles while keeping timestamps and cue indices intact."""
+    raw = content.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    blocks = raw.split("\n\n")
+    model_name, model_profile = engine.resolve_model(model)
+
+    # Extract dialogue text to detect language
+    dialogue_samples: list[str] = []
+    parsed_blocks: list[tuple[list[str], list[str]]] = []  # (header_lines, text_lines)
+    for block in blocks:
+        lines = block.split("\n")
+        ts_idx = next((i for i, ln in enumerate(lines) if _SRT_TIMESTAMP_RE.match(ln.strip())), -1)
+        if ts_idx == -1:
+            parsed_blocks.append((lines, []))
+        else:
+            headers = lines[: ts_idx + 1]
+            body = lines[ts_idx + 1 :]
+            parsed_blocks.append((headers, body))
+            if body:
+                dialogue_samples.append(" ".join(body))
+
+    resolved_src = (
+        detect_language(" ".join(dialogue_samples[:20])).code
+        if source_lang == "auto"
+        else get_language(source_lang).code
+    )
+    resolved_tgt = get_language(target_lang).code
+    glossary = engine.storage.get_active_glossary_map(resolved_src, resolved_tgt)
+
+    subtitle_ctx = (
+        (context_note + "\n" if context_note else "")
+        + "Film/video subtitles: keep lines concise, natural spoken dialogue matching the emotional tone."
+    )
+
+    cue_total = sum(1 for _, body in parsed_blocks if any(b.strip() for b in body))
+    out_blocks: list[str] = []
+    prev_src = ""
+    prev_tgt = ""
+    done_cues = 0
+
+    for headers, body in parsed_blocks:
+        if not body or not any(b.strip() for b in body):
+            out_blocks.append("\n".join(headers))
+            continue
+        done_cues += 1
+        if progress_cb:
+            progress_cb(done_cues - 1, max(cue_total, 1), f"Titulok {done_cues}/{cue_total}")
+        cue_text = "\n".join(body)
+        translated = _translate_unit_with_context(
+            engine,
+            text=cue_text,
+            source_lang_code=resolved_src,
+            target_lang_code=resolved_tgt,
+            model_name=model_name,
+            model_profile=model_profile,
+            tone=tone,
+            context_note=subtitle_ctx,
+            glossary=glossary,
+            prev_source=prev_src,
+            prev_translation=prev_tgt,
+            preserve_code=False,
+        )
+        out_blocks.append("\n".join(headers + [translated]))
+        prev_src = cue_text
+        prev_tgt = translated
+
+    if progress_cb:
+        progress_cb(max(cue_total, 1), max(cue_total, 1), "Hotovo")
+
+    final_srt = "\n\n".join(out_blocks)
+    return DocumentTranslationResult(
+        output_bytes=final_srt.encode("utf-8"),
+        output_filename=f"{out_stem}{ext}",
+        mime_type="text/plain; charset=utf-8",
+        units_translated=cue_total,
+        source_lang=resolved_src,
+        target_lang=resolved_tgt,
+        model=model_name,
+        preview_text=final_srt[:3000],
+    )
