@@ -9,7 +9,7 @@ description: |
   - 55 production languages with offline auto-detection
   - Automatic hardware benchmark selects the optimal memory-safe model for your phone (TranslateGemma 4B i1-Q6_K for 12-16 GB flagships, 4B i1-Q4_K_M for mid-range, Qwen3.5 2B for older phones)
   - Background resumable downloads that continue even when the screen is locked
-  - Offline .odt and .docx document translation preserving styles, tables, and images
+  - Offline .odt and .docx document translation preserving styles, tables, and images (works fully offline, though longer documents may be slow depending on phone performance)
   - Tone/Formality presets, custom context guidance, terminology glossary, code/URL protection, and alternatives/idiom nuances
   - Multi-language UI (10 languages) + Fold/tablet side-by-side split layout
   - System-wide text selection integration (highlight text in any app -> Perfect Offline Translator)

@@ -10,7 +10,7 @@
 - **Tone & Formality Control** — Neutral, Formal, Informal, Business, Technical/IT, Legal, Literary.
 - **Custom Context Notes & Presets** — tell the model the domain, audience, or situation.
 - **Terminology Glossary** — enforce exact domain terms and brand names (with CSV import/export on Linux).
-- **Offline Document Translation** — `.odt` and `.docx` (preserving styles, tables, headings, and images), `.txt`, `.md` on **both Android and Linux** (plus `.pdf`, `.srt`, `.vtt` on Linux).
+- **Offline Document Translation** — `.odt` and `.docx` (preserving styles, tables, headings, and images), `.txt`, `.md` on **both Android and Linux** (plus `.pdf`, `.srt`, `.vtt` on Linux). *Note: on-device document translation works fully offline, though longer files may be slow depending on phone performance.*
 - **Code & URL Protection** — preserves inline code, fenced code blocks, URLs, emails, and `{variables}`.
 - **Translation Memory & History** — instant 0 ms local SQLite cache for repeated phrases + searchable history and favorites.
 - **Alternatives & Idiom Nuances** — DeepL-style alternative phrasings and explanations.
