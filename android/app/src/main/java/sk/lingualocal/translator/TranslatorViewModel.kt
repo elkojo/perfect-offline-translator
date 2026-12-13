@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import sk.lingualocal.translator.data.GlossaryItem
 import sk.lingualocal.translator.data.HistoryItem
@@ -103,11 +105,12 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                     ?: EngineMode.ON_DEVICE_GGUF.name
             ),
             lanServerUrl = prefs.getString("lan_url", "http://192.168.1.100:8765") ?: "http://192.168.1.100:8765",
-            lanModelName = prefs.getString("lan_model", "huihui_ai/Qwen4-abliterated") ?: "huihui_ai/Qwen4-abliterated",
+            lanModelName = prefs.getString("lan_model", "translategemma:12b") ?: "translategemma:12b",
         )
     )
     val ui: StateFlow<TranslatorUiState> = _ui.asStateFlow()
 
+    private val modelLoadMutex = Mutex()
     private var translateJob: Job? = null
     private var docJob: Job? = null
     private var downloadJob: Job? = null
@@ -127,17 +130,136 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         refreshHistory()
         observeDownloadService()
 
-        val savedPath = prefs.getString("active_model_path", null)
         val installed = _ui.value.installedModels
-        val toLoad = installed.firstOrNull { it.path == savedPath } ?: installed.firstOrNull()
-        if (toLoad != null && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
-            selectOnDeviceModel(toLoad)
+        if (installed.isNotEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
+            ensureModelReadyInBackground()
         } else if (installed.isEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
             // Automatic first-launch download matched to actual hardware benchmark tier
             val dismissed = prefs.getBoolean("auto_download_dismissed", false)
             if (!dismissed && !DownloadBus.state.value.active) {
                 downloadRecommendedModel(report.recommendedModel, isAuto = true)
             }
+        }
+    }
+
+    /**
+     * Picks which installed model should be active by default:
+     * - If only 1 model is installed: always pick it automatically.
+     * - If multiple models are installed: respect an explicit user 'Switch' choice;
+     *   otherwise automatically pick the highest-quality model that fits available RAM.
+     */
+    private fun pickPreferredModel(installed: List<LocalGgufFile>): LocalGgufFile? {
+        if (installed.isEmpty()) return null
+        if (installed.size == 1) return installed.first()
+
+        val explicitPath = prefs.getString("user_explicit_model_path", null)
+        if (explicitPath != null) {
+            installed.firstOrNull { it.path == explicitPath }?.let { return it }
+        }
+
+        val availRam = modelManager.getAvailableRamBytes()
+        fun qualityRank(file: LocalGgufFile): Int {
+            val low = file.name.lowercase()
+            return when {
+                low.contains("translategemma-4b") && low.contains("q6") -> 100
+                low.contains("translategemma-4b") && low.contains("q5") -> 95
+                low.contains("translategemma-4b") && low.contains("q4") -> 90
+                low.contains("translategemma-12b") -> 110
+                low.contains("translategemma") -> 85
+                low.contains("qwen") && low.contains("4b") -> 75
+                low.contains("qwen") && low.contains("2b") -> 60
+                else -> 70
+            }
+        }
+
+        val sorted = installed.sortedWith(
+            compareByDescending<LocalGgufFile> { qualityRank(it) }
+                .thenByDescending { it.sizeBytes }
+        )
+        // Prefer the best model that safely fits in currently available RAM
+        val ramSafe = sorted.firstOrNull { f ->
+            ((f.sizeBytes * 1.15).toLong() + 500_000_000L) <= availRam
+        }
+        return ramSafe ?: sorted.first()
+    }
+
+    fun onAppResumed() {
+        refreshInstalledModels()
+        ensureModelReadyInBackground()
+    }
+
+    fun ensureModelReadyInBackground() {
+        val cur = _ui.value
+        if (cur.engineMode != EngineMode.ON_DEVICE_GGUF) return
+        if (cur.activeModelPath != null && engine.currentLoadedPath == cur.activeModelPath) return
+        if (cur.isLoadingModel) return
+        if (cur.installedModels.isEmpty()) return
+        viewModelScope.launch {
+            ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
+        }
+    }
+
+    private suspend fun ensureModelLoaded(
+        targetFile: LocalGgufFile? = null,
+        isExplicitSwitch: Boolean = false,
+    ): Boolean = modelLoadMutex.withLock {
+        if (_ui.value.engineMode != EngineMode.ON_DEVICE_GGUF) return@withLock true
+        refreshInstalledModels()
+        val installed = _ui.value.installedModels
+        if (installed.isEmpty()) return@withLock false
+
+        val file = targetFile ?: pickPreferredModel(installed) ?: return@withLock false
+
+        if (engine.currentLoadedPath == file.path && _ui.value.activeModelPath == file.path) {
+            if (isExplicitSwitch) {
+                prefs.edit().putString("user_explicit_model_path", file.path).apply()
+            }
+            return@withLock true
+        }
+
+        val availRam = modelManager.getAvailableRamBytes()
+        val estimatedNeeded = (file.sizeBytes * 1.15).toLong() + 500_000_000L
+        if (estimatedNeeded > availRam) {
+            val availGb = availRam / (1024.0 * 1024.0 * 1024.0)
+            val sizeGb = file.sizeBytes / (1024.0 * 1024.0 * 1024.0)
+            _ui.update {
+                it.copy(
+                    isLoadingModel = false,
+                    errorMessage = "Model ${file.name} (%.1f GB) exceeds currently free RAM (%.1f GB) and Android would kill the app. Please use TranslateGemma 4B (i1-Q6_K or i1-Q4_K_M).".format(sizeGb, availGb),
+                )
+            }
+            return@withLock false
+        }
+
+        _ui.update { it.copy(isLoadingModel = true, errorMessage = null, statusLine = "Loading ${file.name}...") }
+        return@withLock try {
+            val ok = engine.loadOnDeviceModel(file.path, file.profile)
+            if (ok) {
+                val ed = prefs.edit().putString("active_model_path", file.path)
+                if (isExplicitSwitch) {
+                    ed.putString("user_explicit_model_path", file.path)
+                }
+                ed.apply()
+                _ui.update {
+                    it.copy(
+                        isLoadingModel = false,
+                        activeModelPath = file.path,
+                        statusLine = "Ready (100% offline • ${file.name})",
+                    )
+                }
+                true
+            } else {
+                _ui.update {
+                    it.copy(
+                        isLoadingModel = false,
+                        errorMessage = "Failed to load ${file.name} (insufficient RAM or unsupported GGUF).",
+                    )
+                }
+                false
+            }
+        } catch (t: Throwable) {
+            _ui.update { it.copy(isLoadingModel = false, errorMessage = "Model load error: ${t.message}") }
+            false
         }
     }
 
@@ -167,7 +289,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         val installed = _ui.value.installedModels.firstOrNull { it.path == ds.completedPath }
                         DownloadBus.clearCompletionAndError()
-                        if (installed != null) selectOnDeviceModel(installed)
+                        if (installed != null) {
+                            // Auto-load newly downloaded model (unless user already switched explicitly to another? Actually auto-load if single or better)
+                            viewModelScope.launch { ensureModelLoaded(targetFile = null, isExplicitSwitch = false) }
+                        }
                     } else if (ds.error != null) {
                         _ui.update {
                             it.copy(
@@ -196,12 +321,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return
         onSourceTextChange(cleaned)
-        if (_ui.value.activeModelPath != null || _ui.value.engineMode == EngineMode.PRIVATE_LAN_PC) {
+        if (_ui.value.activeModelPath != null || _ui.value.installedModels.isNotEmpty() || _ui.value.engineMode == EngineMode.PRIVATE_LAN_PC) {
             translate()
         }
     }
 
     fun onSourceTextChange(text: String) {
+        if (text.isNotBlank()) {
+            ensureModelReadyInBackground()
+        }
         var detCode: String? = null
         var detConf = 0f
         var newTarget = _ui.value.targetLang
@@ -362,14 +490,35 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         translateJob = viewModelScope.launch {
-            val flow = when (cur.engineMode) {
+            if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && (_ui.value.activeModelPath == null || engine.currentLoadedPath == null)) {
+                val loaded = ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
+                if (!loaded) {
+                    _ui.update {
+                        it.copy(
+                            isTranslating = false,
+                            errorMessage = it.errorMessage ?: "Najprv stiahnite offline model v záložke Modely.",
+                            statusLine = "Model nie je pripravený",
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            val effCur = _ui.value
+            val effModelLabel = when (effCur.engineMode) {
+                EngineMode.ON_DEVICE_GGUF -> effCur.installedModels.firstOrNull { it.path == effCur.activeModelPath }?.name ?: modelLabel
+                EngineMode.PRIVATE_LAN_PC -> effCur.lanModelName.ifBlank { "LAN" }
+            }
+            val effTmKey = db.computeTmKey(raw, srcLang.code, tgtLang.code, tone.id, effCur.contextNote, relevantGlossary, effModelLabel)
+
+            val flow = when (effCur.engineMode) {
                 EngineMode.ON_DEVICE_GGUF -> {
                     val req = PromptRequest(
                         text = promptText,
                         sourceLang = srcLang,
                         targetLang = tgtLang,
                         tone = tone,
-                        contextNote = cur.contextNote,
+                        contextNote = effCur.contextNote,
                         glossary = relevantGlossary,
                         hasPlaceholders = protected != null && protected.tokens.isNotEmpty(),
                     )
@@ -377,15 +526,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 EngineMode.PRIVATE_LAN_PC -> {
                     engine.streamPrivateLanPc(
-                        serverBaseUrl = cur.lanServerUrl,
+                        serverBaseUrl = effCur.lanServerUrl,
                         sourceText = raw,
                         sourceLang = srcLang.code,
                         targetLang = tgtLang.code,
                         toneId = tone.id,
-                        contextNote = cur.contextNote,
+                        contextNote = effCur.contextNote,
                         glossary = relevantGlossary,
-                        preserveCode = cur.preserveCode,
-                        modelName = cur.lanModelName.ifBlank { null },
+                        preserveCode = effCur.preserveCode,
+                        modelName = effCur.lanModelName.ifBlank { null },
                     )
                 }
             }
@@ -409,10 +558,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                             ev.fullText
                         }
                         if (finalOut.isNotBlank()) {
-                            db.saveTm(tmKey, finalOut)
+                            db.saveTm(effTmKey, finalOut)
                         }
                         val hid = if (finalOut.isNotBlank()) {
-                            db.addHistory(srcLang.code, tgtLang.code, tone.id, cur.contextNote, modelLabel, raw, finalOut, ev.durationMs)
+                            db.addHistory(srcLang.code, tgtLang.code, tone.id, effCur.contextNote, effModelLabel, raw, finalOut, ev.durationMs)
                         } else null
                         refreshHistory()
                         val sec = "%.2f".format(ev.durationMs / 1000.0)
@@ -423,7 +572,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                                 translatedText = finalOut,
                                 lastHistoryId = hid,
                                 lastIsFavorite = false,
-                                statusLine = "${sec}s • $tps tok/s • $modelLabel",
+                                statusLine = "${sec}s • $tps tok/s • $effModelLabel",
                             )
                         }
                     }
@@ -498,6 +647,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Offline Document Translation (.docx / .odt / .txt / .md) ----
 
     fun pickDocument(uri: Uri) {
+        ensureModelReadyInBackground()
         val name = docTranslator.resolveFilename(uri)
         _ui.update {
             it.copy(
@@ -515,7 +665,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val cur = _ui.value
         val uri = cur.selectedDocUri ?: return
         if (cur.isTranslatingDoc) return
-        if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && cur.activeModelPath == null) {
+        if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && cur.installedModels.isEmpty()) {
             _ui.update { it.copy(docError = "Najprv počkajte na dokončenie stiahnutia offline modelu.") }
             return
         }
@@ -525,7 +675,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 isTranslatingDoc = true,
                 docProgress = 0.02f,
-                docProgressLabel = "Analyzujem dokument ${cur.selectedDocName}...",
+                docProgressLabel = "Pripravujem model a dokument ${cur.selectedDocName}...",
                 docResult = null,
                 docError = null,
             )
@@ -533,6 +683,12 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
         docJob = viewModelScope.launch {
             try {
+                if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && (_ui.value.activeModelPath == null || engine.currentLoadedPath == null)) {
+                    val loaded = ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
+                    if (!loaded) {
+                        error(_ui.value.errorMessage ?: "Nepodarilo sa automaticky načítať offline model.")
+                    }
+                }
                 val tone = LanguageCatalog.findTone(cur.toneId)
                 val res = docTranslator.translateUri(
                     uri = uri,
@@ -661,6 +817,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     fun setEngineMode(mode: EngineMode) {
         prefs.edit().putString("engine_mode", mode.name).apply()
         _ui.update { it.copy(engineMode = mode, errorMessage = null) }
+        if (mode == EngineMode.ON_DEVICE_GGUF) {
+            ensureModelReadyInBackground()
+        }
     }
 
     fun updateLanSettings(url: String, modelName: String) {
@@ -673,44 +832,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(installedModels = list) }
     }
 
-    fun selectOnDeviceModel(file: LocalGgufFile) {
+    fun switchToModel(file: LocalGgufFile) {
         viewModelScope.launch {
-            val availRam = modelManager.getAvailableRamBytes()
-            val estimatedNeeded = (file.sizeBytes * 1.15).toLong() + 500_000_000L
-            if (estimatedNeeded > availRam) {
-                val availGb = availRam / (1024.0 * 1024.0 * 1024.0)
-                val sizeGb = file.sizeBytes / (1024.0 * 1024.0 * 1024.0)
-                _ui.update {
-                    it.copy(
-                        isLoadingModel = false,
-                        errorMessage = "Model ${file.name} (%.1f GB) exceeds currently free RAM (%.1f GB) and Android would kill the app. Please use TranslateGemma 4B (i1-Q6_K or i1-Q4_K_M).".format(sizeGb, availGb),
-                    )
-                }
-                return@launch
-            }
-            _ui.update { it.copy(isLoadingModel = true, errorMessage = null, statusLine = "Loading ${file.name}...") }
-            try {
-                val ok = engine.loadOnDeviceModel(file.path, file.profile)
-                if (ok) {
-                    prefs.edit().putString("active_model_path", file.path).apply()
-                    _ui.update {
-                        it.copy(
-                            isLoadingModel = false,
-                            activeModelPath = file.path,
-                            statusLine = "Ready (100% offline • ${file.name})",
-                        )
-                    }
-                } else {
-                    _ui.update {
-                        it.copy(
-                            isLoadingModel = false,
-                            errorMessage = "Failed to load ${file.name} (insufficient RAM or unsupported GGUF).",
-                        )
-                    }
-                }
-            } catch (t: Throwable) {
-                _ui.update { it.copy(isLoadingModel = false, errorMessage = "Model load error: ${t.message}") }
-            }
+            ensureModelLoaded(targetFile = file, isExplicitSwitch = true)
         }
     }
 
@@ -738,7 +862,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 refreshInstalledModels()
                 _ui.update { it.copy(downloadingModelId = null, downloadLabel = "") }
-                _ui.value.installedModels.firstOrNull { it.path == dest.absolutePath }?.let { selectOnDeviceModel(it) }
+                _ui.value.installedModels.firstOrNull { it.path == dest.absolutePath }?.let { switchToModel(it) }
             } catch (t: Throwable) {
                 _ui.update { it.copy(downloadingModelId = null, downloadLabel = "", errorMessage = t.message) }
             }
@@ -746,12 +870,18 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteInstalledModel(file: LocalGgufFile) {
+        if (prefs.getString("user_explicit_model_path", null) == file.path) {
+            prefs.edit().remove("user_explicit_model_path").apply()
+        }
         if (_ui.value.activeModelPath == file.path) {
             engine.unloadModel()
             _ui.update { it.copy(activeModelPath = null) }
         }
         modelManager.deleteModel(file.path)
         refreshInstalledModels()
+        if (_ui.value.installedModels.isNotEmpty()) {
+            ensureModelReadyInBackground()
+        }
     }
 
     // ---- Glossary & History ----

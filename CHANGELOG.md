@@ -1,17 +1,27 @@
 # Changelog
 
+## v1.1.0 (2026-12-13)
+
+### Fixed
+- **Regional language switching (`es-MX`, `fr-CA`, `pt-BR`, `ar-EG`, `zh-TW`)**: Fixed case-sensitive key lookup in `LanguageCatalog.find()` on Android and added case-insensitive locale resolution in Python `config.py` — all 55 languages now switch reliably.
+- **Automatic model loading on Android**: Stopped unloading the model on normal app switching (`TRIM_MEMORY_UI_HIDDEN`). The app now automatically loads your offline model on launch, resume, typing, or picking a document — never forcing you to click "Load".
+- **Replaced "Load" with "Switch"**: When only one model is installed, it is always auto-loaded. When multiple models are installed, the best compatible model loads by default unless you explicitly tap **Switch** to pick another.
+
+### Added
+- **Official website**: [https://offlinetranslator.app](https://offlinetranslator.app) linked inside Android, Linux GTK 4, Web UI, and Zapstore metadata.
+- **Cross-platform desktop builds**: Ready-to-use packages & installers for **Linux**, **macOS** (`Perfect Offline Translator.app`), and **Windows** (`install-windows.ps1`), plus automated GitHub Actions PyInstaller builds.
+- **Visible Donate button** across Android, Linux, Web UI, and website supporting **BTC Lightning (AlbyHub)**, **Monero (XMR)**, and **Zcash Shielded (ZEC)** with offline scannable QR codes.
+- **Deep Security Hardening**:
+  - XXE / DOCTYPE rejection & Zip-Slip / Zip-Bomb protection in both Android (`DocumentTranslator.kt`) and Python (`documents.py`).
+  - Eliminated DOM `innerHTML` interpolation vectors in `static/app.js`.
+  - Strict CSP, `X-Frame-Options`, `X-Content-Type-Options`, upload size caps (50 MB), and `Content-Disposition` filename sanitization in Flask `server.py`.
+  - Disabled Android cloud backup (`android:allowBackup="false"`), enforced HTTPS for GGUF downloads & public domains (`network_security_config.xml`), and verified all DNS records in private LAN guard.
+  - Added JVM unit tests (Android) and security/language test suite (Python).
+
 ## v1.0.0 (2026-12-12)
 
-- **100% Offline Context-Aware Neural Translator** for Android and Linux.
-- **On-device Android GGUF engine (`llama.cpp` ARMv9.2 NEON + mmap + Flash Attention)** bundled directly in the APK — works even in Airplane Mode.
-- **Automatic Hardware Profiler (3 memory-safe device tiers)**:
-  - Flagship (12–16 GB RAM, e.g. Pixel 10 Pro Fold): auto-downloads `TranslateGemma 4B (imatrix i1-Q6_K, 3.19 GB)` — near-lossless 6-bit precision, ~3.5 GB RSS.
-  - Mid-range (8–12 GB RAM): auto-downloads `TranslateGemma 4B (imatrix i1-Q4_K_M, 2.49 GB)`.
-  - Lightweight (4–6 GB RAM): auto-downloads `Qwen3.5 2B (Q4_K_M, 1.27 GB)`.
-- **Background Foreground Service downloads** with lock-screen progress, `WakeLock`/`WifiLock`, HTTP Range resume, and automatic retries.
-- **55 production languages** (full TranslateGemma WMT24++ set) with offline language auto-detection.
-- **Offline Document Translation** preserving formatting & tables: `.odt`, `.docx`, `.txt`, `.md` (plus `.pdf`, `.srt`, `.vtt` on Linux).
-- **DeepL-style controls**: Tone/Formality (Neutral, Formal, Informal, Business, Technical, Legal, Literary), custom Context Notes & Presets, Terminology Glossary, Translation Memory cache, History & Favorites, Alternatives & Idiom Nuances, and Code/URL protection.
-- **Multi-language UI** (English, Slovak, Czech, German, Spanish, French, Italian, Polish, Portuguese, Ukrainian) with automatic locale detection and Fold/tablet split-screen support.
-- **Android System Integration**: highlight text in any app (`ACTION_PROCESS_TEXT`) or Share (`ACTION_SEND`).
-- **Native Linux Desktop App (GTK 4)** + Local Web UI + CLI (`./translate`).
+### Initial Release
+- **100% Offline Context-Aware Neural Translator** comparable to DeepL & Google Translate, running fully offline.
+- **Android Native App** (Jetpack Compose Material 3 + bundled `llama.cpp` ARMv9 NEON, 3-tier hardware profiler, Foreground Service lock-screen resumable downloads, `.odt`/`.docx` translation, 10-language UI, Fold/tablet split view).
+- **Linux Desktop App** (Native GTK 4 + local Web UI + CLI powered by local Ollama `translategemma:12b`).
+- **55 Production Languages** with offline auto-detection, tone/register control, glossary, history, and alternatives/nuances.

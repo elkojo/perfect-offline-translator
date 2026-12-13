@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -98,6 +100,11 @@ fun LinguaLocalScreen(vm: TranslatorViewModel) {
     val s = remember(state.uiLang) { AppStringsCatalog.resolve(state.uiLang) }
     var activeTab by remember { mutableIntStateOf(0) }
     var langMenuOpen by remember { mutableStateOf(false) }
+    var showDonateDialog by remember { mutableStateOf(false) }
+
+    if (showDonateDialog) {
+        DonateDialog(s = s, onDismiss = { showDonateDialog = false })
+    }
 
     Scaffold(
         topBar = {
@@ -118,6 +125,18 @@ fun LinguaLocalScreen(vm: TranslatorViewModel) {
                     }
                 },
                 actions = {
+                    AssistChip(
+                        onClick = { showDonateDialog = true },
+                        label = { Text(s.donateBtn, fontWeight = FontWeight.SemiBold) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Bolt,
+                                contentDescription = s.donateBtn,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                    )
                     Box {
                         IconButton(onClick = { langMenuOpen = true }) {
                             Icon(Icons.Default.Language, contentDescription = "UI Language")
@@ -190,7 +209,7 @@ fun LinguaLocalScreen(vm: TranslatorViewModel) {
                 1 -> DocumentsTab(state, s, vm, onOpenModels = { activeTab = 4 })
                 2 -> GlossaryTab(state, s, vm)
                 3 -> HistoryTab(state, s, vm, onOpenTranslate = { activeTab = 0 })
-                4 -> ModelsTab(state, s, vm)
+                4 -> ModelsTab(state, s, vm, onOpenDonate = { showDonateDialog = true })
             }
         }
     }
@@ -253,7 +272,21 @@ private fun TranslateTab(
                     }
                 }
             }
-        } else if (state.engineMode == EngineMode.ON_DEVICE_GGUF && state.activeModelPath == null) {
+        } else if (state.engineMode == EngineMode.ON_DEVICE_GGUF && state.isLoadingModel) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(s.loadingModel, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else if (state.engineMode == EngineMode.ON_DEVICE_GGUF && state.installedModels.isEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(12.dp),
@@ -264,10 +297,7 @@ private fun TranslateTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            if (state.isLoadingModel) s.loadingModel else s.modelReadyToDownload,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Text(s.modelReadyToDownload, fontWeight = FontWeight.Bold)
                         Text(
                             "${s.recommendedForPhone} (%.1f GB RAM): %s".format(state.deviceRamGb, state.recommendedAutoTitle),
                             style = MaterialTheme.typography.bodySmall,
@@ -480,7 +510,8 @@ private fun SourceEditorCard(
                     } else {
                         Button(
                             onClick = vm::translate,
-                            enabled = state.sourceText.isNotBlank() && !state.isLoadingModel,
+                            enabled = state.sourceText.isNotBlank() &&
+                                (state.activeModelPath != null || state.installedModels.isNotEmpty() || state.engineMode == EngineMode.PRIVATE_LAN_PC),
                         ) {
                             Text(s.translateBtn)
                         }
@@ -669,7 +700,7 @@ private fun DocumentsTab(
             }
         }
 
-        if (state.engineMode == EngineMode.ON_DEVICE_GGUF && state.activeModelPath == null) {
+        if (state.engineMode == EngineMode.ON_DEVICE_GGUF && state.installedModels.isEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(12.dp),
@@ -754,7 +785,7 @@ private fun DocumentsTab(
                     } else if (state.selectedDocUri != null) {
                         Button(
                             onClick = vm::startDocumentTranslation,
-                            enabled = state.activeModelPath != null || state.engineMode == EngineMode.PRIVATE_LAN_PC,
+                            enabled = state.activeModelPath != null || state.installedModels.isNotEmpty() || state.engineMode == EngineMode.PRIVATE_LAN_PC,
                         ) {
                             Text(s.docTranslateBtn)
                         }
@@ -954,7 +985,13 @@ private fun HistoryTab(
 }
 
 @Composable
-private fun ModelsTab(state: TranslatorUiState, s: UiStrings, vm: TranslatorViewModel) {
+private fun ModelsTab(
+    state: TranslatorUiState,
+    s: UiStrings,
+    vm: TranslatorViewModel,
+    onOpenDonate: () -> Unit,
+) {
+    val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importLocalGguf(uri)
     }
@@ -1042,12 +1079,14 @@ private fun ModelsTab(state: TranslatorUiState, s: UiStrings, vm: TranslatorView
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val hasMultipleModels = state.installedModels.size > 1
             state.installedModels.forEach { file ->
                 val isActive = state.activeModelPath == file.path
+                val isSoleAuto = !hasMultipleModels
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = if (isActive || isSoleAuto) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ),
                 ) {
                     Row(
@@ -1058,11 +1097,26 @@ private fun ModelsTab(state: TranslatorUiState, s: UiStrings, vm: TranslatorView
                             Text(file.name, fontWeight = FontWeight.Bold)
                             Text("${file.sizeLabel} • ${file.profile}", style = MaterialTheme.typography.labelSmall)
                         }
-                        if (isActive) {
-                            Text(s.activeLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        } else {
-                            Button(onClick = { vm.selectOnDeviceModel(file) }, enabled = !state.isLoadingModel) {
-                                Text(s.loadBtn)
+                        when {
+                            isActive -> {
+                                Text(s.activeLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                            isSoleAuto -> {
+                                // Single downloaded model is ALWAYS auto-loaded (no manual Load button needed)
+                                if (state.isLoadingModel) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Text(s.autoLoadingLabel, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                } else {
+                                    Text(s.activeLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            else -> {
+                                // Multiple models installed -> show 'Switch' to explicitly switch model
+                                Button(onClick = { vm.switchToModel(file) }, enabled = !state.isLoadingModel) {
+                                    Text(s.switchBtn)
+                                }
                             }
                         }
                         IconButton(onClick = { vm.deleteInstalledModel(file) }) {
@@ -1143,6 +1197,43 @@ private fun ModelsTab(state: TranslatorUiState, s: UiStrings, vm: TranslatorView
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(if (alreadyInstalled) s.downloadedBtn else "${s.downloadBtn} (${spec.sizeLabel})")
+                    }
+                }
+            }
+        }
+
+        // Website, Open-Source & Donate Card
+        Card(
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Perfect Offline Translator v1.1.0", fontWeight = FontWeight.Bold)
+                Text(
+                    ProjectLinks.WEBSITE_URL,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { openExternalUrl(context, ProjectLinks.WEBSITE_URL) },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = onOpenDonate) {
+                        Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(s.donateBtn)
+                    }
+                    OutlinedButton(onClick = { openExternalUrl(context, ProjectLinks.WEBSITE_URL) }) {
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Web")
+                    }
+                    OutlinedButton(onClick = { openExternalUrl(context, ProjectLinks.GITHUB_URL) }) {
+                        Text("GitHub")
                     }
                 }
             }

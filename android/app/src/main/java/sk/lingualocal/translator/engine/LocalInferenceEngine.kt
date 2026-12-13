@@ -286,20 +286,34 @@ class LocalInferenceEngine {
          * Privacy guardrail: LAN offload only allows private RFC1918 / loopback / Tailscale CGNAT / .local hosts.
          */
         fun assertPrivateLanUrl(urlStr: String) {
-            val host = URI(urlStr).host?.lowercase()
+            val uri = try {
+                URI(urlStr)
+            } catch (_: Throwable) {
+                error("Neplatná adresa lokálneho servera.")
+            }
+            val scheme = uri.scheme?.lowercase()
+            if (scheme != "http" && scheme != "https") {
+                error("Povolené sú iba protokoly HTTP/HTTPS pre súkromný LAN server.")
+            }
+            val host = uri.host?.lowercase()
                 ?: error("Neplatná adresa lokálneho servera.")
             if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local") || host.endsWith(".lan")) {
                 return
             }
-            val addr = try {
-                InetAddress.getByName(host)
+            val addrs = try {
+                InetAddress.getAllByName(host)
             } catch (_: Throwable) {
                 error("Neplatný LAN host: $host")
             }
-            val bytes = addr.address
-            val isPrivate = addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress ||
-                (bytes.size == 4 && (bytes[0].toInt() and 0xFF) == 100 && (bytes[1].toInt() and 0xC0) == 64)
-            if (!isPrivate) {
+            if (addrs.isEmpty()) {
+                error("Neplatný LAN host: $host")
+            }
+            val allPrivate = addrs.all { addr ->
+                val bytes = addr.address
+                addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress ||
+                    (bytes.size == 4 && (bytes[0].toInt() and 0xFF) == 100 && (bytes[1].toInt() and 0xC0) == 64)
+            }
+            if (!allPrivate) {
                 error("Blokované z bezpečnostných dôvodov: '$host' nie je súkromná LAN adresa. Verejný cloud je zakázaný.")
             }
         }

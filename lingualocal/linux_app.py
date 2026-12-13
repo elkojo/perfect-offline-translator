@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,7 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import __version__
-from .config import LANGUAGES, RECOMMENDED_OFFLINE_MODELS, TONES, get_language
+from .config import LANGUAGES, PROJECT_INFO, RECOMMENDED_OFFLINE_MODELS, TONES, get_language
 from .documents import SUPPORTED_EXTENSIONS, translate_document
 from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
@@ -133,7 +134,18 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         btn_hist.connect("clicked", lambda _: self._open_history_dialog())
         header.pack_start(btn_hist)
 
-        # Right header actions: Model picker + Pull model
+        btn_donate = Gtk.Button(label="⚡ Podporiť")
+        btn_donate.set_tooltip_text("Podporiť Perfect Offline Translator (BTC Lightning, Monero XMR, Zcash ZEC)")
+        btn_donate.connect("clicked", lambda _: self._open_donate_dialog())
+        header.pack_start(btn_donate)
+
+        # Right header actions: Model picker + Pull model + Web link
+        btn_web = Gtk.Button(label="offlinetranslator.app")
+        btn_web.add_css_class("flat")
+        btn_web.set_tooltip_text(PROJECT_INFO["website"])
+        btn_web.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["website"]))
+        header.pack_end(btn_web)
+
         self.model_dropdown = Gtk.DropDown.new_from_strings(["Načítavam modely..."])
         self.model_dropdown.set_tooltip_text("Lokálny offline Ollama model")
         header.pack_end(self.model_dropdown)
@@ -849,6 +861,65 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                 GLib.idle_add(btn.set_sensitive, True)
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _open_donate_dialog(self) -> None:
+        win = Gtk.Window(transient_for=self, modal=True, title="⚡ Podporiť Perfect Offline Translator")
+        win.set_default_size(640, 440)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.set_margin_start(16)
+        root.set_margin_end(16)
+        root.set_margin_top(16)
+        root.set_margin_bottom(16)
+        win.set_child(root)
+
+        intro = Gtk.Label(
+            label="Perfect Offline Translator je 100 % zadarmo, open-source a bez telemetrie.\n"
+            "Podporte nezávislý vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero (XMR) alebo Zcash (ZEC shielded):",
+            xalign=0.0,
+            wrap=True,
+        )
+        root.append(intro)
+
+        status_lbl = Gtk.Label(label="", xalign=0.0)
+        status_lbl.add_css_class("ll-muted")
+
+        def _copy(val: str, name: str) -> None:
+            self.get_clipboard().set(val)
+            status_lbl.set_label(f"✓ Skopírované: {name}")
+
+        coins = [
+            ("⚡ Bitcoin Lightning (AlbyHub)", PROJECT_INFO["lightning_address"]),
+            ("Monero (XMR)", PROJECT_INFO["xmr_address"]),
+            ("Zcash Shielded (ZEC)", PROJECT_INFO["zec_address"]),
+        ]
+        for title, addr in coins:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            card.add_css_class("ll-card")
+            hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            lbl = Gtk.Label(label=title, xalign=0.0, hexpand=True)
+            lbl.add_css_class("heading")
+            copy_btn = Gtk.Button(label="Kopírovať")
+            copy_btn.connect("clicked", lambda _b, v=addr, n=title: _copy(v, n))
+            hdr.append(lbl)
+            hdr.append(copy_btn)
+            card.append(hdr)
+
+            addr_lbl = Gtk.Label(label=addr, xalign=0.0, wrap=True, selectable=True)
+            addr_lbl.add_css_class("ll-muted")
+            card.append(addr_lbl)
+            root.append(card)
+
+        root.append(status_lbl)
+
+        links_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        web_btn = Gtk.Button(label=f"🌐 {PROJECT_INFO['website']}")
+        web_btn.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["website"]))
+        gh_btn = Gtk.Button(label="GitHub zdrojový kód")
+        gh_btn.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["github"]))
+        links_row.append(web_btn)
+        links_row.append(gh_btn)
+        root.append(links_row)
+        win.present()
 
     @staticmethod
     def _clear_box(box: Gtk.Box) -> None:

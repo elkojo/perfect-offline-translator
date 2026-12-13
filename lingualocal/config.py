@@ -3,17 +3,41 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.environ.get("LINGUALOCAL_DATA_DIR", BASE_DIR / "data"))
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+STATIC_DIR = BASE_DIR / "static"
+
+
+def _default_data_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        if sys.platform == "win32":
+            return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PerfectOfflineTranslator"
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "PerfectOfflineTranslator"
+        return Path.home() / ".local" / "share" / "perfect-offline-translator"
+    return Path(__file__).resolve().parent.parent / "data"
+
+
+DATA_DIR = Path(os.environ.get("LINGUALOCAL_DATA_DIR", _default_data_dir()))
 DB_PATH = DATA_DIR / "lingualocal.db"
 
 DEFAULT_OLLAMA_HOST = os.environ.get("LINGUALOCAL_OLLAMA_HOST", "http://127.0.0.1:11434")
 DEFAULT_SERVER_HOST = os.environ.get("LINGUALOCAL_HOST", "127.0.0.1")
 DEFAULT_SERVER_PORT = int(os.environ.get("LINGUALOCAL_PORT", "8765"))
 ALLOW_NON_LOOPBACK = os.environ.get("LINGUALOCAL_ALLOW_REMOTE_OLLAMA", "0") == "1"
+
+PROJECT_INFO: dict[str, str] = {
+    "website": "https://offlinetranslator.app",
+    "github": "https://github.com/wilderko/perfect-offline-translator",
+    "email": "info@offlinetranslator.app",
+    "lightning_address": "liberationtravel@getalby.com",
+    "lightning_lnurl": "LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7",
+    "xmr_address": "85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5",
+    "zec_address": "u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf",
+}
 
 
 @dataclass(frozen=True)
@@ -85,6 +109,7 @@ LANGUAGES: tuple[Language, ...] = (
 )
 
 LANGUAGES_BY_CODE: dict[str, Language] = {lang.code: lang for lang in LANGUAGES}
+LANGUAGES_BY_CODE_LOWER: dict[str, Language] = {lang.code.lower(): lang for lang in LANGUAGES}
 
 
 @dataclass(frozen=True)
@@ -226,14 +251,14 @@ RECOMMENDED_OFFLINE_MODELS: tuple[RecommendedModel, ...] = (
 
 
 def get_language(code: str) -> Language:
-    """Resolve a language code (exact or normalized prefix)."""
+    """Resolve a language code (exact, case-insensitive locale, or normalized prefix)."""
     norm = (code or "").strip()
     if norm in LANGUAGES_BY_CODE:
         return LANGUAGES_BY_CODE[norm]
     lower = norm.lower()
-    if lower in LANGUAGES_BY_CODE:
-        return LANGUAGES_BY_CODE[lower]
+    if lower in LANGUAGES_BY_CODE_LOWER:
+        return LANGUAGES_BY_CODE_LOWER[lower]
     prefix = lower.split("-")[0].split("_")[0]
-    if prefix in LANGUAGES_BY_CODE:
-        return LANGUAGES_BY_CODE[prefix]
+    if prefix in LANGUAGES_BY_CODE_LOWER:
+        return LANGUAGES_BY_CODE_LOWER[prefix]
     raise ValueError(f"Unsupported language code: {code!r}")

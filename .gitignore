@@ -8,6 +8,7 @@ venv/
 
 # Local SQLite database & user runtime data
 /data/
+/dist/
 *.db
 *.db-wal
 *.db-shm

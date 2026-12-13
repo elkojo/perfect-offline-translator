@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from dataclasses import dataclass
@@ -13,11 +14,12 @@ from flask_cors import CORS
 
 from . import __app_name__, __version__
 from .config import (
-    BASE_DIR,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
     LANGUAGES,
+    PROJECT_INFO,
     RECOMMENDED_OFFLINE_MODELS,
+    STATIC_DIR,
     TONES,
     get_language,
 )
@@ -45,9 +47,21 @@ def create_app(
     storage: LocalStorage | None = None,
     ollama: OllamaClient | None = None,
 ) -> Flask:
-    static_dir = BASE_DIR / "static"
+    static_dir = STATIC_DIR
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
+    app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB upload cap
     CORS(app, resources={r"/api/*": {"origins": ["http://127.0.0.1:*", "http://localhost:*"]}})
+
+    @app.after_request
+    def _security_headers(resp: Response) -> Response:
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+        return resp
 
     store = storage or (engine.storage if engine else LocalStorage())
     client = ollama or (engine.ollama if engine else OllamaClient())
@@ -81,6 +95,7 @@ def create_app(
             {
                 "app": __app_name__,
                 "version": __version__,
+                "project": PROJECT_INFO,
                 "offline_enforced": True,
                 "ollama": health,
                 "default_model": default_model,
@@ -264,6 +279,10 @@ def create_app(
         job_id = uuid.uuid4().hex[:12]
         job = _DocumentJob(job_id=job_id, filename=filename)
         with doc_jobs_lock:
+            if len(doc_jobs) >= 50:
+                completed_keys = [k for k, v in doc_jobs.items() if v.status != "running"]
+                for old_key in completed_keys[: max(1, len(doc_jobs) - 49)]:
+                    doc_jobs.pop(old_key, None)
             doc_jobs[job_id] = job
 
         def _worker() -> None:
@@ -327,11 +346,12 @@ def create_app(
             job = doc_jobs.get(job_id)
         if not job or not job.result:
             return jsonify({"error": "Translated document not ready"}), 404
+        safe_dl = re.sub(r'[^A-Za-z0-9._\-]', '_', job.result.output_filename) or "translated.txt"
         return Response(
             job.result.output_bytes,
             mimetype=job.result.mime_type,
             headers={
-                "Content-Disposition": f'attachment; filename="{job.result.output_filename}"'
+                "Content-Disposition": f'attachment; filename="{safe_dl}"'
             },
         )
 
@@ -397,7 +417,10 @@ def create_app(
     def get_history() -> Response:
         q = request.args.get("q", "")
         fav = request.args.get("favorites", "0") in {"1", "true", "yes"}
-        limit = min(int(request.args.get("limit", "60")), 200)
+        try:
+            limit = max(1, min(int(request.args.get("limit", "60")), 200))
+        except ValueError:
+            limit = 60
         return jsonify({"entries": store.list_history(query=q, favorites_only=fav, limit=limit), "stats": store.stats()})
 
     @app.route("/api/history/<int:entry_id>/favorite", methods=["POST"])

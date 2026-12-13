@@ -1,4 +1,5 @@
 repository: https://github.com/wilderko/perfect-offline-translator
+website: https://offlinetranslator.app
 name: Perfect Offline Translator
 summary: Context-aware offline AI translator like DeepL/Google Translate — runs 100% offline (55 languages, .odt/.docx)
 description: |

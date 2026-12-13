@@ -1,86 +1,89 @@
 # Perfect Offline Translator
 
-**Perfect Offline Translator understands the full context, idioms, and tone of the translated text — similar to DeepL or Google Translate — while running 100% offline, which is its biggest advantage.** Powered by on-device GGUF models (`TranslateGemma`, `Qwen3.5`) on Android and local Ollama on Linux. Zero cloud traffic, zero tracking, works even in Airplane Mode.
+**Website:** [https://offlinetranslator.app](https://offlinetranslator.app)  
+**Platforms:** Android (APK & Zapstore) • Linux (GTK 4 / Web / CLI) • macOS (`.app`) • Windows (10/11)  
+**License:** MIT (100% Open Source)
+
+**Perfect Offline Translator** understands the full context, idioms, and tone of your text — comparable to **DeepL** or **Google Translate** — while running **100% offline**, which is its biggest advantage. Zero cloud traffic, zero tracking, zero subscriptions, works even in Airplane Mode.
 
 ---
 
-## Features
+## Why Context Matters (Real Examples)
 
-- **True Contextual & Idiomatic Translation** — understands idioms, speaker intent, register, and cultural nuance across **55 production languages** (full TranslateGemma WMT24++ set).
-- **Tone & Formality Control** — Neutral, Formal, Informal, Business, Technical/IT, Legal, Literary.
-- **Custom Context Notes & Presets** — tell the model the domain, audience, or situation.
-- **Terminology Glossary** — enforce exact domain terms and brand names (with CSV import/export on Linux).
-- **Offline Document Translation** — `.odt` and `.docx` (preserving styles, tables, headings, and images), `.txt`, `.md` on **both Android and Linux** (plus `.pdf`, `.srt`, `.vtt` on Linux). *Note: on-device document translation works fully offline, though longer files may be slow depending on phone performance.*
-- **Code & URL Protection** — preserves inline code, fenced code blocks, URLs, emails, and `{variables}`.
-- **Translation Memory & History** — instant 0 ms local SQLite cache for repeated phrases + searchable history and favorites.
-- **Alternatives & Idiom Nuances** — DeepL-style alternative phrasings and explanations.
-- **Multi-Language UI** — English, Slovak, Czech, German, Spanish, French, Italian, Polish, Portuguese, and Ukrainian (auto-detected from device locale + in-app switcher).
-- **Strict Offline Privacy Guardrails** — blocks cloud-routed `:cloud` models on Linux and public cloud hosts in Android LAN mode.
+Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models (**Google TranslateGemma** & **Qwen3.5**) directly on your hardware:
+
+| Source Phrase | Conventional Offline Translator ❌ | Perfect Offline Translator (100% Offline) ✅ |
+|---|---|---|
+| *"Break a leg at your presentation tomorrow! Don't get cold feet, you've got this."* | *"Zlom si nohu na tvojej prezentácii zajtra! Nedostaň studené nohy, máš toto."* | *"Držím ti palce zajtra na prezentácii! Neboj sa, zvládneš to!"* |
+| *"I sat by the river bank and checked my bank balance, while my phone ran out of charge so I couldn't pay the service charge."* | *"Sedel som pri rieke banka a skontroloval moju banku rovnováhu, kým môj telefón vybehol z poplatku..."* | *"Sedel som na brehu rieky a skontroloval som si zostatok na účte, zatiaľ čo sa mi vybil telefón, takže som nemohol zaplatiť servisný poplatok."* |
+| *"Could you please send me the updated contract by Friday?"* | Random mixing of informal/formal pronouns | One-tap switch between **Formal (vykanie)** and **Informal (tykanie)**, Legal, Business, Technical/IT, or Literary tone |
 
 ---
 
-## Android App (`android/`)
+## Highlights
 
-Built with **Kotlin + Jetpack Compose (Material 3)** and bundled native **`llama.cpp` (ARMv9.2 NEON + mmap + Flash Attention)** directly inside the APK — no Termux or external runtime needed.
-
-- **Automatic Hardware Profiler (`DeviceProfiler`)** — evaluates RAM, CPU clock speed, ARMv8/v9 SIMD (`asimddp`/`i8mm`), free storage, and a quick CPU benchmark on first launch, then automatically downloads the ideal offline model in the background (with Foreground Service, lock-screen progress, `WakeLock`/`WifiLock`, and HTTP Range resume):
-  - **🏆 Flagship (12–16 GB RAM, e.g., Pixel 10 Pro Fold):** `TranslateGemma 4B (imatrix i1-Q6_K, 3.19 GB)` — near-lossless 6-bit precision, ~3.5 GB RSS, crash-free on Android 16/17.
-  - **⚡ Mid-range (8–12 GB RAM):** `TranslateGemma 4B (imatrix i1-Q4_K_M, 2.49 GB)`
-  - **🪶 Lightweight (4–6 GB RAM):** `Qwen3.5 2B (Q4_K_M, 1.27 GB)`
-- **Foldable & Tablet Layout** — automatically switches to a side-by-side 2-column DeepL layout on unfolded screens (`>= 680 dp`).
-- **Android System Integration** — highlight text in any app (`ACTION_PROCESS_TEXT`) or Share (`ACTION_SEND`) directly into **Perfect Offline Translator**.
-- **Optional Private LAN Mode** — connect over home Wi-Fi / Tailscale to your own Linux PC server.
-
-### Install Android APK
-Download the latest release APK from **GitHub Releases** or **Zapstore**, or install via ADB:
-```bash
-adb install -r perfect-offline-translator-v1.0.0-arm64-v8a.apk
-```
+- **55 Production Languages** with offline auto-detection (including regional locales: `es-MX`, `fr-CA`, `pt-BR`, `ar-EG`, `zh-TW`, Slovak, Czech, German, Japanese, Korean, Arabic, etc.)
+- **Automatic Hardware Benchmark & Auto-Load (Android):**
+  - Evaluates RAM, CPU clock, and ARMv9 SIMD on first launch to automatically download the best memory-safe model for your phone (`TranslateGemma 4B i1-Q6_K` flagship, `4B i1-Q4_K_M` mid-range, `Qwen3.5 2B` lightweight).
+  - Resumable lock-screen background download (`Foreground Service` + `WakeLock` + HTTP Range resume).
+  - Auto-loads seamlessly when opening the app, typing, or picking a document — plus **Switch** when multiple models are installed.
+- **Offline Document Translation (`.odt`, `.docx`, `.pdf`, `.md`, `.txt`, `.srt`, `.vtt`):**
+  - Preserves styles, tables, and images 100% locally.
+  - *Note on Android:* Document translation works fully offline, though longer documents may be slow depending on your phone's CPU performance.
+- **Tone, Context Notes, Glossary, Code/URL Protection & Alternatives/Nuances**
+- **Strict Privacy & Security Architecture:**
+  - Zero telemetry, zero analytics, `android:allowBackup="false"`.
+  - Desktop strictly enforces loopback Ollama (`127.0.0.1:11434`) and blocks `:cloud` proxy models.
+  - XXE / DOCTYPE rejection and Zip-Slip / Zip-Bomb protection for `.odt` and `.docx` documents.
 
 ---
 
-## Linux Desktop App, Web UI & CLI
-
-### 1. Pull default offline model into local Ollama
-```bash
-ollama pull translategemma:12b
-# Optional ultra-fast variant:
-ollama pull translategemma:4b
-```
-
-### 2. Install Native GTK 4 Desktop App
-```bash
-./linux/install-linux-app.sh
-```
-Launch from your application menu as **Perfect Offline Translator**, or from terminal:
-```bash
-./linux/lingualocal-desktop        # Native GTK 4 Desktop App
-./run.sh                           # Local Web UI (http://127.0.0.1:8765)
-./translate --serve --host 0.0.0.0 # Expose on private LAN for your Android app
-```
-
-### 3. CLI Examples
-```bash
-./translate "Break a leg at your presentation tomorrow! Don't get cold feet." -t sk --tone informal
-./translate -f contract.odt -t en --tone legal -o contract_en.odt
-./translate -f report.docx -t de --tone business -o report_de.docx
-./translate --models
-```
-
----
-
-## Supported 55 Languages
+## Supported Languages (55)
 
 Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, Traditional), Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French (France, Canada), German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Korean, Latvian, Lithuanian, Malayalam, Marathi, Norwegian, Persian, Polish, Portuguese (Europe, Brazil), Punjabi, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish (Spain, Mexico), Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
 
 ---
 
-## Tests
+## Downloads & Installation
 
+Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
+
+### Android
+- Download `perfect-offline-translator-v1.1.0-arm64-v8a.apk` (recommended for modern phones) or install via **Zapstore**.
+- `llama.cpp` is bundled directly inside the APK — no external backend required.
+
+### Linux (Native GTK 4 + Web UI + CLI)
 ```bash
-python3 -m unittest discover -s tests -v
+tar xzf perfect-offline-translator-v1.1.0-linux.tar.gz
+cd perfect-offline-translator-v1.1.0-linux
+pip install -r requirements.txt
+ollama pull translategemma:12b
+./linux/install-linux-app.sh
 ```
 
-## License
+### macOS (Apple Silicon & Intel)
+```bash
+unzip perfect-offline-translator-v1.1.0-macos.zip
+cd perfect-offline-translator-v1.1.0-macos
+./macos/install-macos.sh
+```
+Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
 
-[MIT](LICENSE)
+### Windows 10 / 11
+Unzip `perfect-offline-translator-v1.1.0-windows.zip` and run:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
+```
+Creates a Desktop shortcut `Perfect Offline Translator` backed by 100% local Ollama.
+
+---
+
+## ⚡ Support Development (Donate)
+
+Perfect Offline Translator is 100% free, open-source, and has zero telemetry. Support independent development privately:
+
+- **⚡ Bitcoin Lightning (AlbyHub):** `liberationtravel@getalby.com` (live BOLT11 invoice generator on [offlinetranslator.app/#donate](https://offlinetranslator.app/#donate))
+- **Monero (XMR):** `85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5`
+- **Zcash Shielded (ZEC):** `u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf`
+
+Contact: `info@offlinetranslator.app`

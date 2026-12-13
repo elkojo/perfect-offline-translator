@@ -15,8 +15,8 @@ android {
         applicationId = "sk.lingualocal.translator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     splits {
@@ -74,4 +74,9 @@ dependencies {
 
     // On-device offline llama.cpp GGUF inference engine (ARM64 + x86_64)
     implementation("com.llamatik:core:2.6.0")
+
+    // Pure-Java offline QR code matrix encoder for Donate modal (zero network)
+    implementation("com.google.zxing:core:3.5.3")
+
+    testImplementation("junit:junit:4.13.2")
 }

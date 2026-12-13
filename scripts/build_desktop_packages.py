@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Build clean release archives for Linux (.tar.gz), macOS (.zip), and Windows (.zip)."""
+
+from __future__ import annotations
+
+import os
+import stat
+import tarfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+VERSION = "1.1.0"
+
+COMMON_DIRS = ["lingualocal", "static"]
+COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
+EXCLUDED = {"__pycache__", ".DS_Store"}
+
+
+def _iter_tree(base: Path):
+    for p in sorted(base.rglob("*")):
+        if any(part in EXCLUDED for part in p.parts) or p.suffix == ".pyc":
+            continue
+        if p.is_file():
+            yield p
+
+
+def _collect_common() -> list[tuple[Path, str]]:
+    out: list[tuple[Path, str]] = []
+    for d in COMMON_DIRS:
+        for f in _iter_tree(ROOT / d):
+            out.append((f, str(f.relative_to(ROOT))))
+    for rel in COMMON_FILES:
+        f = ROOT / rel
+        if f.is_file():
+            out.append((f, rel))
+    return out
+
+
+def build_linux() -> Path:
+    archive = DIST / f"perfect-offline-translator-v{VERSION}-linux.tar.gz"
+    prefix = f"perfect-offline-translator-v{VERSION}-linux"
+    files = _collect_common()
+    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/lingualocal-desktop", "linux/lingualocal.svg"]:
+        p = ROOT / rel
+        if p.is_file():
+            files.append((p, rel))
+    with tarfile.open(archive, "w:gz") as tf:
+        for src, rel in files:
+            info = tf.gettarinfo(str(src), arcname=f"{prefix}/{rel}")
+            if rel.endswith(".sh") or rel in {"translate", "linux/lingualocal-desktop"}:
+                info.mode = 0o755
+            else:
+                info.mode = 0o644
+            with src.open("rb") as fh:
+                tf.addfile(info, fh)
+    return archive
+
+
+def _add_zip_file(zf: zipfile.ZipFile, src: Path, arcname: str, executable: bool = False) -> None:
+    zi = zipfile.ZipInfo(arcname)
+    zi.compress_type = zipfile.ZIP_DEFLATED
+    zi.external_attr = ((0o100755 if executable else 0o100644) << 16)
+    zf.writestr(zi, src.read_bytes())
+
+
+def build_macos() -> Path:
+    archive = DIST / f"perfect-offline-translator-v{VERSION}-macos.zip"
+    prefix = f"perfect-offline-translator-v{VERSION}-macos"
+    common = _collect_common()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for src, rel in common:
+            _add_zip_file(zf, src, f"{prefix}/{rel}")
+            # Also bundle inside .app/Contents/Resources/app/ so double-clicking works directly!
+            if rel.startswith(("lingualocal/", "static/")) or rel == "requirements.txt":
+                _add_zip_file(
+                    zf,
+                    src,
+                    f"{prefix}/Perfect Offline Translator.app/Contents/Resources/app/{rel}",
+                )
+        plist = ROOT / "macos/Perfect Offline Translator.app/Contents/Info.plist"
+        launcher = ROOT / "macos/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator"
+        installer = ROOT / "macos/install-macos.sh"
+        _add_zip_file(zf, plist, f"{prefix}/Perfect Offline Translator.app/Contents/Info.plist")
+        _add_zip_file(
+            zf,
+            launcher,
+            f"{prefix}/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator",
+            executable=True,
+        )
+        _add_zip_file(zf, installer, f"{prefix}/macos/install-macos.sh", executable=True)
+        _add_zip_file(zf, plist, f"{prefix}/macos/Perfect Offline Translator.app/Contents/Info.plist")
+        _add_zip_file(
+            zf,
+            launcher,
+            f"{prefix}/macos/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator",
+            executable=True,
+        )
+    return archive
+
+
+def build_windows() -> Path:
+    archive = DIST / f"perfect-offline-translator-v{VERSION}-windows.zip"
+    prefix = f"perfect-offline-translator-v{VERSION}-windows"
+    files = _collect_common()
+    for rel in ["windows/PerfectOfflineTranslator.bat", "windows/install-windows.ps1"]:
+        p = ROOT / rel
+        if p.is_file():
+            files.append((p, rel))
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for src, rel in files:
+            _add_zip_file(zf, src, f"{prefix}/{rel}")
+    return archive
+
+
+def main() -> None:
+    DIST.mkdir(parents=True, exist_ok=True)
+    for fn in (build_linux, build_macos, build_windows):
+        out = fn()
+        print(f"Built {out.name} ({out.stat().st_size / 1024:.1f} KB)")
+
+
+if __name__ == "__main__":
+    main()

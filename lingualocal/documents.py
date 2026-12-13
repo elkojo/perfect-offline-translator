@@ -28,6 +28,37 @@ from .ollama_client import detect_model_profile
 from .prompts import TranslationContext, build_translation_messages
 
 SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"}
+MAX_DOCUMENT_BYTES = 50 * 1024 * 1024  # 50 MB raw limit
+MAX_ZIP_ENTRIES = 2000
+MAX_ZIP_TOTAL_UNCOMPRESSED = 100 * 1024 * 1024  # 100 MB decompressed limit (zip bomb defense)
+
+
+def _sanitize_stem(raw_stem: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._\- ]", "_", raw_stem).strip(". ")
+    return (cleaned or "document")[:100]
+
+
+def _validate_zip_archive(content: bytes) -> None:
+    """Defend against zip-slip path traversal and decompression bombs before parsing."""
+    with zipfile.ZipFile(io.BytesIO(content), "r") as zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ZIP_ENTRIES:
+            raise ValueError(f"Document archive exceeds entry limit ({MAX_ZIP_ENTRIES}).")
+        total_size = 0
+        for info in infos:
+            name = info.filename
+            if name.startswith("/") or name.startswith("\\") or ".." in Path(name).parts:
+                raise ValueError(f"Blocked unsafe archive entry path: {name!r}")
+            total_size += info.file_size
+            if total_size > MAX_ZIP_TOTAL_UNCOMPRESSED:
+                raise ValueError("Document archive exceeds safe decompressed size limit (zip-bomb defense).")
+
+
+def _assert_safe_xml_bytes(raw_xml: bytes) -> None:
+    """Reject DOCTYPE/ENTITY declarations to prevent XXE / Billion-Laughs attacks."""
+    head = raw_xml[:8192].decode("utf-8", errors="ignore").upper()
+    if "<!DOCTYPE" in head or "<!ENTITY" in head:
+        raise ValueError("Blocked unsafe XML document containing DOCTYPE/ENTITY declarations.")
 
 _SRT_TIMESTAMP_RE = re.compile(
     r"^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}"
@@ -62,14 +93,17 @@ def translate_document(
     progress_cb: ProgressCallback | None = None,
 ) -> DocumentTranslationResult:
     """Translate an uploaded or local document completely offline."""
-    path = Path(filename)
+    if len(content) > MAX_DOCUMENT_BYTES:
+        raise ValueError("Document exceeds maximum allowed size (50 MB).")
+    path = Path(Path(filename).name)
     ext = path.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise ValueError(
             f"Unsupported document format {ext!r}. Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
         )
 
-    out_stem = f"{path.stem}_{target_lang}"
+    safe_target = re.sub(r"[^A-Za-z0-9_-]", "", target_lang) or "out"
+    out_stem = f"{_sanitize_stem(path.stem)}_{safe_target}"
 
     if ext in {".txt", ".md", ".markdown"}:
         text = content.decode("utf-8", errors="replace")
@@ -213,6 +247,7 @@ def _translate_docx(
     preserve_code: bool,
     progress_cb: ProgressCallback | None,
 ) -> DocumentTranslationResult:
+    _validate_zip_archive(content)
     doc = Document(io.BytesIO(content))
     model_name, model_profile = engine.resolve_model(model)
 
@@ -297,6 +332,7 @@ def _translate_odt(
     progress_cb: ProgressCallback | None,
 ) -> DocumentTranslationResult:
     """Translate LibreOffice/OpenDocument .odt files in-place preserving styles, tables, and images."""
+    _validate_zip_archive(content)
     ODF_TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
     para_tags = {f"{{{ODF_TEXT_NS}}}p", f"{{{ODF_TEXT_NS}}}h"}
 
@@ -304,6 +340,7 @@ def _translate_odt(
         if "content.xml" not in zin.namelist():
             raise ValueError("Neplatný .odt súbor (chýba content.xml).")
         raw_xml = zin.read("content.xml")
+        _assert_safe_xml_bytes(raw_xml)
 
         # Register existing XML namespaces so LibreOffice opens output cleanly without ns0 prefixes
         for _event, (prefix, uri) in ET.iterparse(io.BytesIO(raw_xml), events=["start-ns"]):

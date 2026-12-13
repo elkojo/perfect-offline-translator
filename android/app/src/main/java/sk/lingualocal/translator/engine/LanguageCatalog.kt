@@ -92,13 +92,17 @@ object LanguageCatalog {
         LanguageInfo("sw", "sw-KE", "Svahilčina", "Swahili"),
     )
 
-    private val byCode = languages.associateBy { it.code }
+    private val byCode = languages.associateBy { it.code.lowercase() }
 
     fun displayName(lang: LanguageInfo, uiLangCode: String): String =
         if (uiLangCode == "sk") lang.nameSk else lang.nameEn
 
-    fun find(code: String): LanguageInfo =
-        byCode[code.lowercase()] ?: byCode["en"]!!
+    fun find(code: String): LanguageInfo {
+        val norm = code.trim().lowercase()
+        byCode[norm]?.let { return it }
+        val prefix = norm.substringBefore('-').substringBefore('_')
+        return byCode[prefix] ?: byCode["en"]!!
+    }
 
     val tones: List<ToneProfile> = listOf(
         ToneProfile(

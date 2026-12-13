@@ -37,6 +37,13 @@
       </div>
 
       <div class="topbar-right">
+        <a class="web-link-pill" href="https://offlinetranslator.app" target="_blank" rel="noopener noreferrer" title="offlinetranslator.app">offlinetranslator.app</a>
+
+        <button class="btn btn-donate btn-sm" id="donate-btn" type="button" title="Podporiť vývoj (BTC Lightning, XMR, ZEC)">
+          <span>⚡</span>
+          <span data-i18n="donate_btn">Podporiť</span>
+        </button>
+
         <div class="offline-badge" id="offline-status-badge" title="Všetky preklady bežia lokálne na vašom PC">
           <span class="status-dot" id="ollama-dot"></span>
           <span id="offline-badge-text">100% Offline</span>
@@ -349,6 +356,38 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- Donate Modal (100% Offline QR & Addresses) -->
+  <div id="donate-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donate-modal-title">
+    <div class="modal-card card">
+      <div class="modal-head">
+        <h2 id="donate-modal-title" data-i18n="donate_title">⚡ Podporte Perfect Offline Translator</h2>
+        <button id="donate-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="muted small" data-i18n="donate_sub">100 % zadarmo, open-source a bez telemetrie. Podporte vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero alebo Zcash:</p>
+      <div class="donate-tabs" role="tablist">
+        <button class="donate-tab active" type="button" data-coin="ln">⚡ BTC Lightning</button>
+        <button class="donate-tab" type="button" data-coin="xmr">Monero (XMR)</button>
+        <button class="donate-tab" type="button" data-coin="zec">Zcash (ZEC shielded)</button>
+      </div>
+      <div class="donate-body">
+        <div class="donate-qr-wrap">
+          <img id="donate-qr-img" src="/static/qr/ln.svg" alt="Donation QR code" width="188" height="188" />
+        </div>
+        <div class="donate-coin-label" id="donate-coin-label">⚡ Bitcoin Lightning (AlbyHub)</div>
+        <code class="donate-address-box" id="donate-address-box">liberationtravel@getalby.com</code>
+        <div class="row-actions" style="justify-content:center; margin-top:0.75rem;">
+          <button id="donate-copy-btn" class="btn btn-primary btn-sm" type="button" data-i18n="copy_address">Kopírovať adresu</button>
+          <a id="donate-wallet-link" class="btn btn-secondary btn-sm" href="lightning:LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7" data-i18n="open_wallet">Otvoriť peňaženku</a>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <a href="https://offlinetranslator.app" target="_blank" rel="noopener noreferrer">offlinetranslator.app</a>
+        <span>•</span>
+        <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification -->

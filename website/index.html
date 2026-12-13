@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perfect Offline Translator — Context-Aware AI Translator, 100% Offline</title>
+  <meta name="description" content="Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows." />
+  <meta property="og:title" content="Perfect Offline Translator — Context-Aware AI, 100% Offline" />
+  <meta property="og:description" content="DeepL-grade context-aware neural translation running 100% offline on Android, Linux, macOS, and Windows. 55 languages, .odt/.docx documents, zero cloud traffic." />
+  <meta property="og:url" content="https://offlinetranslator.app" />
+  <meta property="og:image" content="https://offlinetranslator.app/assets/icon.png" />
+  <link rel="icon" type="image/png" href="/assets/icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <img src="/assets/icon.png" alt="Perfect Offline Translator" width="36" height="36" />
+        <span>Perfect Offline Translator</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#context" data-i18n="nav_context">Why Context Matters</a>
+        <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
+        <a href="#languages" data-i18n="nav_languages">55 Languages</a>
+        <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <div class="header-actions">
+        <a href="#donate" class="btn btn-donate btn-sm" data-i18n="nav_donate">⚡ Donate</a>
+        <button id="lang-toggle" class="btn-lang" type="button" title="Switch language (SK / EN)">SK</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-pill" data-i18n="hero_pill">100% Offline • Zero Cloud • Zero Tracking • Open Source (MIT)</div>
+        <h1>
+          <span data-i18n="hero_h1_pre">Understands </span><span class="gradient-text" data-i18n="hero_h1_grad">full context like DeepL</span><span data-i18n="hero_h1_post"> — completely offline.</span>
+        </h1>
+        <p class="hero-lead" data-i18n="hero_lead">
+          Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.
+        </p>
+        <div class="hero-cta">
+          <a href="#downloads" class="btn btn-primary" data-i18n="cta_download">Download Free (v1.1.0)</a>
+          <a href="#context" class="btn btn-secondary" data-i18n="cta_examples">See Context Examples</a>
+          <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="cta_github">Source on GitHub</a>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-card">
+            <div class="stat-val">0 bytes</div>
+            <div class="stat-lbl" data-i18n="stat1_lbl">Cloud traffic &amp; tracking</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">55</div>
+            <div class="stat-lbl" data-i18n="stat2_lbl">Production languages</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">4 OS</div>
+            <div class="stat-lbl" data-i18n="stat3_lbl">Android, Linux, macOS, Win</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">TranslateGemma</div>
+            <div class="stat-lbl" data-i18n="stat4_lbl">Open-weight AI models</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTEXT SHOWCASE -->
+    <section id="context">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="ex_kicker">THE DIFFERENCE</span>
+          <h2 data-i18n="ex_title">Context-aware translation vs. word-by-word offline tools</h2>
+          <p data-i18n="ex_sub">Switch between real-world phrases below to see why dedicated offline neural models match DeepL &amp; Google Translate while keeping every word private on your device.</p>
+        </div>
+
+        <div id="example-tabs" class="example-tabs" role="tablist"></div>
+
+        <div class="compare-stage">
+          <div class="source-box">
+            <div class="box-tag"><span data-i18n="ex_src_tag">Original source phrase</span> • <strong id="ex-pair">EN → SK</strong></div>
+            <div id="ex-source" class="source-quote"></div>
+          </div>
+          <div class="compare-grid">
+            <div class="compare-col compare-bad">
+              <div class="col-badge" data-i18n="ex_bad_badge">✗ Conventional word-by-word offline translator</div>
+              <div id="ex-bad" class="compare-text"></div>
+              <div id="ex-bad-why" class="compare-why"></div>
+            </div>
+            <div class="compare-col compare-good">
+              <div class="col-badge" data-i18n="ex_good_badge">✓ Perfect Offline Translator (100% Offline AI)</div>
+              <div id="ex-good" class="compare-text" style="white-space: pre-line;"></div>
+              <div id="ex-good-why" class="compare-why"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="feat_kicker">BUILT FOR REAL WORK</span>
+          <h2 data-i18n="feat_title">Everything you expect from DeepL — owned by you</h2>
+          <p data-i18n="feat_sub">Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp on Android, and local Ollama on desktop.</p>
+        </div>
+        <div class="grid-3">
+          <div class="feature-card">
+            <div class="feature-icon">🧠</div>
+            <h3 data-i18n="f1_t">Smart Hardware Auto-Benchmark</h3>
+            <p data-i18n="f1_p"></p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">📄</div>
+            <h3 data-i18n="f2_t">Offline .odt &amp; .docx Documents</h3>
+            <p data-i18n="f2_p"></p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">🎯</div>
+            <h3 data-i18n="f3_t">Tone, Context &amp; Custom Glossary</h3>
+            <p data-i18n="f3_p"></p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">🛡️</div>
+            <h3 data-i18n="f4_t">Strict Offline Guardrails</h3>
+            <p data-i18n="f4_p"></p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">🔒</div>
+            <h3 data-i18n="f5_t">Resumable Background Downloads</h3>
+            <p data-i18n="f5_p"></p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">📱</div>
+            <h3 data-i18n="f6_t">System-Wide Android Integration</h3>
+            <p data-i18n="f6_p"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARISON TABLE -->
+    <section>
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="cmp_kicker">HOW IT COMPARES</span>
+          <h2 data-i18n="cmp_title">Cloud quality without surrendering your data</h2>
+        </div>
+        <div class="table-card">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Perfect Offline Translator</th>
+                <th>DeepL / Google Translate</th>
+                <th>Legacy Offline Apps</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Understands context, idioms &amp; tone</td>
+                <td class="ok">✓ Yes (Dedicated AI Models)</td>
+                <td class="ok">✓ Yes (Cloud)</td>
+                <td class="no">✗ Word-by-word</td>
+              </tr>
+              <tr>
+                <td>Works 100% offline (Airplane Mode)</td>
+                <td class="ok">✓ 100% Offline</td>
+                <td class="no">✗ Cloud Required</td>
+                <td class="ok">✓ Offline</td>
+              </tr>
+              <tr>
+                <td>Zero telemetry, no account, no character limits</td>
+                <td class="ok">✓ Unlimited &amp; Private</td>
+                <td class="no">✗ Limits / Logs / Paid</td>
+                <td class="mid">~ Varies</td>
+              </tr>
+              <tr>
+                <td>Offline .odt / .docx / .pdf / .srt translation</td>
+                <td class="ok">✓ Preserves formatting</td>
+                <td class="mid">~ Paid / Cloud upload</td>
+                <td class="no">✗ Usually missing</td>
+              </tr>
+              <tr>
+                <td>Open Source (MIT) &amp; self-verifiable</td>
+                <td class="ok">✓ 100% Open Source</td>
+                <td class="no">✗ Proprietary</td>
+                <td class="mid">~ Mixed</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOADS -->
+    <section id="downloads">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="dl_kicker">ALL PLATFORMS</span>
+          <h2 data-i18n="dl_title">Download Perfect Offline Translator</h2>
+          <p data-i18n="dl_sub">Free, audited open-source builds for Android, Linux, macOS, and Windows — linked directly to verifiable GitHub Releases and source code.</p>
+        </div>
+
+        <div class="downloads-grid">
+          <!-- Android -->
+          <div class="platform-card featured">
+            <div>
+              <div class="platform-top">
+                <div class="platform-title">🤖 Android</div>
+                <span class="platform-tag" data-i18n="android_tag">APK + Zapstore</span>
+              </div>
+              <ul class="platform-list">
+                <li data-i18n="android_li1"></li>
+                <li data-i18n="android_li2"></li>
+                <li data-i18n="android_li3"></li>
+                <li data-i18n="android_li4"></li>
+              </ul>
+            </div>
+            <div class="platform-actions">
+              <a id="dl-apk-arm" class="btn btn-primary btn-sm" href="#" data-i18n="dl_apk_arm">Download APK (ARM64)</a>
+              <a id="dl-apk-uni" class="btn btn-secondary btn-sm" href="#" data-i18n="dl_apk_uni">Universal APK</a>
+              <a class="btn btn-secondary btn-sm" href="https://zapstore.dev" target="_blank" rel="noopener noreferrer" data-i18n="dl_zapstore">Zapstore</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/tree/main/android" target="_blank" rel="noopener noreferrer" data-i18n="src_btn">Source</a>
+            </div>
+          </div>
+
+          <!-- Linux -->
+          <div class="platform-card">
+            <div>
+              <div class="platform-top">
+                <div class="platform-title">🐧 Linux</div>
+                <span class="platform-tag" data-i18n="linux_tag">GTK 4 + Web + CLI</span>
+              </div>
+              <ul class="platform-list">
+                <li data-i18n="linux_li1"></li>
+                <li data-i18n="linux_li2"></li>
+                <li data-i18n="linux_li3"></li>
+              </ul>
+              <code class="code-cmd">tar xzf perfect-offline-translator-v1.1.0-linux.tar.gz &amp;&amp; ./linux/install-linux-app.sh</code>
+            </div>
+            <div class="platform-actions">
+              <a id="dl-linux" class="btn btn-primary btn-sm" href="#" data-i18n="dl_linux">Download Linux (.tar.gz)</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer" data-i18n="dl_releases">GitHub Releases</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer" data-i18n="src_btn">Source</a>
+            </div>
+          </div>
+
+          <!-- macOS -->
+          <div class="platform-card">
+            <div>
+              <div class="platform-top">
+                <div class="platform-title">🍎 macOS</div>
+                <span class="platform-tag" data-i18n="macos_tag">Apple Silicon &amp; Intel</span>
+              </div>
+              <ul class="platform-list">
+                <li data-i18n="macos_li1"></li>
+                <li data-i18n="macos_li2"></li>
+                <li data-i18n="macos_li3"></li>
+              </ul>
+              <code class="code-cmd">unzip perfect-offline-translator-v1.1.0-macos.zip &amp;&amp; ./macos/install-macos.sh</code>
+            </div>
+            <div class="platform-actions">
+              <a id="dl-macos" class="btn btn-primary btn-sm" href="#" data-i18n="dl_macos">Download macOS (.zip)</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer" data-i18n="dl_releases">GitHub Releases</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/tree/main/macos" target="_blank" rel="noopener noreferrer" data-i18n="src_btn">Source</a>
+            </div>
+          </div>
+
+          <!-- Windows -->
+          <div class="platform-card">
+            <div>
+              <div class="platform-top">
+                <div class="platform-title">🪟 Windows</div>
+                <span class="platform-tag" data-i18n="win_tag">Windows 10 / 11</span>
+              </div>
+              <ul class="platform-list">
+                <li data-i18n="win_li1"></li>
+                <li data-i18n="win_li2"></li>
+                <li data-i18n="win_li3"></li>
+              </ul>
+              <code class="code-cmd">powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1</code>
+            </div>
+            <div class="platform-actions">
+              <a id="dl-win" class="btn btn-primary btn-sm" href="#" data-i18n="dl_win">Download Windows (.zip)</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer" data-i18n="dl_releases">GitHub Releases</a>
+              <a class="btn btn-secondary btn-sm" href="https://github.com/wilderko/perfect-offline-translator/tree/main/windows" target="_blank" rel="noopener noreferrer" data-i18n="src_btn">Source</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 55 LANGUAGES -->
+    <section id="languages">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="lang_kicker">55 PRODUCTION LANGUAGES</span>
+          <h2 data-i18n="lang_title">Global coverage including regional locales</h2>
+          <p data-i18n="lang_sub"></p>
+        </div>
+        <div class="lang-search-wrap">
+          <input id="lang-search" class="lang-search" type="search" placeholder="Filter 55 languages..." aria-label="Filter languages" />
+        </div>
+        <div id="lang-grid" class="lang-grid"></div>
+      </div>
+    </section>
+
+    <!-- DONATE -->
+    <section id="donate" class="donate-section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="don_kicker">SUPPORT INDEPENDENT OPEN SOURCE</span>
+          <h2 data-i18n="don_title">⚡ Donate — Keep Privacy-First AI Free</h2>
+          <p data-i18n="don_sub"></p>
+        </div>
+
+        <div class="donate-grid">
+          <!-- BTC Lightning (AlbyHub) -->
+          <div class="donate-card ln-card">
+            <h3 data-i18n="ln_title">⚡ Bitcoin Lightning (AlbyHub)</h3>
+            <p class="donate-sub" data-i18n="ln_desc"></p>
+            <div class="sats-presets">
+              <button type="button" class="sats-btn" data-sats="1000">1 000 sats</button>
+              <button type="button" class="sats-btn" data-sats="5000">5 000 sats</button>
+              <button type="button" class="sats-btn" data-sats="21000">21 000 sats</button>
+              <button type="button" class="sats-btn" data-sats="50000">50 000 sats</button>
+            </div>
+            <div class="custom-sats-row">
+              <input id="custom-sats-input" type="number" min="100" max="10000000" value="5000" aria-label="Custom sats amount" />
+              <button id="gen-custom-ln-btn" type="button" class="btn btn-donate btn-sm" data-i18n="ln_gen">Generate Invoice</button>
+            </div>
+            <div id="ln-status" class="ln-status"></div>
+            <div class="qr-frame">
+              <img id="ln-qr-img" src="/assets/qr/ln.svg" alt="Bitcoin Lightning QR code" width="184" height="184" />
+            </div>
+            <code id="ln-addr-box" class="addr-code">liberationtravel@getalby.com</code>
+            <div class="platform-actions">
+              <button id="ln-copy-btn" type="button" class="btn btn-primary btn-sm" data-copy="liberationtravel@getalby.com" data-i18n="copy_btn">Copy Address</button>
+              <a id="ln-wallet-link" class="btn btn-secondary btn-sm" href="lightning:LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7" data-i18n="ln_open">Open Wallet</a>
+            </div>
+          </div>
+
+          <!-- Monero (XMR) -->
+          <div class="donate-card">
+            <h3 data-i18n="xmr_title">Monero (XMR)</h3>
+            <p class="donate-sub" data-i18n="xmr_desc"></p>
+            <div class="qr-frame">
+              <img src="/assets/qr/xmr.svg" alt="Monero XMR QR code" width="184" height="184" />
+            </div>
+            <code class="addr-code">85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5</code>
+            <div class="platform-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-copy="85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5" data-i18n="copy_btn">Copy Address</button>
+            </div>
+          </div>
+
+          <!-- Zcash (ZEC Shielded) -->
+          <div class="donate-card">
+            <h3 data-i18n="zec_title">Zcash Shielded (ZEC)</h3>
+            <p class="donate-sub" data-i18n="zec_desc"></p>
+            <div class="qr-frame">
+              <img src="/assets/qr/zec.svg" alt="Zcash Shielded ZEC QR code" width="184" height="184" />
+            </div>
+            <code class="addr-code">u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf</code>
+            <div class="platform-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-copy="u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf" data-i18n="copy_btn">Copy Address</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Perfect Offline Translator</strong> — <span data-i18n="foot_note">MIT Open Source • 100% Offline Context-Aware AI Translator</span>
+      </div>
+      <div class="footer-links">
+        <a href="mailto:info@offlinetranslator.app">info@offlinetranslator.app</a>
+        <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="#donate">⚡ Donate</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

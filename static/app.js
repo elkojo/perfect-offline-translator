@@ -72,6 +72,11 @@
       embedding_only: "Embedding (nie preklad)",
       dedicated_mt: "Špecializovaný prekladač",
       context_llm: "Kontextový LLM",
+      donate_btn: "Podporiť",
+      donate_title: "⚡ Podporte Perfect Offline Translator",
+      donate_sub: "100 % zadarmo, open-source a bez telemetrie. Podporte vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero alebo Zcash:",
+      copy_address: "Kopírovať adresu",
+      open_wallet: "Otvoriť peňaženku",
     },
     en: {
       tagline: "Context-Aware Offline Translator",
@@ -143,6 +148,11 @@
       embedding_only: "Embedding only",
       dedicated_mt: "Dedicated MT",
       context_llm: "Context LLM",
+      donate_btn: "Donate",
+      donate_title: "⚡ Support Perfect Offline Translator",
+      donate_sub: "100% free, open-source, zero telemetry. Support independent development privately via Bitcoin Lightning (AlbyHub), Monero, or Shielded Zcash:",
+      copy_address: "Copy address",
+      open_wallet: "Open wallet",
     },
   };
 
@@ -222,17 +232,28 @@
     const prevGSrc = gSrc.value || "*";
     const prevGTgt = gTgt.value || "*";
 
-    srcSel.innerHTML = `<option value="auto">✦ ${t("auto_detect")}</option>`;
-    tgtSel.innerHTML = "";
-    gSrc.innerHTML = `<option value="*">${t("any_lang")}</option>`;
-    gTgt.innerHTML = `<option value="*">${t("any_lang")}</option>`;
+    srcSel.textContent = "";
+    tgtSel.textContent = "";
+    gSrc.textContent = "";
+    gTgt.textContent = "";
+
+    const addOpt = (sel, val, label) => {
+      const o = document.createElement("option");
+      o.value = val;
+      o.textContent = label;
+      sel.appendChild(o);
+    };
+
+    addOpt(srcSel, "auto", `✦ ${t("auto_detect")}`);
+    addOpt(gSrc, "*", t("any_lang"));
+    addOpt(gTgt, "*", t("any_lang"));
 
     state.languages.forEach((l) => {
       const lbl = langLabel(l);
-      srcSel.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl}</option>`);
-      tgtSel.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl}</option>`);
-      gSrc.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl} (${l.code})</option>`);
-      gTgt.insertAdjacentHTML("beforeend", `<option value="${l.code}">${lbl} (${l.code})</option>`);
+      addOpt(srcSel, l.code, lbl);
+      addOpt(tgtSel, l.code, lbl);
+      addOpt(gSrc, l.code, `${lbl} (${l.code})`);
+      addOpt(gTgt, l.code, `${lbl} (${l.code})`);
     });
 
     srcSel.value = prevSrc;
@@ -244,10 +265,12 @@
   function populateTones() {
     const sel = $("tone-select");
     const prev = sel.value || localStorage.getItem("ll_tone") || "neutral";
-    sel.innerHTML = "";
+    sel.textContent = "";
     state.tones.forEach((tone) => {
-      const label = state.uiLang === "sk" ? tone.label_sk : tone.label_en;
-      sel.insertAdjacentHTML("beforeend", `<option value="${tone.id}">${label}</option>`);
+      const o = document.createElement("option");
+      o.value = tone.id;
+      o.textContent = state.uiLang === "sk" ? tone.label_sk : tone.label_en;
+      sel.appendChild(o);
     });
     sel.value = prev;
   }
@@ -255,17 +278,20 @@
   function populateModelPicker() {
     const sel = $("model-select");
     const usable = state.models.filter((m) => m.usable);
-    sel.innerHTML = "";
+    sel.textContent = "";
     if (usable.length === 0) {
-      sel.innerHTML = `<option value="">(Žiadny lokálny model)</option>`;
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = "(Žiadny lokálny model)";
+      sel.appendChild(o);
       return;
     }
     usable.forEach((m) => {
+      const o = document.createElement("option");
+      o.value = m.name;
       const tag = m.is_translation_specialized ? "⚡ " : "";
-      sel.insertAdjacentHTML(
-        "beforeend",
-        `<option value="${m.name}">${tag}${m.name} (${m.size_gb} GB)</option>`
-      );
+      o.textContent = `${tag}${m.name} (${m.size_gb} GB)`;
+      sel.appendChild(o);
     });
     if (usable.some((m) => m.name === state.selectedModel)) {
       sel.value = state.selectedModel;
@@ -474,7 +500,7 @@
               pill.classList.remove("hidden");
             }
           } else if (ev.type === "chunk_start" && ev.total > 1) {
-            teleEl.innerHTML = `<span>${t("translating")} (${ev.index}/${ev.total})</span>`;
+            teleEl.textContent = `${t("translating")} (${ev.index}/${ev.total})`;
           } else if (ev.type === "token") {
             accumulated += ev.text;
             outputEl.textContent = accumulated;
@@ -483,10 +509,28 @@
             state.lastResult = res;
             outputEl.textContent = res.translated_text;
             const sec = (res.duration_ms / 1000).toFixed(2);
-            const speedInfo = res.from_cache
-              ? `<span class="info-chip">${t("cached_hit")} (${res.duration_ms} ms)</span>`
-              : `<span>${sec}s</span><span class="sep">•</span><span>${res.tokens_per_sec} tok/s</span>`;
-            teleEl.innerHTML = `${speedInfo}<span class="sep">•</span><span>${res.model}</span>`;
+            teleEl.textContent = "";
+            if (res.from_cache) {
+              const chip = document.createElement("span");
+              chip.className = "info-chip";
+              chip.textContent = `${t("cached_hit")} (${res.duration_ms} ms)`;
+              teleEl.appendChild(chip);
+            } else {
+              const s1 = document.createElement("span");
+              s1.textContent = `${sec}s`;
+              const sep1 = document.createElement("span");
+              sep1.className = "sep";
+              sep1.textContent = "•";
+              const s2 = document.createElement("span");
+              s2.textContent = `${res.tokens_per_sec} tok/s`;
+              teleEl.append(s1, sep1, s2);
+            }
+            const sep2 = document.createElement("span");
+            sep2.className = "sep";
+            sep2.textContent = "•";
+            const mSpan = document.createElement("span");
+            mSpan.textContent = res.model || "";
+            teleEl.append(sep2, mSpan);
             if (res.translated_text.trim()) {
               $("alternatives-btn").classList.remove("hidden");
               if (res.history_id) {
@@ -503,11 +547,19 @@
       }
     } catch (err) {
       if (err.name === "AbortError") {
-        teleEl.innerHTML = `<span class="muted">Zastavené používateľom</span>`;
+        teleEl.textContent = "";
+        const sp = document.createElement("span");
+        sp.className = "muted";
+        sp.textContent = "Zastavené používateľom";
+        teleEl.appendChild(sp);
       } else {
         outputEl.textContent = "";
         showBanner(err.message);
-        teleEl.innerHTML = `<span style="color: var(--danger);">${err.message}</span>`;
+        teleEl.textContent = "";
+        const sp = document.createElement("span");
+        sp.style.color = "var(--danger)";
+        sp.textContent = err.message;
+        teleEl.appendChild(sp);
       }
     } finally {
       outputEl.classList.remove("streaming");
@@ -667,13 +719,15 @@
       entries.forEach((e) => {
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td><input type="checkbox" ${e.enabled ? "checked" : ""} /></td>
-          <td><code>${e.source_lang} → ${e.target_lang}</code></td>
+          <td><input type="checkbox" /></td>
+          <td><code></code></td>
           <td><strong></strong></td>
           <td></td>
           <td class="muted small"></td>
           <td style="text-align:right;"><button class="btn btn-ghost btn-xs" type="button">✕</button></td>
         `;
+        tr.querySelector("input").checked = !!e.enabled;
+        tr.querySelector("code").textContent = `${e.source_lang} → ${e.target_lang}`;
         tr.querySelector("strong").textContent = e.source_term;
         tr.children[3].textContent = e.target_term;
         tr.children[4].textContent = e.note || "";
@@ -718,9 +772,9 @@
         div.className = "history-item";
         div.innerHTML = `
           <div class="history-item-head">
-            <span><strong>${item.source_lang.toUpperCase()} → ${item.target_lang.toUpperCase()}</strong> • ${item.tone} • ${item.model} • ${item.created_at.replace("T", " ").slice(0, 16)}</span>
+            <span class="hist-meta"><strong></strong><span class="hist-meta-rest"></span></span>
             <div class="row-actions">
-              <button class="btn btn-ghost btn-xs fav-toggle" type="button">${item.favorite ? "★" : "☆"}</button>
+              <button class="btn btn-ghost btn-xs fav-toggle" type="button"></button>
               <button class="btn btn-ghost btn-xs del-hist" type="button">✕</button>
             </div>
           </div>
@@ -729,6 +783,11 @@
             <div class="history-text tgt-col" style="color: var(--primary);"></div>
           </div>
         `;
+        div.querySelector(".hist-meta strong").textContent =
+          `${(item.source_lang || "").toUpperCase()} → ${(item.target_lang || "").toUpperCase()}`;
+        div.querySelector(".hist-meta-rest").textContent =
+          ` • ${item.tone || ""} • ${item.model || ""} • ${(item.created_at || "").replace("T", " ").slice(0, 16)}`;
+        div.querySelector(".fav-toggle").textContent = item.favorite ? "★" : "☆";
         div.querySelector(".src-col").textContent = item.source_text;
         div.querySelector(".tgt-col").textContent = item.translated_text;
         div.querySelector(".history-item-body").addEventListener("click", () => {
@@ -777,33 +836,38 @@
       const isActive = m.name === state.selectedModel;
       card.className = `model-card ${isActive ? "active-model" : ""} ${!m.usable ? "blocked-model" : ""}`;
 
-      let badgeHtml = "";
-      if (m.is_cloud) {
-        badgeHtml = `<span class="badge badge-blocked">${t("blocked_cloud")}</span>`;
-      } else if (m.is_embedding_only) {
-        badgeHtml = `<span class="badge badge-warn">${t("embedding_only")}</span>`;
-      } else if (m.is_translation_specialized) {
-        badgeHtml = `<span class="badge badge-ok">${t("dedicated_mt")}</span>`;
-      } else {
-        badgeHtml = `<span class="badge badge-info">${t("context_llm")}</span>`;
-      }
-
       const meta = [m.parameter_size, m.quantization, `${m.size_gb} GB`].filter(Boolean).join(" • ");
-      const actionHtml = m.usable
-        ? `<button class="btn ${isActive ? "btn-secondary" : "btn-primary"} btn-xs use-model-btn" ${isActive ? "disabled" : ""}>${isActive ? t("active_model") : t("use_model")}</button>`
-        : `<span class="muted small">${m.is_cloud ? `Blokované pre ochranu súkromia (${m.remote_host || "cloud"})` : "Určené pre embeddingy"}</span>`;
+      const topDiv = document.createElement("div");
+      topDiv.className = "model-card-top";
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "model-name";
+      nameDiv.textContent = m.name;
+      const badgeEl = document.createElement("span");
+      if (m.is_cloud) {
+        badgeEl.className = "badge badge-blocked";
+        badgeEl.textContent = t("blocked_cloud");
+      } else if (m.is_embedding_only) {
+        badgeEl.className = "badge badge-warn";
+        badgeEl.textContent = t("embedding_only");
+      } else if (m.is_translation_specialized) {
+        badgeEl.className = "badge badge-ok";
+        badgeEl.textContent = t("dedicated_mt");
+      } else {
+        badgeEl.className = "badge badge-info";
+        badgeEl.textContent = t("context_llm");
+      }
+      topDiv.append(nameDiv, badgeEl);
 
-      card.innerHTML = `
-        <div class="model-card-top">
-          <div class="model-name"></div>
-          ${badgeHtml}
-        </div>
-        <div class="muted small">${meta}</div>
-        <div>${actionHtml}</div>
-      `;
-      card.querySelector(".model-name").textContent = m.name;
-      const btn = card.querySelector(".use-model-btn");
-      if (btn) {
+      const metaDiv = document.createElement("div");
+      metaDiv.className = "muted small";
+      metaDiv.textContent = meta;
+
+      const actionDiv = document.createElement("div");
+      if (m.usable) {
+        const btn = document.createElement("button");
+        btn.className = `btn ${isActive ? "btn-secondary" : "btn-primary"} btn-xs use-model-btn`;
+        btn.disabled = isActive;
+        btn.textContent = isActive ? t("active_model") : t("use_model");
         btn.addEventListener("click", () => {
           state.selectedModel = m.name;
           localStorage.setItem("ll_model", m.name);
@@ -812,7 +876,16 @@
           updateDocSummary();
           showToast(`Aktívny model: ${m.name}`);
         });
+        actionDiv.appendChild(btn);
+      } else {
+        const sp = document.createElement("span");
+        sp.className = "muted small";
+        sp.textContent = m.is_cloud
+          ? `Blokované pre ochranu súkromia (${m.remote_host || "cloud"})`
+          : "Určené pre embeddingy";
+        actionDiv.appendChild(sp);
       }
+      card.append(topDiv, metaDiv, actionDiv);
       instGrid.appendChild(card);
     });
 
@@ -821,22 +894,30 @@
       const card = document.createElement("div");
       card.className = "model-card";
       const note = state.uiLang === "sk" ? rm.note_sk : rm.note_en;
-      card.innerHTML = `
-        <div class="model-card-top">
-          <div class="model-name">${rm.name}</div>
-          <span class="badge ${isInstalled ? "badge-ok" : "badge-info"}">${isInstalled ? t("installed") : rm.size_label}</span>
-        </div>
-        <div class="small muted">${note}</div>
-        <div>
-          <button class="btn ${isInstalled ? "btn-secondary" : "btn-primary"} btn-xs pull-btn" ${isInstalled ? "disabled" : ""}>
-            ${isInstalled ? t("installed") : t("download_model")}
-          </button>
-        </div>
-      `;
-      const btn = card.querySelector(".pull-btn");
-      if (btn && !isInstalled) {
+      const topDiv = document.createElement("div");
+      topDiv.className = "model-card-top";
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "model-name";
+      nameDiv.textContent = rm.name;
+      const badgeEl = document.createElement("span");
+      badgeEl.className = `badge ${isInstalled ? "badge-ok" : "badge-info"}`;
+      badgeEl.textContent = isInstalled ? t("installed") : rm.size_label;
+      topDiv.append(nameDiv, badgeEl);
+
+      const noteDiv = document.createElement("div");
+      noteDiv.className = "small muted";
+      noteDiv.textContent = note;
+
+      const actDiv = document.createElement("div");
+      const btn = document.createElement("button");
+      btn.className = `btn ${isInstalled ? "btn-secondary" : "btn-primary"} btn-xs pull-btn`;
+      btn.disabled = isInstalled;
+      btn.textContent = isInstalled ? t("installed") : t("download_model");
+      if (!isInstalled) {
         btn.addEventListener("click", () => pullRecommendedModel(rm.name));
       }
+      actDiv.appendChild(btn);
+      card.append(topDiv, noteDiv, actDiv);
       recGrid.appendChild(card);
     });
   }
@@ -1140,6 +1221,57 @@
   });
 
   $("refresh-models-btn").addEventListener("click", refreshModels);
+
+  // Donate modal (100% offline addresses + offline SVG QRs)
+  const DONATE_COINS = {
+    ln: {
+      label: "⚡ Bitcoin Lightning (AlbyHub)",
+      address: "liberationtravel@getalby.com",
+      uri: "lightning:LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7",
+      qr: "/static/qr/ln.svg",
+    },
+    xmr: {
+      label: "Monero (XMR)",
+      address: "85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5",
+      uri: "monero:85jbhNcDuhhC9YXUFFbcEaN38Gv42T4xwCoMPqxbhZC1jJBtVPcsAxXb1BTk7ZzZKdefHGF18BEdGiy1Z11uTv7G77YKjK5",
+      qr: "/static/qr/xmr.svg",
+    },
+    zec: {
+      label: "Zcash Shielded (ZEC)",
+      address: "u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf",
+      uri: "zcash:u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf",
+      qr: "/static/qr/zec.svg",
+    },
+  };
+  let activeDonateCoin = "ln";
+  function selectDonateCoin(coin) {
+    activeDonateCoin = coin;
+    const cfg = DONATE_COINS[coin];
+    $("donate-coin-label").textContent = cfg.label;
+    $("donate-address-box").textContent = cfg.address;
+    $("donate-qr-img").src = cfg.qr;
+    $("donate-wallet-link").href = cfg.uri;
+    document.querySelectorAll(".donate-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.coin === coin);
+    });
+  }
+  $("donate-btn").addEventListener("click", () => {
+    selectDonateCoin(activeDonateCoin);
+    $("donate-modal").classList.remove("hidden");
+  });
+  $("donate-close-btn").addEventListener("click", () => $("donate-modal").classList.add("hidden"));
+  $("donate-modal").addEventListener("click", (e) => {
+    if (e.target === $("donate-modal")) $("donate-modal").classList.add("hidden");
+  });
+  document.querySelectorAll(".donate-tab").forEach((b) => {
+    b.addEventListener("click", () => selectDonateCoin(b.dataset.coin));
+  });
+  $("donate-copy-btn").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(DONATE_COINS[activeDonateCoin].address);
+      showToast(state.uiLang === "sk" ? "Adresa skopírovaná ✓" : "Address copied ✓");
+    } catch (_) {}
+  });
 
   // Keyboard shortcuts
   document.addEventListener("keydown", (e) => {

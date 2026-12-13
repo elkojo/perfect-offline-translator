@@ -105,11 +105,15 @@ class ModelManager(private val context: Context) {
         var conn: HttpURLConnection
         var redirects = 0
         while (true) {
-            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val parsedUrl = URL(urlStr)
+            if (!parsedUrl.protocol.equals("https", ignoreCase = true)) {
+                error("Blokované z bezpečnostných dôvodov: sťahovanie modelov vyžaduje HTTPS ($urlStr).")
+            }
+            conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "LinguaLocal-Android/1.0")
+                setRequestProperty("User-Agent", "PerfectOfflineTranslator-Android/1.1")
                 if (existingBytes > 0L) {
                     setRequestProperty("Range", "bytes=$existingBytes-")
                 }
@@ -180,8 +184,15 @@ class ModelManager(private val context: Context) {
         onProgress: (copiedBytes: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         val displayName = resolveFilename(uri) ?: "custom_model.gguf"
-        val safeName = if (displayName.endsWith(".gguf", ignoreCase = true)) displayName else "$displayName.gguf"
+        val baseOnly = displayName.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .trim('.')
+            .ifBlank { "custom_model.gguf" }
+        val safeName = if (baseOnly.endsWith(".gguf", ignoreCase = true)) baseOnly else "$baseOnly.gguf"
         val dest = File(modelsDir, safeName)
+        if (dest.canonicalFile.parentFile != modelsDir.canonicalFile) {
+            error("Neplatný názov GGUF súboru.")
+        }
         var copied = 0L
         var lastReport = 0L
         context.contentResolver.openInputStream(uri)?.use { input ->

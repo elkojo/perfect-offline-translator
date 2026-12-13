@@ -41,11 +41,42 @@ class DocumentTranslator(private val context: Context) {
 
     private val outDir: File = File(context.cacheDir, "translated_docs").apply { mkdirs() }
 
+    companion object {
+        private const val MAX_INPUT_BYTES = 50L * 1024 * 1024 // 50 MB raw document limit
+        private const val MAX_ZIP_ENTRIES = 2000
+        private const val MAX_ZIP_ENTRY_BYTES = 30L * 1024 * 1024 // 30 MB per XML/entry
+        private const val MAX_ZIP_TOTAL_BYTES = 80L * 1024 * 1024 // 80 MB total uncompressed
+    }
+
+    private fun sanitizeFilename(raw: String): String {
+        val base = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+        val cleaned = base.replace(Regex("[^A-Za-z0-9._\\- ]"), "_").trim('.')
+        return cleaned.ifBlank { "document.docx" }.take(120)
+    }
+
     fun resolveFilename(uri: Uri): String {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) return c.getString(0)
+            if (c.moveToFirst()) return sanitizeFilename(c.getString(0) ?: "document.docx")
         }
-        return uri.lastPathSegment?.substringAfterLast('/') ?: "document.docx"
+        return sanitizeFilename(uri.lastPathSegment?.substringAfterLast('/') ?: "document.docx")
+    }
+
+    private fun readStreamBounded(uri: Uri, filename: String): ByteArray {
+        val baos = ByteArrayOutputStream()
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buf = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > MAX_INPUT_BYTES) {
+                    error("Súbor $filename presahuje bezpečnostný limit 50 MB.")
+                }
+                baos.write(buf, 0, n)
+            }
+        } ?: error("Nepodarilo sa otvoriť súbor $filename.")
+        return baos.toByteArray()
     }
 
     suspend fun translateUri(
@@ -66,10 +97,10 @@ class DocumentTranslator(private val context: Context) {
         val stem = if (dot > 0) filename.substring(0, dot) else filename
         val ext = if (dot > 0) filename.substring(dot).lowercase() else ""
 
-        val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Nepodarilo sa otvoriť súbor $filename.")
+        val rawBytes = readStreamBounded(uri, filename)
 
-        val outName = "${stem}_${targetLang}$ext"
+        val safeTarget = targetLang.replace(Regex("[^A-Za-z0-9_-]"), "")
+        val outName = sanitizeFilename("${stem}_${safeTarget}$ext")
         when (ext) {
             ".docx" -> translateDocx(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
             ".odt" -> translateOdt(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
@@ -275,11 +306,34 @@ class DocumentTranslator(private val context: Context) {
 
     private fun readZipEntries(bytes: ByteArray): LinkedHashMap<String, ByteArray> {
         val map = linkedMapOf<String, ByteArray>()
+        var totalUncompressed = 0L
+        var entryCount = 0
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
+                val name = entry.name
+                if (name.startsWith("/") || name.startsWith("\\") || name.contains("..")) {
+                    error("Blokovaný nebezpečný ZIP archív (path traversal: $name).")
+                }
                 if (!entry.isDirectory) {
-                    map[entry.name] = zis.readBytes()
+                    entryCount++
+                    if (entryCount > MAX_ZIP_ENTRIES) {
+                        error("Archív dokumentu obsahuje príliš veľa položiek (limit $MAX_ZIP_ENTRIES).")
+                    }
+                    val baos = ByteArrayOutputStream()
+                    val buf = ByteArray(32 * 1024)
+                    var entryBytes = 0L
+                    while (true) {
+                        val n = zis.read(buf)
+                        if (n <= 0) break
+                        entryBytes += n
+                        totalUncompressed += n
+                        if (entryBytes > MAX_ZIP_ENTRY_BYTES || totalUncompressed > MAX_ZIP_TOTAL_BYTES) {
+                            error("Archív dokumentu presahuje bezpečnostný limit dekompresie (ochrana proti ZIP bombe).")
+                        }
+                        baos.write(buf, 0, n)
+                    }
+                    map[name] = baos.toByteArray()
                 }
                 zis.closeEntry()
                 entry = zis.nextEntry
@@ -315,8 +369,23 @@ class DocumentTranslator(private val context: Context) {
     }
 
     private fun parseXml(bytes: ByteArray): org.w3c.dom.Document {
+        // Explicit XXE / DTD / Billion-Laughs rejection before DOM parsing
+        val head = bytes.copyOfRange(0, minOf(bytes.size, 8192)).toString(Charsets.UTF_8)
+        if (head.contains("<!DOCTYPE", ignoreCase = true) || head.contains("<!ENTITY", ignoreCase = true)) {
+            error("Blokovaný nebezpečný XML dokument (DOCTYPE/ENTITY zakázané kvôli ochrane proti XXE).")
+        }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
+            isExpandEntityReferences = false
+            try { isXIncludeAware = false } catch (_: Throwable) {}
+            listOf(
+                "http://apache.org/xml/features/disallow-doctype-decl" to true,
+                "http://xml.org/sax/features/external-general-entities" to false,
+                "http://xml.org/sax/features/external-parameter-entities" to false,
+                "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+            ).forEach { (feat, value) ->
+                try { setFeature(feat, value) } catch (_: Throwable) {}
+            }
         }
         return factory.newDocumentBuilder().parse(ByteArrayInputStream(bytes))
     }
