@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.3.0";
+  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.4.0";
 
   const EXAMPLE_SOURCES = [
     "Break a leg at your presentation tomorrow! Don't get cold feet, you've got this.",
@@ -87,7 +87,7 @@
   // Inline English fallback so initial paint is instant and works offline
   const EN_FALLBACK = {
     page_title: "Perfect Offline Translator — Context-Aware AI Translator, 100% Offline",
-    page_desc: "Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, offline voice recognition & Live Interpreter, neural TTS, and 150 MB .pdf/.odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows.",
+    page_desc: "Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, offline OCR for scanned PDFs & photos, Highlight-to-Translate & Ctrl+C+C, Live Voice Interpreter, neural TTS, and 3 signature themes across 55 languages on Android, Linux, macOS, and Windows.",
     lang_select_label: "Website language",
     nav_context: "Why Context Matters",
     nav_features: "Features",
@@ -99,7 +99,7 @@
     hero_h1_grad: "full context like DeepL",
     hero_h1_post: " — completely offline.",
     hero_lead: "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-    cta_download: "Download Free (v1.3.0)",
+    cta_download: "Download Free (v1.4.0)",
     cta_examples: "See Context Examples",
     cta_github: "Source on GitHub",
     stat1_val: "0 bytes",
@@ -141,12 +141,12 @@
     feat_kicker: "BUILT FOR REAL WORK",
     feat_title: "Everything you expect from DeepL — owned by you",
     feat_sub: "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp & Sherpa-ONNX neural TTS on Android, and local Ollama on desktop.",
-    v12_badge: "NEW IN v1.3.0",
-    v12_title: "🎙️ 100% Offline Voice Recognition, Live Interpreter, Hy-MT3 & 150 MB PDFs",
-    v12_desc: "Speak naturally or hold hands-free 2-way voice conversations completely offline via on-device Sherpa-ONNX (NVIDIA Parakeet-TDT 0.6B v3 & OpenAI Whisper Large-v3-Turbo + Silero VAD v5) — plus lightweight Tencent Hy-MT3 1.8B models, automatic first-launch language pack setup, and 150 MB PDF translation on Android & Desktop.",
-    v12_b1: "🎙️ Live Offline Interpreter & Dictation: NVIDIA Parakeet-TDT 0.6B v3 (beats Whisper Large-v3 across 25 EU languages incl. Slovak, Czech, German & English) + Whisper Large-v3-Turbo (99 langs) + Silero VAD v5 with 2-way auto conversation & echo-free Auto-Speak",
-    v12_b2: "⚡ Ultra-lightweight Tencent Hy-MT3 1.8B (588 MB IQ2_XXS & 1.35 GB Q4_K_M, 102 languages) + automatic first-launch setup downloading the best LLM, TTS & ASR for your language and English by default",
-    v12_b3: "📄 Pure-offline PDF, .odt & .docx translation up to 150 MB on Android and Desktop — plus desktop auto-exit when closing the window and Kokoro-82M / Piper neural TTS across 47+ languages",
+    v12_badge: "NEW IN v1.4.0",
+    v12_title: "🎨 3 New Themes (Carbon / Snow / Cypherpunk), Offline OCR, Network Lockdown & Ctrl+C+C",
+    v12_desc: "Complete visual redesign with a first-launch Theme Picker (Carbon, Snow, Neon Cypherpunk), a dedicated Settings screen with Offline Network Lockdown, 100% offline Tesseract 5 OCR for non-copyable scanned PDFs & photos, a floating Android 'Perfect Translate' overlay, Universal Browser Extension, and DeepL-style Ctrl+C+C anywhere on Desktop.",
+    v12_b1: "🎨 Redesign, 3 Themes & Settings Lockdown: Pure OLED Carbon, crisp Snow & Neon Cypherpunk with first-launch Theme Picker, Offline Readiness checklist, and 1-tap Network Lockdown / OS permission shortcut",
+    v12_b2: "📷 100% Offline OCR for Scanned PDFs & Photos: Open-source Tesseract 5 (zero Google Play Services, GrapheneOS-ready) automatically extracts and translates non-copyable scanned PDF pages & images across all 55 languages",
+    v12_b3: "⚡ Highlight-to-Translate & DeepL-Style Ctrl+C+C Everywhere: Floating 'Perfect Translate' overlay on Android + Manifest V3 Browser Extension (Chrome, Brave, Edge, Firefox) + OS-wide Ctrl+C+C / Cmd+C+C on Linux, macOS & Windows",
     f1_t: "Smart Hardware Auto-Benchmark",
     f1_p: "On first launch, Android benchmarks RAM, CPU frequency, and ARMv9 SIMD to automatically download the highest-precision memory-safe model for your device — and auto-loads it seamlessly with zero manual setup.",
     f2_t: "Offline .odt & .docx Documents",
@@ -191,37 +191,47 @@
     cmp_r7_pot: "✓ Yes (Parakeet-TDT & Whisper, 99 langs)",
     cmp_r7_cloud: "~ Cloud microphone only",
     cmp_r7_leg: "✗ Missing",
+    cmp_r8_f: "Offline OCR (scanned PDFs & photos) + Highlight-to-Translate & Ctrl+C+C",
+    cmp_r8_pot: "✓ Yes (Tesseract 5 OCR + Android Overlay + Browser Plugin + Ctrl+C+C)",
+    cmp_r8_cloud: "~ Cloud upload / Telemetry",
+    cmp_r8_leg: "✗ Missing",
     dl_kicker: "ALL PLATFORMS",
     dl_title: "Download Perfect Offline Translator",
     dl_sub: "Free, audited open-source builds for Android, Linux, macOS, and Windows — linked directly to verifiable GitHub Releases and source code.",
     android_tag: "APK + Zapstore",
-    android_li1: "Bundled llama.cpp + Sherpa-ONNX (ASR, VAD & TTS) + PDFBox — zero extra apps needed",
+    android_li1: "Bundled llama.cpp + Sherpa-ONNX (ASR, VAD & TTS) + Tesseract 5 OCR + PDFBox — zero Google Play Services",
     android_li2: "Auto-benchmark & first-launch setup: TranslateGemma 4B i1-Q6_K / i1-Q4_K_M & ultra-lightweight Tencent Hy-MT3 1.8B (588 MB–1.35 GB)",
-    android_li3: "Auto-downloads best LLM + TTS + ASR for your language & English on first launch; Switch button for multiple models",
-    android_li4: "Offline .pdf, .odt & .docx translation up to 150 MB (works offline; speed depends on phone CPU)",
-    android_li5: "🔒 Privacy tip: Network permission is ONLY needed once to download offline models — we recommend turning Network permission OFF afterwards!",
-    android_li6: "🎙️ 100% Offline Voice Recognition & Live 2-Way Interpreter (Parakeet-TDT 0.6B v3 & Whisper Large-v3-Turbo) + Kokoro-82M / Piper TTS",
+    android_li3: "3 signature themes (Carbon, Snow, Neon Cypherpunk) with first-launch Theme Picker & auto-bootstrapped LLM + TTS + ASR + OCR",
+    android_li4: "Offline .pdf (incl. scanned image-only PDFs via OCR!), .odt, .docx & photos up to 150 MB",
+    android_li5: "🔒 Settings Network Lockdown: Network permission is ONLY needed once to download offline models — flip the kill-switch & revoke OS Network permission directly from Settings!",
+    android_li6: "⚡ Highlight text in any app → 'Perfect Translate' floating overlay + Live 2-Way Voice Interpreter & Kokoro-82M / Piper TTS",
     dl_apk_arm: "Download APK (ARM64 — Recommended)",
     dl_apk_uni: "Universal APK",
     dl_zapstore: "Zapstore Listing",
     linux_tag: "GTK 4 + Web + CLI",
-    linux_li1: "Native GTK 4 desktop app + DeepL-style local Web UI + CLI (`lingualocal`)",
+    linux_li1: "Native GTK 4 app + redesigned Web UI (Carbon / Snow / Cypherpunk) + built-in Ctrl+C+C quick translate + CLI",
     linux_li2: "Default local model: TranslateGemma 12B (~8.1 GB) via local Ollama",
     linux_li3: "1-command desktop integration (`linux/install-linux-app.sh`)",
     dl_linux_bin: "Download Linux x64",
     dl_linux: "GTK 4 Installer (.tar.gz)",
     macos_tag: "Apple Silicon & Intel",
-    macos_li1: "Native `Perfect Offline Translator.app` bundle + 1-click installer script",
+    macos_li1: "Native `Perfect Offline Translator.app` bundle + built-in Cmd+C+C quick translate + 1-click installer",
     macos_li2: "Runs TranslateGemma 12B / 4B natively on Apple Silicon GPU via Ollama",
     macos_li3: "Full document translation (.odt, .docx, .pdf, .srt), glossary & history",
     dl_macos_bin: "Download macOS (Apple Silicon)",
     dl_macos: "App Bundle (.zip)",
     win_tag: "Windows 10 / 11",
-    win_li1: "1-click PowerShell setup (`install-windows.ps1`) + Desktop shortcut",
+    win_li1: "1-click PowerShell setup + built-in Ctrl+C+C anywhere quick translate + Desktop shortcut",
     win_li2: "Standalone desktop app window backed by 100% local Ollama",
     win_li3: "Supports GPU acceleration (NVIDIA/AMD) and CPU-only machines",
     dl_win_exe: "Download Windows (.exe)",
     dl_win: "Installer (.zip)",
+    ext_title: "🧩 Browser Extension & Ctrl+C+C",
+    ext_tag: "Chrome • Brave • Firefox • Edge",
+    ext_li1: "Floating '⚡ Offline Translate' pill directly above any highlighted text on any webpage (Chrome, Brave, Edge, Firefox, LibreWolf & Firefox Android)",
+    ext_li2: "DeepL-style Ctrl+C+C / Cmd+C+C instant translation popup anywhere across Linux, macOS, Windows & browsers (plus Alt+T & right-click menu)",
+    ext_li3: "100% local loopback only (127.0.0.1:8765) — zero cloud, zero analytics, inherits Carbon / Snow / Neon Cypherpunk themes",
+    dl_ext: "Download Browser Extension (.zip)",
     src_btn: "Inspect Source Code",
     lang_kicker: "55 PRODUCTION LANGUAGES",
     lang_title: "Global coverage including regional locales",
@@ -397,7 +407,7 @@
 
     if (!BUNDLES[matched]) {
       try {
-        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=130`);
+        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=140`);
         if (resp.ok) {
           const parsed = await resp.json();
           if (parsed && typeof parsed === "object") {
@@ -568,14 +578,15 @@
   });
 
   // Set exact download links
-  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.3.0-arm64-v8a.apk`;
-  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.3.0-universal.apk`;
+  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.4.0-arm64-v8a.apk`;
+  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.4.0-universal.apk`;
   $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
-  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.3.0-linux.tar.gz`;
+  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.4.0-linux.tar.gz`;
   $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
-  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.3.0-macos.zip`;
+  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.4.0-macos.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
-  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.3.0-windows.zip`;
+  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.4.0-windows.zip`;
+  $("dl-ext").href = `${RELEASE_BASE}/perfect-offline-translator-browser-extension-v1.4.0.zip`;
 
   // React live if the user changes browser language (when no manual override is saved)
   window.addEventListener("languagechange", () => {

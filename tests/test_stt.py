@@ -151,6 +151,44 @@ class TestOfflineSttAndHyMt3(unittest.TestCase):
             self.assertTrue(closed.wait(timeout=1.0))
         lc.stop()
 
+    def test_v14_network_lockdown_ocr_and_double_copy(self):
+        from lingualocal.hotkey_watcher import DoubleCopyDetector
+        from lingualocal.ocr import IMAGE_EXTENSIONS, to_tess_code
+        from lingualocal.server import create_app
+        from lingualocal.storage import LocalStorage
+
+        # 1) OCR language mappings & supported image extensions
+        self.assertEqual(to_tess_code("sk"), "slk")
+        self.assertEqual(to_tess_code("cs"), "ces")
+        self.assertEqual(to_tess_code("zh-TW"), "chi_tra")
+        self.assertEqual(to_tess_code("auto"), "eng")
+        self.assertIn(".png", IMAGE_EXTENSIONS)
+        self.assertIn(".jpg", IMAGE_EXTENSIONS)
+
+        # 2) DeepL-style Ctrl+C+C double-copy detector
+        det = DoubleCopyDetector(window_seconds=0.75, cooldown_seconds=1.2)
+        self.assertIsNone(det.observe("Hello world", now=10.0))
+        self.assertEqual(det.observe("Hello world", now=10.3), "Hello world")
+        # Cooldown blocks immediate re-fire
+        self.assertIsNone(det.observe("Hello world", now=10.5))
+        # Slow copies (> 0.75s) do NOT trigger
+        self.assertIsNone(det.observe("Another text", now=20.0))
+        self.assertIsNone(det.observe("Another text", now=21.2))
+
+        # 3) Offline Network Lockdown blocks all download endpoints with HTTP 403
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(storage=LocalStorage(Path(tmp) / "db.sqlite"))
+            client = app.test_client()
+            self.assertFalse(client.get("/api/settings").get_json()["network_lockdown"])
+            r_on = client.post("/api/settings", json={"network_lockdown": True})
+            self.assertEqual(r_on.status_code, 200)
+            self.assertTrue(r_on.get_json()["network_lockdown"])
+            self.assertEqual(client.post("/api/models/pull", json={"name": "translategemma:4b"}).status_code, 403)
+            self.assertEqual(client.post("/api/tts/voices/download", json={"voice_id": "piper-sk"}).status_code, 403)
+            self.assertEqual(client.post("/api/stt/models/download", json={"model_id": "parakeet-tdt-0.6b-v3"}).status_code, 403)
+            r_off = client.post("/api/settings", json={"network_lockdown": False})
+            self.assertFalse(r_off.get_json()["network_lockdown"])
+
 
 if __name__ == "__main__":
     unittest.main()

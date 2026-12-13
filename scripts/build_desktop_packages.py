@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
-COMMON_DIRS = ["lingualocal", "static"]
+COMMON_DIRS = ["lingualocal", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
 EXCLUDED = {"__pycache__", ".DS_Store"}
 
@@ -42,7 +42,7 @@ def build_linux() -> Path:
     archive = DIST / f"perfect-offline-translator-v{VERSION}-linux.tar.gz"
     prefix = f"perfect-offline-translator-v{VERSION}-linux"
     files = _collect_common()
-    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/lingualocal-desktop", "linux/lingualocal.svg"]:
+    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/lingualocal-desktop", "linux/lingualocal.svg", "linux/quick-translate-selection.sh"]:
         p = ROOT / rel
         if p.is_file():
             files.append((p, rel))
@@ -82,6 +82,7 @@ def build_macos() -> Path:
         plist = ROOT / "macos/Perfect Offline Translator.app/Contents/Info.plist"
         launcher = ROOT / "macos/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator"
         installer = ROOT / "macos/install-macos.sh"
+        quick_mac = ROOT / "macos/quick-translate-macos.sh"
         _add_zip_file(zf, plist, f"{prefix}/Perfect Offline Translator.app/Contents/Info.plist")
         _add_zip_file(
             zf,
@@ -90,6 +91,8 @@ def build_macos() -> Path:
             executable=True,
         )
         _add_zip_file(zf, installer, f"{prefix}/macos/install-macos.sh", executable=True)
+        if quick_mac.is_file():
+            _add_zip_file(zf, quick_mac, f"{prefix}/macos/quick-translate-macos.sh", executable=True)
         _add_zip_file(zf, plist, f"{prefix}/macos/Perfect Offline Translator.app/Contents/Info.plist")
         _add_zip_file(
             zf,
@@ -104,7 +107,7 @@ def build_windows() -> Path:
     archive = DIST / f"perfect-offline-translator-v{VERSION}-windows.zip"
     prefix = f"perfect-offline-translator-v{VERSION}-windows"
     files = _collect_common()
-    for rel in ["windows/PerfectOfflineTranslator.bat", "windows/install-windows.ps1"]:
+    for rel in ["windows/PerfectOfflineTranslator.bat", "windows/install-windows.ps1", "windows/quick-translate-hotkey.ps1"]:
         p = ROOT / rel
         if p.is_file():
             files.append((p, rel))
@@ -114,9 +117,18 @@ def build_windows() -> Path:
     return archive
 
 
+def build_browser_extension() -> Path:
+    archive = DIST / f"perfect-offline-translator-browser-extension-v{VERSION}.zip"
+    ext_dir = ROOT / "browser-extension"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for f in _iter_tree(ext_dir):
+            _add_zip_file(zf, f, str(f.relative_to(ext_dir)))
+    return archive
+
+
 def main() -> None:
     DIST.mkdir(parents=True, exist_ok=True)
-    for fn in (build_linux, build_macos, build_windows):
+    for fn in (build_linux, build_macos, build_windows, build_browser_extension):
         out = fn()
         print(f"Built {out.name} ({out.stat().st_size / 1024:.1f} KB)")
 

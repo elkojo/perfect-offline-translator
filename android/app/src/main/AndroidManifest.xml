@@ -43,18 +43,33 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- System-wide "Translate offline" action when highlighting text in ANY Android app -->
-            <intent-filter android:label="Perfect Offline Translator">
+            <!-- Android Share Sheet intake -->
+            <intent-filter android:label="Perfect Translate">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Dedicated lightweight floating Highlight-to-Translate overlay over Chrome/Firefox/Brave/any Android app -->
+        <activity
+            android:name=".QuickTranslateActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Perfect Translate"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/Theme.LinguaLocal.Overlay">
+
+            <intent-filter android:label="Perfect Translate" android:priority="100">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- Android Share Sheet intake -->
-            <intent-filter android:label="Perfect Offline Translator">
-                <action android:name="android.intent.action.SEND" />
+            <intent-filter android:label="Perfect Translate">
+                <action android:name="android.intent.action.TRANSLATE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
     </application>

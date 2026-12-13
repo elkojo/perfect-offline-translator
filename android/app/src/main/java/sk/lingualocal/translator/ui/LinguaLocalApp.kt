@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stop
@@ -66,6 +68,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,104 +111,151 @@ import sk.lingualocal.translator.engine.TtsVoiceCatalog
 fun LinguaLocalScreen(vm: TranslatorViewModel) {
     val state by vm.ui.collectAsState()
     val s = remember(state.uiLang) { AppStringsCatalog.resolve(state.uiLang) }
+    val extras = LocalAppThemeExtras.current
     var activeTab by remember { mutableIntStateOf(0) }
     var langMenuOpen by remember { mutableStateOf(false) }
     var showDonateDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
+    if (state.showThemeOnboarding) {
+        ThemeOnboardingDialog(
+            currentTheme = state.themeMode,
+            s = s,
+            onSelectTheme = { vm.setThemeMode(it) },
+            onConfirm = { vm.confirmThemeOnboarding() },
+        )
+    }
+
+    if (showSettingsDialog) {
+        SettingsDialog(
+            state = state,
+            s = s,
+            onSelectTheme = { vm.setThemeMode(it) },
+            onToggleNetworkLockdown = vm::setNetworkLockdown,
+            onSelectUiLang = vm::setUiLang,
+            onOpenDonate = { showDonateDialog = true },
+            onDismiss = { showSettingsDialog = false },
+        )
+    }
 
     if (showDonateDialog) {
         DonateDialog(s = s, onDismiss = { showDonateDialog = false })
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            "Perfect Offline Translator",
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (state.engineMode == EngineMode.ON_DEVICE_GGUF) s.subtitleOffline else s.subtitleLan,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF16A34A),
-                        )
-                    }
-                },
-                actions = {
-                    AssistChip(
-                        onClick = { showDonateDialog = true },
-                        label = { Text(s.donateBtn, fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Bolt,
-                                contentDescription = s.donateBtn,
-                                tint = Color(0xFFF59E0B),
-                                modifier = Modifier.size(16.dp),
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                "Perfect Offline Translator",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                    )
-                    Box {
-                        IconButton(onClick = { langMenuOpen = true }) {
-                            Icon(Icons.Default.Language, contentDescription = "UI Language")
+                            Text(
+                                text = when {
+                                    state.networkLockdown -> s.networkLockActiveBadge
+                                    state.engineMode == EngineMode.ON_DEVICE_GGUF -> s.subtitleOffline
+                                    else -> s.subtitleLan
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extras.statusGreen,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        DropdownMenu(expanded = langMenuOpen, onDismissRequest = { langMenuOpen = false }) {
-                            AppStringsCatalog.supportedUiLangs.forEach { (code, label) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            if (state.uiLang == code) "✓ $label" else label,
-                                            fontWeight = if (state.uiLang == code) FontWeight.Bold else FontWeight.Normal,
-                                        )
-                                    },
-                                    onClick = {
-                                        langMenuOpen = false
-                                        vm.setUiLang(code)
-                                    },
+                    },
+                    actions = {
+                        AssistChip(
+                            onClick = { showDonateDialog = true },
+                            label = { Text(s.donateBtn, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Bolt,
+                                    contentDescription = s.donateBtn,
+                                    tint = extras.donateAccent,
+                                    modifier = Modifier.size(15.dp),
                                 )
+                            },
+                            border = BorderStroke(1.dp, extras.cardBorder),
+                        )
+                        Box {
+                            IconButton(onClick = { langMenuOpen = true }) {
+                                Icon(Icons.Default.Language, contentDescription = "UI Language")
+                            }
+                            DropdownMenu(expanded = langMenuOpen, onDismissRequest = { langMenuOpen = false }) {
+                                AppStringsCatalog.supportedUiLangs.forEach { (code, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (state.uiLang == code) "✓ $label" else label,
+                                                fontWeight = if (state.uiLang == code) FontWeight.Bold else FontWeight.Normal,
+                                            )
+                                        },
+                                        onClick = {
+                                            langMenuOpen = false
+                                            vm.setUiLang(code)
+                                        },
+                                    )
+                                }
                             }
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            )
+                        IconButton(onClick = { showSettingsDialog = true }) {
+                            Icon(
+                                Icons.Default.Settings,
+                                contentDescription = s.settingsTitle,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+                HorizontalDivider(color = extras.cardBorder, thickness = 1.dp)
+            }
         },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = activeTab == 0,
-                    onClick = { activeTab = 0 },
-                    icon = { Icon(Icons.Default.Translate, contentDescription = null) },
-                    label = { Text(s.navTranslate) },
-                )
-                NavigationBarItem(
-                    selected = activeTab == 1,
-                    onClick = { activeTab = 1 },
-                    icon = { Icon(Icons.Default.Description, contentDescription = null) },
-                    label = { Text(s.navDocuments) },
-                )
-                NavigationBarItem(
-                    selected = activeTab == 2,
-                    onClick = { activeTab = 2 },
-                    icon = { Icon(Icons.Default.Book, contentDescription = null) },
-                    label = { Text(s.navGlossary) },
-                )
-                NavigationBarItem(
-                    selected = activeTab == 3,
-                    onClick = { activeTab = 3 },
-                    icon = { Icon(Icons.Default.History, contentDescription = null) },
-                    label = { Text(s.navHistory) },
-                )
-                NavigationBarItem(
-                    selected = activeTab == 4,
-                    onClick = { activeTab = 4 },
-                    icon = { Icon(Icons.Default.Memory, contentDescription = null) },
-                    label = { Text(s.navModels) },
-                )
+            Column {
+                HorizontalDivider(color = extras.cardBorder, thickness = 1.dp)
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBarItem(
+                        selected = activeTab == 0,
+                        onClick = { activeTab = 0 },
+                        icon = { Icon(Icons.Default.Translate, contentDescription = null) },
+                        label = { Text(s.navTranslate, maxLines = 1) },
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 1,
+                        onClick = { activeTab = 1 },
+                        icon = { Icon(Icons.Default.Description, contentDescription = null) },
+                        label = { Text(s.navDocuments, maxLines = 1) },
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 2,
+                        onClick = { activeTab = 2 },
+                        icon = { Icon(Icons.Default.Book, contentDescription = null) },
+                        label = { Text(s.navGlossary, maxLines = 1) },
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 3,
+                        onClick = { activeTab = 3 },
+                        icon = { Icon(Icons.Default.History, contentDescription = null) },
+                        label = { Text(s.navHistory, maxLines = 1) },
+                    )
+                    NavigationBarItem(
+                        selected = activeTab == 4,
+                        onClick = { activeTab = 4 },
+                        icon = { Icon(Icons.Default.Memory, contentDescription = null) },
+                        label = { Text(s.navModels, maxLines = 1) },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -493,7 +543,12 @@ private fun TranslateTab(
             }
         }
 
-        Card(shape = RoundedCornerShape(14.dp)) {
+        val extras = LocalAppThemeExtras.current
+        Card(
+            shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, extras.cardBorder),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -814,8 +869,14 @@ private fun SourceEditorCard(
     modifier: Modifier = Modifier,
     minHeightDp: Int = 150,
 ) {
-    Card(modifier = modifier, shape = RoundedCornerShape(14.dp)) {
-        Column(modifier = Modifier.padding(12.dp)) {
+    val extras = LocalAppThemeExtras.current
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, extras.cardBorder),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
             OutlinedTextField(
                 value = state.sourceText,
                 onValueChange = vm::onSourceTextChange,
@@ -898,10 +959,15 @@ private fun TargetOutputCard(
     modifier: Modifier = Modifier,
     minHeightDp: Int = 150,
 ) {
+    val extras = LocalAppThemeExtras.current
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+        colors = CardDefaults.cardColors(containerColor = extras.subtleSurface),
+        border = BorderStroke(
+            width = if (state.translatedText.isNotBlank()) 1.25.dp else 1.dp,
+            color = if (state.translatedText.isNotBlank()) extras.accentBorder.copy(alpha = 0.45f) else extras.cardBorder,
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
             Box(modifier = Modifier.fillMaxWidth().height(minHeightDp.dp).verticalScroll(rememberScrollState())) {
@@ -1068,7 +1134,12 @@ private fun DocumentsTab(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Card(shape = RoundedCornerShape(14.dp)) {
+        val extras = LocalAppThemeExtras.current
+        Card(
+            shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, extras.cardBorder),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1133,7 +1204,11 @@ private fun DocumentsTab(
             }
         }
 
-        Card(shape = RoundedCornerShape(14.dp)) {
+        Card(
+            shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, extras.cardBorder),
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1149,6 +1224,11 @@ private fun DocumentsTab(
                     if (state.selectedDocName.isNotBlank()) state.selectedDocName else s.docPickPrompt,
                     fontWeight = FontWeight.SemiBold,
                 )
+                Text(
+                    s.ocrBadgeNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extras.statusGreen,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         enabled = !state.isTranslatingDoc,
@@ -1156,6 +1236,7 @@ private fun DocumentsTab(
                             openDocPicker.launch(
                                 arrayOf(
                                     "application/pdf",
+                                    "image/*",
                                     "application/vnd.oasis.opendocument.text",
                                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                     "text/plain",
@@ -1877,7 +1958,7 @@ private fun ModelsTab(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Perfect Offline Translator v1.3.0", fontWeight = FontWeight.Bold)
+                Text("Perfect Offline Translator v1.4.0", fontWeight = FontWeight.Bold)
                 Text(
                     ProjectLinks.WEBSITE_URL,
                     style = MaterialTheme.typography.bodySmall,

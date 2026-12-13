@@ -19,6 +19,7 @@ from werkzeug.serving import make_server
 
 from lingualocal import __app_name__, __version__
 from lingualocal.config import DATA_DIR, DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
+from lingualocal.hotkey_watcher import start_double_copy_watcher
 from lingualocal.ollama_client import OllamaClient, OllamaConnectionError
 from lingualocal.server import create_app
 from lingualocal.stt import OfflineSttManager, recommended_stt_model_id
@@ -290,6 +291,7 @@ def main(argv: list[str] | None = None) -> int:
 
     auto_exit = "--no-auto-exit" not in args
     auto_bootstrap = "--no-auto-bootstrap" not in args
+    enable_hotkey = "--no-hotkey" not in args
     _ensure_ollama_running()
     port = _find_free_port(DEFAULT_SERVER_PORT)
     url = f"http://{DEFAULT_SERVER_HOST}:{port}"
@@ -328,6 +330,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if auto_bootstrap:
         _start_first_run_bootstrap(stop_bootstrap)
+
+    if enable_hotkey:
+        start_double_copy_watcher(url, stop_bootstrap)
+        print("  Hotkey: Highlight text anywhere + press Ctrl+C twice (Ctrl+C+C) for instant offline popup.")
 
     threading.Timer(0.6, _open_app_window, args=(url,)).start()
     try:

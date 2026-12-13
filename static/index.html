@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="carbon">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -54,11 +54,9 @@
           <select id="model-select" class="select-compact" title="Lokálny offline AI model"></select>
         </div>
 
-        <button class="icon-btn" id="ui-lang-btn" title="Prepnúť jazyk rozhrania (SK / EN)">SK</button>
-        <button class="icon-btn" id="theme-btn" title="Prepnúť svetlý / tmavý režim" aria-label="Theme">
-          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-        </button>
+        <button class="icon-btn" id="ui-lang-btn" title="Switch UI language (SK / EN)">EN</button>
+        <button class="btn btn-ghost btn-sm" id="theme-btn" type="button" title="Switch theme (Carbon / Snow / Neon Cypherpunk)">Carbon</button>
+        <button class="icon-btn" id="settings-btn" type="button" title="Settings (Themes, Offline Network Lockdown, Plugins)" aria-label="Settings">⚙️</button>
       </div>
     </header>
 
@@ -255,11 +253,11 @@
           </div>
 
           <div id="dropzone" class="dropzone">
-            <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.pdf,.srt,.vtt" hidden />
+            <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.pdf,.srt,.vtt,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" hidden />
             <div class="dropzone-icon">📄</div>
-            <p class="dropzone-title" data-i18n="drop_prompt">Pretiahnite súbor sem alebo kliknite pre výber</p>
-            <p class="muted small">.docx • .odt • .pdf (max 150 MB) • .md • .txt • .srt • .vtt</p>
-            <button id="pick-file-btn" class="btn btn-secondary" type="button" data-i18n="choose_file">Vybrať súbor</button>
+            <p class="dropzone-title" data-i18n="drop_prompt">Drag &amp; drop a file here or click to browse</p>
+            <p class="muted small">.pdf (text &amp; scanned OCR, max 150 MB) • .odt • .docx • .png/.jpg (OCR) • .md • .txt • .srt</p>
+            <button id="pick-file-btn" class="btn btn-secondary" type="button" data-i18n="choose_file">Choose file</button>
           </div>
 
           <div id="doc-selected-bar" class="doc-selected hidden">
@@ -415,6 +413,127 @@
         </div>
       </section>
     </main>
+  </div>
+
+  <!-- First-Launch Theme Picker Modal (Carbon / Snow / Neon Cypherpunk) -->
+  <div id="theme-onboarding-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="theme-onboard-title">
+    <div class="modal-card card">
+      <div class="modal-head">
+        <div>
+          <span class="muted small" style="display:block; color: var(--success); font-weight: 700;">Perfect Offline Translator v1.4.0</span>
+          <h2 id="theme-onboard-title" data-i18n="theme_onboard_title">Choose your theme</h2>
+        </div>
+      </div>
+      <p class="muted small" data-i18n="theme_onboard_sub">Pick your preferred workspace look — you can switch anytime in Settings.</p>
+      <div class="theme-cards-list" id="onboard-theme-cards">
+        <button type="button" class="theme-choice-card theme-carbon" data-pick-theme="carbon">
+          <div class="theme-swatch-box" style="background:#111; border-color:#333;">
+            <div class="theme-swatch-bar" style="background:#fff;"></div>
+            <div class="theme-swatch-bar short" style="background:#aaa;"></div>
+            <div class="theme-swatch-accent" style="background:#fff;"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_carbon_name">Carbon</span>
+            <span class="theme-choice-sub" data-i18n="theme_carbon_desc">Pure OLED black • Crisp white text</span>
+          </div>
+        </button>
+        <button type="button" class="theme-choice-card theme-snow" data-pick-theme="snow">
+          <div class="theme-swatch-box" style="background:#f5f5f7; border-color:#d4d4d8;">
+            <div class="theme-swatch-bar" style="background:#09090b;"></div>
+            <div class="theme-swatch-bar short" style="background:#71717a;"></div>
+            <div class="theme-swatch-accent" style="background:#09090b;"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_snow_name">Snow</span>
+            <span class="theme-choice-sub" data-i18n="theme_snow_desc">Pure white • Jet black text</span>
+          </div>
+        </button>
+        <button type="button" class="theme-choice-card theme-cypherpunk" data-pick-theme="cypherpunk">
+          <div class="theme-swatch-box" style="background:#0c1326; border-color:#00f0ff;">
+            <div class="theme-swatch-bar" style="background:#00ff9c;"></div>
+            <div class="theme-swatch-bar short" style="background:#00f0ff;"></div>
+            <div class="theme-swatch-accent" style="background:rgba(0,255,156,0.35);"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_cypher_name">Neon Cypherpunk</span>
+            <span class="theme-choice-sub" data-i18n="theme_cypher_desc">Obsidian terminal • Neon green &amp; cyan glow</span>
+          </div>
+        </button>
+      </div>
+      <div class="row-actions" style="justify-content:flex-end; margin-top: 0.75rem;">
+        <button id="theme-onboard-confirm-btn" class="btn btn-primary" type="button" data-i18n="continue_btn">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Themes + Offline Network Lockdown + Plugins) -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card card" style="max-width: 540px;">
+      <div class="modal-head">
+        <h2 id="settings-modal-title" data-i18n="settings_title">⚙️ Settings</h2>
+        <button id="settings-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <h3 class="subhead" data-i18n="theme_section_title">Theme</h3>
+      <div class="theme-cards-list" id="settings-theme-cards">
+        <button type="button" class="theme-choice-card theme-carbon" data-pick-theme="carbon">
+          <div class="theme-swatch-box" style="background:#111; border-color:#333;">
+            <div class="theme-swatch-bar" style="background:#fff;"></div>
+            <div class="theme-swatch-accent" style="background:#fff;"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_carbon_name">Carbon</span>
+            <span class="theme-choice-sub" data-i18n="theme_carbon_desc">Pure OLED black • Crisp white text</span>
+          </div>
+        </button>
+        <button type="button" class="theme-choice-card theme-snow" data-pick-theme="snow">
+          <div class="theme-swatch-box" style="background:#f5f5f7; border-color:#d4d4d8;">
+            <div class="theme-swatch-bar" style="background:#09090b;"></div>
+            <div class="theme-swatch-accent" style="background:#09090b;"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_snow_name">Snow</span>
+            <span class="theme-choice-sub" data-i18n="theme_snow_desc">Pure white • Jet black text</span>
+          </div>
+        </button>
+        <button type="button" class="theme-choice-card theme-cypherpunk" data-pick-theme="cypherpunk">
+          <div class="theme-swatch-box" style="background:#0c1326; border-color:#00f0ff;">
+            <div class="theme-swatch-bar" style="background:#00ff9c;"></div>
+            <div class="theme-swatch-accent" style="background:rgba(0,255,156,0.35);"></div>
+          </div>
+          <div class="theme-choice-meta">
+            <span class="theme-choice-title" data-i18n="theme_cypher_name">Neon Cypherpunk</span>
+            <span class="theme-choice-sub" data-i18n="theme_cypher_desc">Obsidian terminal • Neon green &amp; cyan glow</span>
+          </div>
+        </button>
+      </div>
+
+      <h3 class="subhead" style="margin-top: 1rem;" data-i18n="network_lock_title">🔒 Offline Network Lockdown</h3>
+      <div class="readiness-row">
+        <div class="readiness-pill" id="ready-llm">LLM</div>
+        <div class="readiness-pill" id="ready-tts">TTS</div>
+        <div class="readiness-pill" id="ready-asr">ASR</div>
+        <div class="readiness-pill" id="ready-ocr">OCR</div>
+      </div>
+      <div class="lockdown-card" id="lockdown-card">
+        <div>
+          <strong id="lockdown-label" data-i18n="network_lock_title">Offline Network Lockdown</strong>
+          <div class="muted small" data-i18n="network_lock_sub">Blocks all model, TTS, and ASR downloads once your offline packs are ready.</div>
+        </div>
+        <input type="checkbox" id="network-lockdown-cb" style="width:20px; height:20px; accent-color: var(--success); cursor:pointer;" />
+      </div>
+
+      <div class="lockdown-card" style="margin-top: 0.75rem; flex-direction: column; align-items: flex-start; gap: 0.35rem;">
+        <strong data-i18n="plugin_tip_title">⚡ Highlight-to-Translate Plugin</strong>
+        <div class="muted small" data-i18n="plugin_tip_body">Load the bundled <code>browser-extension/</code> in Chrome, Brave, Edge, or Firefox (or run our Linux/macOS/Windows hotkey helper) to translate highlighted text on any webpage or app 100% offline!</div>
+      </div>
+
+      <div class="modal-foot">
+        <a href="https://offlinetranslator.app" target="_blank" rel="noopener noreferrer">offlinetranslator.app</a>
+        <span>•</span>
+        <span>v1.4.0</span>
+      </div>
+    </div>
   </div>
 
   <!-- Donate Modal (100% Offline QR & Addresses) -->

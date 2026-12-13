@@ -14,6 +14,7 @@ from flask_cors import CORS
 
 from . import __app_name__, __version__
 from .config import (
+    DATA_DIR,
     DEFAULT_SERVER_HOST,
     DEFAULT_SERVER_PORT,
     LANGUAGES,
@@ -26,6 +27,7 @@ from .config import (
 from .documents import SUPPORTED_EXTENSIONS, DocumentTranslationResult, translate_document
 from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
+from .ocr import ocr_status
 from .ollama_client import OfflineViolationError, OllamaClient, OllamaConnectionError
 from .storage import LocalStorage
 from .stt import OfflineSttManager
@@ -53,7 +55,19 @@ def create_app(
     static_dir = STATIC_DIR
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
     app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024  # 150 MB upload cap (supports large PDFs)
-    CORS(app, resources={r"/api/*": {"origins": ["http://127.0.0.1:*", "http://localhost:*"]}})
+    CORS(
+        app,
+        resources={
+            r"/api/*": {
+                "origins": [
+                    "http://127.0.0.1:*",
+                    "http://localhost:*",
+                    re.compile(r"^chrome-extension://.*$"),
+                    re.compile(r"^moz-extension://.*$"),
+                ]
+            }
+        },
+    )
 
     @app.after_request
     def _security_headers(resp: Response) -> Response:
@@ -71,6 +85,17 @@ def create_app(
     eng = engine or TranslationEngine(ollama=client, storage=store)
     tts_mgr = OfflineTtsManager()
     stt_mgr = OfflineSttManager()
+    lockdown_file = (store.db_path.parent / ".network_lockdown")
+
+    def _is_network_locked() -> bool:
+        return lockdown_file.is_file()
+
+    def _set_network_locked(enabled: bool) -> None:
+        if enabled:
+            lockdown_file.parent.mkdir(parents=True, exist_ok=True)
+            lockdown_file.write_text("1\n", encoding="utf-8")
+        else:
+            lockdown_file.unlink(missing_ok=True)
 
     doc_jobs: dict[str, _DocumentJob] = {}
     doc_jobs_lock = threading.Lock()
@@ -102,6 +127,10 @@ def create_app(
                 "version": __version__,
                 "project": PROJECT_INFO,
                 "offline_enforced": True,
+                "network_lockdown": _is_network_locked(),
+                "ocr": ocr_status(),
+                "tts_installed_count": len(tts_mgr.list_installed_ids()),
+                "stt_installed_count": len(stt_mgr.list_installed_ids()),
                 "desktop_managed": desktop_lifecycle is not None,
                 "ollama": health,
                 "default_model": default_model,
@@ -163,6 +192,8 @@ def create_app(
 
     @app.route("/api/models/pull", methods=["POST"])
     def pull_model() -> Response:
+        if _is_network_locked():
+            return jsonify({"error": "Offline Network Lockdown is ON in Settings — model downloads are blocked."}), 403
         body = request.get_json(silent=True) or {}
         model_name = (body.get("name") or "").strip()
         if not model_name:
@@ -492,6 +523,8 @@ def create_app(
 
     @app.route("/api/tts/voices/download", methods=["POST"])
     def tts_download_voice() -> Response:
+        if _is_network_locked():
+            return jsonify({"error": "Offline Network Lockdown is ON in Settings — voice downloads are blocked."}), 403
         body = request.get_json(silent=True) or {}
         voice_id = (body.get("voice_id") or "").strip()
         if not voice_id:
@@ -526,6 +559,8 @@ def create_app(
 
     @app.route("/api/stt/models/download", methods=["POST"])
     def stt_download_model() -> Response:
+        if _is_network_locked():
+            return jsonify({"error": "Offline Network Lockdown is ON in Settings — ASR downloads are blocked."}), 403
         body = request.get_json(silent=True) or {}
         model_id = (body.get("model_id") or "").strip()
         if not model_id:
@@ -613,6 +648,23 @@ def create_app(
     def del_preset(preset_id: int) -> Response:
         store.delete_preset(preset_id)
         return jsonify({"ok": True})
+
+    # ---- Settings & Offline Network Lockdown ----
+
+    @app.route("/api/settings", methods=["GET", "POST"])
+    def app_settings() -> Response:
+        if request.method == "POST":
+            body = request.get_json(silent=True) or {}
+            if "network_lockdown" in body:
+                _set_network_locked(bool(body["network_lockdown"]))
+        return jsonify(
+            {
+                "network_lockdown": _is_network_locked(),
+                "ocr": ocr_status(),
+                "tts_installed_count": len(tts_mgr.list_installed_ids()),
+                "stt_installed_count": len(stt_mgr.list_installed_ids()),
+            }
+        )
 
     # ---- Desktop Lifecycle Heartbeat (auto-exit when desktop app window closes) ----
 

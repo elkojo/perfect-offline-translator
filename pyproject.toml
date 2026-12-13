@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "perfect-offline-translator"
-version = "1.3.0"
+version = "1.4.0"
 description = "100% offline context-aware neural translator comparable to DeepL and Google Translate"
 readme = "README.md"
 license = { text = "MIT" }
@@ -29,6 +29,7 @@ Repository = "https://github.com/wilderko/perfect-offline-translator"
 [project.scripts]
 perfect-offline-translator = "lingualocal.cli:main"
 perfect-offline-translator-app = "lingualocal.desktop_launcher:main"
+perfect-offline-translator-hotkey = "lingualocal.hotkey_watcher:main"
 
 [tool.setuptools.packages.find]
 include = ["lingualocal*"]

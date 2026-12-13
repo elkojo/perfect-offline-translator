@@ -18,8 +18,8 @@ android {
         applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
     }
 
     splits {
@@ -86,6 +86,9 @@ dependencies {
 
     // Pure-Android offline PDF text extraction (supports large PDFs up to 150 MB)
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // 100% open-source offline Tesseract 5 OCR for scanned image-only PDFs & photos (works on GrapheneOS, zero Play Services)
+    implementation("cz.adaptech.tesseract4android:tesseract4android-openmp:4.9.0")
 
     // Pure-Java offline QR code matrix encoder for Donate modal (zero network)
     implementation("com.google.zxing:core:3.5.3")

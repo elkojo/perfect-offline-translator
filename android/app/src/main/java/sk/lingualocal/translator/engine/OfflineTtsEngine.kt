@@ -95,6 +95,7 @@ class OfflineTtsEngine(private val context: Context) {
         pack: TtsVoicePack,
         onProgress: (progress: Float, label: String) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        NetworkGuard.assertNetworkAllowed("TTS voice download (${pack.id})")
         val archiveFile = File(voicesDir, "${pack.id}.tar.bz2.part")
         val stagingDir = File(voicesDir, "${pack.id}.staging")
         val targetDir = File(voicesDir, pack.id)

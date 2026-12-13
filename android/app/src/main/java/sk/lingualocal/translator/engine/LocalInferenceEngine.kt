@@ -16,6 +16,8 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 enum class EngineMode {
     ON_DEVICE_GGUF,
@@ -34,6 +36,11 @@ sealed class StreamEvent {
  * 2) Optional Private LAN offload to your Linux PC running LinguaLocal + uncensored Qwen4
  */
 class LocalInferenceEngine {
+    // llama.cpp / Llamatik shares a single native llama_context; serialize every native call
+    // so Live Translation, QuickTranslateActivity, and manual Translate never race in ggml/KV cache.
+    private val nativeLock = Any()
+    private val generationSeq = AtomicLong(0L)
+
     @Volatile
     private var loadedModelPath: String? = null
 
@@ -45,42 +52,47 @@ class LocalInferenceEngine {
     suspend fun loadOnDeviceModel(modelPath: String, profile: String): Boolean =
         withContext(Dispatchers.IO) {
             if (loadedModelPath == modelPath) return@withContext true
-            try {
-                if (loadedModelPath != null) {
-                    LlamaBridge.shutdown()
-                    loadedModelPath = null
-                }
-                // Tune llama.cpp for Android RAM budget & flagship ARMv9 cores:
-                // contextLength=2048 + batchSize=256 cuts KV/scratch RAM in half to prevent Android lmkd kills!
-                val cores = Runtime.getRuntime().availableProcessors()
-                val perfThreads = (cores - 2).coerceIn(4, 6)
+            generationSeq.incrementAndGet()
+            cancelGeneration()
+            synchronized(nativeLock) {
+                if (loadedModelPath == modelPath) return@synchronized true
                 try {
-                    // Official TranslateGemma / Gemma 3 decoding: near-greedy temperature, no repeat penalty
-                    // (repeatPenalty > 1.0 distorts Slavic/German inflection and short phrases).
-                    LlamaBridge.updateGenerateParams(
-                        0.05f,  // temperature
-                        768,    // maxTokens
-                        0.95f,  // topP
-                        64,     // topK
-                        1.0f,   // repeatPenalty
-                        2048,   // contextLength (lean KV cache for Android)
-                        perfThreads,
-                        true,   // useMmap
-                        true,   // flashAttention
-                        256,    // batchSize (low scratch RAM)
-                        0,      // gpuLayers (CPU ARMv9 NEON)
-                    )
-                } catch (_: Throwable) {
+                    if (loadedModelPath != null) {
+                        LlamaBridge.shutdown()
+                        loadedModelPath = null
+                    }
+                    // Tune llama.cpp for Android RAM budget & flagship ARMv9 cores:
+                    // contextLength=2048 + batchSize=256 cuts KV/scratch RAM in half to prevent Android lmkd kills!
+                    val cores = Runtime.getRuntime().availableProcessors()
+                    val perfThreads = (cores - 2).coerceIn(4, 6)
+                    try {
+                        // Official TranslateGemma / Gemma 3 decoding: near-greedy temperature, no repeat penalty
+                        // (repeatPenalty > 1.0 distorts Slavic/German inflection and short phrases).
+                        LlamaBridge.updateGenerateParams(
+                            0.05f,  // temperature
+                            768,    // maxTokens
+                            0.95f,  // topP
+                            64,     // topK
+                            1.0f,   // repeatPenalty
+                            2048,   // contextLength (lean KV cache for Android)
+                            perfThreads,
+                            true,   // useMmap
+                            true,   // flashAttention
+                            256,    // batchSize (low scratch RAM)
+                            0,      // gpuLayers (CPU ARMv9 NEON)
+                        )
+                    } catch (_: Throwable) {
+                    }
+                    val ok = LlamaBridge.initGenerateModel(modelPath)
+                    if (ok) {
+                        loadedModelPath = modelPath
+                        loadedProfile = profile
+                    }
+                    ok
+                } catch (t: Throwable) {
+                    loadedModelPath = null
+                    throw t
                 }
-                val ok = LlamaBridge.initGenerateModel(modelPath)
-                if (ok) {
-                    loadedModelPath = modelPath
-                    loadedProfile = profile
-                }
-                ok
-            } catch (t: Throwable) {
-                loadedModelPath = null
-                throw t
             }
         }
 
@@ -92,12 +104,16 @@ class LocalInferenceEngine {
     }
 
     fun unloadModel() {
-        try {
-            if (loadedModelPath != null) {
-                LlamaBridge.shutdown()
-                loadedModelPath = null
+        generationSeq.incrementAndGet()
+        cancelGeneration()
+        synchronized(nativeLock) {
+            try {
+                if (loadedModelPath != null) {
+                    LlamaBridge.shutdown()
+                    loadedModelPath = null
+                }
+            } catch (_: Throwable) {
             }
-        } catch (_: Throwable) {
         }
     }
 
@@ -108,53 +124,79 @@ class LocalInferenceEngine {
             return@callbackFlow
         }
 
-        val startedAt = System.currentTimeMillis()
-        val prompt = buildBestPrompt(promptReq, loadedProfile)
-        val acc = StringBuilder()
-        var tokenCount = 0
+        val mySeq = generationSeq.incrementAndGet()
+        val cancelled = AtomicBoolean(false)
+        // Signal any in-flight native generation to exit cleanly before we acquire nativeLock.
+        cancelGeneration()
 
-        val worker = Thread {
-            try {
-                LlamaBridge.generateStream(
-                    prompt,
-                    object : GenStream {
-                        override fun onDelta(text: String) {
-                            if (text.isNotEmpty()) {
-                                tokenCount++
-                                acc.append(text)
-                                trySend(StreamEvent.Token(text))
+        val worker = Thread({
+            synchronized(nativeLock) {
+                if (cancelled.get() || generationSeq.get() != mySeq) {
+                    close()
+                    return@synchronized
+                }
+                if (loadedModelPath == null) {
+                    trySend(StreamEvent.Error("Najprv vyberte alebo stiahnite lokálny .gguf model v záložke Modely."))
+                    close()
+                    return@synchronized
+                }
+
+                val startedAt = System.currentTimeMillis()
+                val prompt = buildBestPrompt(promptReq, loadedProfile)
+                val acc = StringBuilder()
+                var tokenCount = 0
+
+                try {
+                    LlamaBridge.generateStream(
+                        prompt,
+                        object : GenStream {
+                            override fun onDelta(text: String) {
+                                if (!cancelled.get() && text.isNotEmpty()) {
+                                    tokenCount++
+                                    acc.append(text)
+                                    trySend(StreamEvent.Token(text))
+                                }
+                            }
+
+                            override fun onComplete() {
+                                if (!cancelled.get()) {
+                                    val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+                                    val tps = (tokenCount * 1000.0) / dur
+                                    val cleaned = PromptBuilder.cleanOutput(acc.toString())
+                                    trySend(StreamEvent.Done(cleaned, dur, tps))
+                                }
+                                close()
+                            }
+
+                            override fun onError(message: String) {
+                                if (!cancelled.get()) {
+                                    trySend(StreamEvent.Error(message.ifBlank { "Chyba lokálnej inferencie." }))
+                                }
+                                close()
                             }
                         }
-
-                        override fun onComplete() {
-                            val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
-                            val tps = (tokenCount * 1000.0) / dur
-                            val cleaned = PromptBuilder.cleanOutput(acc.toString())
-                            trySend(StreamEvent.Done(cleaned, dur, tps))
-                            close()
-                        }
-
-                        override fun onError(message: String) {
-                            trySend(StreamEvent.Error(message.ifBlank { "Chyba lokálnej inferencie." }))
-                            close()
-                        }
+                    )
+                } catch (t: Throwable) {
+                    if (!cancelled.get()) {
+                        trySend(StreamEvent.Error(t.message ?: "Chyba on-device GGUF enginu."))
                     }
-                )
-            } catch (t: Throwable) {
-                trySend(StreamEvent.Error(t.message ?: "Chyba on-device GGUF enginu."))
-                close()
+                    close()
+                }
             }
-        }
+        }, "LlamaStream-$mySeq")
         worker.start()
 
         awaitClose {
+            cancelled.set(true)
             cancelGeneration()
         }
     }.flowOn(Dispatchers.IO)
 
     suspend fun generateRawOnDevice(prompt: String): String = withContext(Dispatchers.IO) {
-        if (loadedModelPath == null) error("Žiadny GGUF model nie je načítaný.")
-        PromptBuilder.cleanOutput(LlamaBridge.generate(prompt))
+        synchronized(nativeLock) {
+            if (loadedModelPath == null) error("Žiadny GGUF model nie je načítaný.")
+            PromptBuilder.cleanOutput(LlamaBridge.generate(prompt))
+        }
     }
 
     /**
@@ -172,6 +214,7 @@ class LocalInferenceEngine {
         preserveCode: Boolean,
         modelName: String?,
     ): Flow<StreamEvent> = flow {
+        NetworkGuard.assertNetworkAllowed("LAN PC connection")
         val base = serverBaseUrl.trim().trimEnd('/')
         assertPrivateLanUrl(base)
 

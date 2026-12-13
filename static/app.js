@@ -38,8 +38,8 @@
       alt_loading: "Analyzujem kontext, idiómy a alternatívy lokálne...",
       alt_list_heading: "Alternatívne preklady",
       nuances_heading: "Vysvetlenie kontextu a idiómov",
-      doc_title: "Offline preklad dokumentov",
-      doc_sub: "Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf (do 150 MB), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
+      doc_title: "Offline preklad dokumentov a skenov (PDF + OCR)",
+      doc_sub: "Podporuje .pdf (textové aj naskenované cez offline OCR do 150 MB), .odt, .docx, obrázky (.png, .jpg), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
       doc_uses_current: "Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu:",
       drop_prompt: "Pretiahnite súbor sem alebo kliknite pre výber",
       choose_file: "Vybrať súbor",
@@ -101,6 +101,22 @@
       ollama_offline_msg: "Lokálny Ollama server nebeží na 127.0.0.1:11434. Spustite v termináli: ollama serve",
       glossary_empty: "Zatiaľ žiadne pojmy v glosári. Pridajte prvý pojem vyššie.",
       history_empty: "Žiadne záznamy v histórii.",
+      settings_title: "⚙️ Nastavenia",
+      theme_section_title: "Téma vzhľadu",
+      theme_onboard_title: "Vyberte si tému vzhľadu",
+      theme_onboard_sub: "Zvoľte si preferovaný vzhľad — tému môžete kedykoľvek zmeniť v Nastaveniach.",
+      theme_carbon_name: "Carbon",
+      theme_carbon_desc: "Čistá čierna OLED • Biely text",
+      theme_snow_name: "Snow",
+      theme_snow_desc: "Čistá biela • Čierny text",
+      theme_cypher_name: "Neón Cypherpunk",
+      theme_cypher_desc: "Obsidiánový terminál • Neónovo zelená a azúrová",
+      continue_btn: "Pokračovať",
+      network_lock_title: "🔒 Vypnúť sieť (Offline Lockdown)",
+      network_lock_sub: "Zablokuje všetky sťahovania modelov, TTS a ASR v aplikácii, keď už máte všetko stiahnuté offline.",
+      network_lock_active: "🔒 AIR-GAPPED • SIEŤ ZABLOKOVANÁ",
+      plugin_tip_title: "⚡ Plugin pre preklad označeného textu",
+      plugin_tip_body: "Načítajte pribalené rozšírenie browser-extension/ v Chrome, Brave, Edge alebo Firefoxe (alebo systémový skript pre Linux/macOS/Windows) pre okamžitý offline preklad označeného textu.",
     },
     en: {
       tagline: "Context-Aware Offline Translator",
@@ -138,8 +154,8 @@
       alt_loading: "Analyzing context, idioms, and alternatives locally...",
       alt_list_heading: "Alternative translations",
       nuances_heading: "Contextual & idiomatic notes",
-      doc_title: "Offline Document Translation",
-      doc_sub: "Supports .docx & .odt (preserves styles & tables), .pdf (up to 150 MB), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
+      doc_title: "Offline Document & Image Translation (PDF + OCR)",
+      doc_sub: "Supports .pdf (text & scanned image-only PDFs via offline OCR up to 150 MB), .odt, .docx, images (.png, .jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
       doc_uses_current: "Uses your currently selected languages, tone, context, glossary, and model:",
       drop_prompt: "Drag & drop a file here or click to browse",
       choose_file: "Choose file",
@@ -201,12 +217,39 @@
       ollama_offline_msg: "Local Ollama server is not running on 127.0.0.1:11434. Start it with: ollama serve",
       glossary_empty: "No glossary terms yet. Add your first term above.",
       history_empty: "No history entries yet.",
+      settings_title: "⚙️ Settings",
+      theme_section_title: "Theme",
+      theme_onboard_title: "Choose your theme",
+      theme_onboard_sub: "Pick your preferred workspace look — you can switch anytime in Settings.",
+      theme_carbon_name: "Carbon",
+      theme_carbon_desc: "Pure OLED black • Crisp white text",
+      theme_snow_name: "Snow",
+      theme_snow_desc: "Pure white • Jet black text",
+      theme_cypher_name: "Neon Cypherpunk",
+      theme_cypher_desc: "Obsidian terminal • Neon green & cyan glow",
+      continue_btn: "Continue",
+      network_lock_title: "🔒 Offline Network Lockdown",
+      network_lock_sub: "Blocks all model, TTS, and ASR downloads inside the app once your offline packs are ready.",
+      network_lock_active: "🔒 AIR-GAPPED • NETWORK LOCKED",
+      plugin_tip_title: "⚡ Highlight-to-Translate Plugin",
+      plugin_tip_body: "Load the bundled browser-extension/ in Chrome, Brave, Edge, or Firefox (or run our Linux/macOS/Windows helper) to translate highlighted text on any webpage or app 100% offline.",
     },
   };
 
+  function normalizeTheme(raw) {
+    if (raw === "snow" || raw === "light") return "snow";
+    if (raw === "cypherpunk") return "cypherpunk";
+    return "carbon";
+  }
+
+  const savedThemeV14 = localStorage.getItem("ll_theme_v14");
   const state = {
     uiLang: localStorage.getItem("ll_ui_lang") || ((navigator.language || "en").toLowerCase().startsWith("sk") ? "sk" : "en"),
-    theme: localStorage.getItem("ll_theme") || "light",
+    theme: normalizeTheme(savedThemeV14 || localStorage.getItem("ll_theme") || "carbon"),
+    needsThemeOnboarding: !savedThemeV14,
+    networkLockdown: false,
+    ocrAvailable: false,
+    ttsInstalledCount: 0,
     languages: [],
     tones: [],
     presets: [],
@@ -259,12 +302,43 @@
     el.classList.remove("hidden");
   }
 
-  function applyTheme(theme) {
-    state.theme = theme;
-    localStorage.setItem("ll_theme", theme);
-    document.documentElement.setAttribute("data-theme", theme);
-    $("theme-icon-moon").classList.toggle("hidden", theme === "dark");
-    $("theme-icon-sun").classList.toggle("hidden", theme !== "dark");
+  const THEME_ORDER = ["carbon", "snow", "cypherpunk"];
+  const THEME_LABELS = { carbon: "Carbon", snow: "Snow", cypherpunk: "Cypherpunk" };
+
+  function applyTheme(theme, persistV14 = false) {
+    const norm = normalizeTheme(theme);
+    state.theme = norm;
+    localStorage.setItem("ll_theme", norm);
+    if (persistV14) {
+      localStorage.setItem("ll_theme_v14", norm);
+      state.needsThemeOnboarding = false;
+    }
+    document.documentElement.setAttribute("data-theme", norm);
+    const tBtn = $("theme-btn");
+    if (tBtn) tBtn.textContent = THEME_LABELS[norm] || "Carbon";
+    document.querySelectorAll("[data-pick-theme]").forEach((card) => {
+      card.classList.toggle("selected", card.getAttribute("data-pick-theme") === norm);
+    });
+  }
+
+  function updateSettingsReadinessUI() {
+    const setPill = (id, label, ok) => {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = ok ? `✓ ${label}` : `· ${label}`;
+      el.classList.toggle("ok", !!ok);
+    };
+    setPill("ready-llm", "LLM", state.models.some((m) => m.usable));
+    setPill("ready-tts", "TTS", state.ttsInstalledCount > 0 || state.ttsVoices.some((v) => v.installed));
+    setPill("ready-asr", "ASR", state.sttInstalledCount > 0);
+    setPill("ready-ocr", "OCR", state.ocrAvailable);
+
+    const cb = $("network-lockdown-cb");
+    if (cb) cb.checked = !!state.networkLockdown;
+    const card = $("lockdown-card");
+    if (card) card.classList.toggle("locked", !!state.networkLockdown);
+    const lbl = $("lockdown-label");
+    if (lbl) lbl.textContent = state.networkLockdown ? t("network_lock_active") : t("network_lock_title");
   }
 
   function applyI18n() {
@@ -429,10 +503,18 @@
       if (data.desktop_managed) {
         startDesktopLifecycleHeartbeat();
       }
+      state.networkLockdown = !!data.network_lockdown;
+      state.ocrAvailable = !!(data.ocr && data.ocr.available);
+      state.ttsInstalledCount = data.tts_installed_count || 0;
+      state.sttInstalledCount = data.stt_installed_count || 0;
+      updateSettingsReadinessUI();
+
       const badge = $("offline-status-badge");
       if (data.ollama && data.ollama.online) {
         badge.classList.remove("offline-error");
-        $("offline-badge-text").textContent = `100% Offline • Ollama ${data.ollama.version}`;
+        $("offline-badge-text").textContent = state.networkLockdown
+          ? t("network_lock_active")
+          : `100% Offline • Ollama ${data.ollama.version}`;
         showBanner("");
       } else {
         badge.classList.add("offline-error");
@@ -1095,7 +1177,53 @@
   });
 
   $("theme-btn").addEventListener("click", () => {
-    applyTheme(state.theme === "dark" ? "light" : "dark");
+    const idx = THEME_ORDER.indexOf(state.theme);
+    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    applyTheme(next, true);
+  });
+
+  $("settings-btn").addEventListener("click", () => {
+    updateSettingsReadinessUI();
+    $("settings-modal").classList.remove("hidden");
+  });
+  $("settings-close-btn").addEventListener("click", () => $("settings-modal").classList.add("hidden"));
+  $("settings-modal").addEventListener("click", (e) => {
+    if (e.target === $("settings-modal")) $("settings-modal").classList.add("hidden");
+  });
+
+  document.querySelectorAll("[data-pick-theme]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const picked = btn.getAttribute("data-pick-theme");
+      const inOnboard = !!btn.closest("#theme-onboarding-modal");
+      applyTheme(picked, !inOnboard);
+    });
+  });
+
+  $("theme-onboard-confirm-btn").addEventListener("click", () => {
+    applyTheme(state.theme, true);
+    $("theme-onboarding-modal").classList.add("hidden");
+  });
+
+  $("network-lockdown-cb").addEventListener("change", async (e) => {
+    const enabled = !!e.target.checked;
+    try {
+      const r = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ network_lockdown: enabled }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        state.networkLockdown = !!d.network_lockdown;
+        updateSettingsReadinessUI();
+        if (state.networkLockdown) {
+          $("offline-badge-text").textContent = t("network_lock_active");
+          showToast(t("network_lock_active"));
+        } else {
+          bootstrap();
+        }
+      }
+    } catch (_) {}
   });
 
   $("ui-lang-btn").addEventListener("click", () => {
@@ -2168,8 +2296,26 @@
     window.addEventListener("beforeunload", sendBye);
   }
 
+  // Quick-Translate Popup Mode (?quick=1&text=...) used by Ctrl+C+C & OS Highlight shortcuts
+  const urlParams = new URLSearchParams(window.location.search);
+  const isQuickPopup = urlParams.get("quick") === "1";
+  const incomingQuickText = urlParams.get("text") || "";
+  if (isQuickPopup) {
+    document.body.classList.add("quick-mode");
+  }
+
   // Init
-  applyTheme(state.theme);
+  applyTheme(state.theme, false);
   applyI18n();
-  bootstrap();
+  if (state.needsThemeOnboarding && !isQuickPopup) {
+    $("theme-onboarding-modal").classList.remove("hidden");
+  }
+  bootstrap().then(() => {
+    if (incomingQuickText.trim()) {
+      $("source-text").value = incomingQuickText.trim();
+      updateCounts();
+      runDetect();
+      translateNow();
+    }
+  });
 })();

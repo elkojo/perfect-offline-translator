@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Perfect Offline Translator — Highlight & Ctrl+C+C",
+  "version": "1.4.0",
+  "description": "100% offline context-aware highlight-to-translate & Ctrl+C+C popup powered by your local Perfect Offline Translator (127.0.0.1:8765). Zero cloud traffic.",
+  "permissions": [
+    "contextMenus",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Perfect Offline Translator (100% Offline)"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "offline-translator@offlinetranslator.app",
+      "strict_min_version": "109.0"
+    }
+  }
+}

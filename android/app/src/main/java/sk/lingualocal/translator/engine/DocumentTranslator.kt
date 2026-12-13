@@ -40,7 +40,10 @@ data class AndroidDocResult(
  * using standard Android ZIP + DOM XML APIs (zero extra binary bloat).
  * Preserves images, styles, headers, tables, and ODF uncompressed mimetype entry.
  */
-class DocumentTranslator(private val context: Context) {
+class DocumentTranslator(
+    private val context: Context,
+    private val ocrEngine: OfflineOcrEngine = OfflineOcrEngine(context),
+) {
 
     private val outDir: File = File(context.cacheDir, "translated_docs").apply { mkdirs() }
 
@@ -135,6 +138,10 @@ class DocumentTranslator(private val context: Context) {
                 tmpFile.delete()
             }
         }
+        if (ext in setOf(".png", ".jpg", ".jpeg", ".webp", ".bmp")) {
+            val outName = sanitizeFilename("${stem}_${safeTarget}.txt")
+            return@withContext translateImageOcr(uri, outName, sourceLang, targetLang, translateUnit, onProgress)
+        }
 
         val rawBytes = readStreamBounded(uri, filename)
         val outName = sanitizeFilename("${stem}_${safeTarget}$ext")
@@ -150,7 +157,7 @@ class DocumentTranslator(private val context: Context) {
                 translateUnit,
                 onProgress,
             )
-            else -> error("Unsupported format '$ext'. Supported: .pdf, .docx, .odt, .txt, .md")
+            else -> error("Unsupported format '$ext'. Supported: .pdf, .odt, .docx, .txt, .md, .png, .jpg, .webp")
         }
     }
 
@@ -178,7 +185,17 @@ class DocumentTranslator(private val context: Context) {
                 if (!coroutineContext.isActive) error("Document translation cancelled.")
                 stripper.startPage = page
                 stripper.endPage = page
-                val rawPage = stripper.getText(doc).trim()
+                var rawPage = stripper.getText(doc).trim()
+                var usedOcr = false
+                // Automatic 100% offline OCR fallback for scanned / image-only PDF pages that cannot be copied!
+                if (rawPage.length < 25) {
+                    onProgress(page - 1, pageCount, "OCR scanned PDF page $page/$pageCount...")
+                    val ocrText = ocrEngine.ocrPdfPage(pdfFile, page - 1, resolvedSrc)
+                    if (ocrText.length > rawPage.length) {
+                        rawPage = ocrText
+                        usedOcr = true
+                    }
+                }
                 if (rawPage.isBlank()) continue
 
                 if (resolvedSrc == "auto") {
@@ -190,10 +207,11 @@ class DocumentTranslator(private val context: Context) {
                 val translatedChunks = mutableListOf<String>()
                 for ((ci, chunk) in chunks.withIndex()) {
                     if (!coroutineContext.isActive) error("Document translation cancelled.")
+                    val ocrTag = if (usedOcr) " [OCR]" else ""
                     onProgress(
                         page - 1,
                         pageCount,
-                        "PDF page $page/$pageCount (${ci + 1}/${chunks.size})",
+                        "PDF page $page/$pageCount$ocrTag (${ci + 1}/${chunks.size})",
                     )
                     val tr = translateUnit(chunk, resolvedSrc, targetLang, prevSrc, prevTgt)
                     translatedChunks += tr
@@ -205,12 +223,44 @@ class DocumentTranslator(private val context: Context) {
             }
         }
         if (totalUnits == 0) {
-            error("No selectable text found in PDF (scanned image-only PDFs require OCR).")
+            error("No readable text found in PDF even after offline OCR.")
         }
         onProgress(totalUnits, totalUnits, "Done")
         val full = outPages.joinToString("\n\n---\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
         return AndroidDocResult(outFile, outName, "text/markdown", totalUnits, resolvedSrc, targetLang, full.take(3000))
+    }
+
+    private suspend fun translateImageOcr(
+        uri: Uri,
+        outName: String,
+        sourceLang: String,
+        targetLang: String,
+        translateUnit: suspend (String, String, String, String, String) -> String,
+        onProgress: (Int, Int, String) -> Unit,
+    ): AndroidDocResult {
+        onProgress(0, 2, "Running 100% offline OCR on image...")
+        val extracted = ocrEngine.ocrImageUri(uri, sourceLang).trim()
+        if (extracted.isBlank()) {
+            error("No readable text detected in this image via offline OCR.")
+        }
+        val resolvedSrc = if (sourceLang == "auto") LanguageDetector.detect(extracted.take(2000)).code else sourceLang
+        val chunks = splitIntoPdfChunks(extracted, maxChars = 900)
+        val outChunks = mutableListOf<String>()
+        var prevSrc = ""
+        var prevTgt = ""
+        for ((idx, chunk) in chunks.withIndex()) {
+            if (!coroutineContext.isActive) error("Translation cancelled.")
+            onProgress(idx, chunks.size.coerceAtLeast(1), "Translating OCR block ${idx + 1}/${chunks.size}...")
+            val tr = translateUnit(chunk, resolvedSrc, targetLang, prevSrc, prevTgt)
+            outChunks += tr
+            prevSrc = chunk.takeLast(240)
+            prevTgt = tr.takeLast(240)
+        }
+        onProgress(chunks.size.coerceAtLeast(1), chunks.size.coerceAtLeast(1), "Done")
+        val full = outChunks.joinToString("\n\n")
+        val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
+        return AndroidDocResult(outFile, outName, "text/plain", chunks.size, resolvedSrc, targetLang, full.take(3000))
     }
 
     private fun splitIntoPdfChunks(text: String, maxChars: Int): List<String> {

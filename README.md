@@ -23,6 +23,15 @@ Unlike conventional offline translators that translate mechanically word-by-word
 ## Highlights
 
 - **55 Production Languages** with offline auto-detection (including regional locales: `es-MX`, `fr-CA`, `pt-BR`, `ar-EG`, `zh-TW`, Slovak, Czech, German, Japanese, Korean, Arabic, etc.)
+- **🎨 3 Signature Themes & First-Launch Theme Picker:** **Carbon** (pure OLED black/white), **Snow** (pure white/black), and **Neon Cypherpunk** (obsidian matrix neon) across Android, Desktop Web UI, and Browser Extension.
+- **⚡ Highlight-to-Translate & DeepL-Style `Ctrl+C+C` Everywhere:**
+  - **Android:** highlight text in Chrome/Brave/Firefox/any app → tap **`Perfect Translate`** (or `⋮ → Perfect Translate`) for an instant translucent floating translation overlay (`QuickTranslateActivity`).
+  - **Browser Extension (`browser-extension/`):** Manifest V3 for Chrome, Brave, Edge, Firefox & LibreWolf — floating **"⚡ Offline Translate"** pill on highlight + **`Ctrl+C+C` / `Cmd+C+C`** + **`Alt+T`** + right-click menu (100% local `127.0.0.1:8765`).
+  - **Desktop OS-Wide (`Ctrl+C+C` / `Cmd+C+C`):** built-in zero-keylogger double-copy popup watcher on Linux (Wayland/X11), macOS, and Windows!
+- **👁️ 100% Offline OCR for Scanned Image-Only PDFs & Photos (up to 150 MB):**
+  - Automatically reads non-copyable scanned PDFs and `.png`/`.jpg`/`.webp` images via open-source **Tesseract 5** (bundled on Android — works on GrapheneOS with zero Play Services; local `tesseract` CLI on Desktop).
+- **🔒 Settings & Offline Network Lockdown:**
+  - In-app Network Kill-Switch hard-blocks all downloads/LAN sockets once models/TTS/ASR/OCR are downloaded, plus 1-tap shortcut to revoke Android/GrapheneOS OS Network permission.
 - **100% Offline Studio Speech Recognition (ASR) & Live Voice Interpreter:**
   - Powered by on-device **Sherpa-ONNX** (**NVIDIA Parakeet-TDT 0.6B v3** across 25 EU languages + **OpenAI Whisper Large-v3-Turbo** across 99 global languages + **Silero VAD v5**).
   - Supports **🎤 Dictate** and continuous hands-free **🎙️ Live Translation** (2-Way Auto Conversation + echo-free Auto-Speak) across Android and Desktop.
@@ -55,35 +64,38 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.3.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
-- `llama.cpp`, `Sherpa-ONNX` (ASR + VAD + TTS), and `pdfbox-android` are all bundled directly inside the APK — no external backend required.
-- **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, speech recognition, and neural voice packs. After downloading, we strongly recommend disabling/revoking the Network permission (e.g., on GrapheneOS or Android app settings) — the translator works 100% offline.
+- Download `perfect-offline-translator-v1.4.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- `llama.cpp`, `Sherpa-ONNX` (ASR + VAD + TTS), `Tesseract 5` OCR, and `pdfbox-android` are all bundled directly inside the APK — no external backend or Google Play Services required.
+- **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
+
+### Browser Extension (Chrome, Brave, Edge, Firefox)
+Download `perfect-offline-translator-browser-extension-v1.4.0.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
 
 ### Linux (Native GTK 4 + Web UI + CLI + Nix Flake)
 ```bash
-tar xzf perfect-offline-translator-v1.3.0-linux.tar.gz
-cd perfect-offline-translator-v1.3.0-linux
+tar xzf perfect-offline-translator-v1.4.0-linux.tar.gz
+cd perfect-offline-translator-v1.4.0-linux
 pip install -r requirements.txt
 ollama pull translategemma:12b
 ./linux/install-linux-app.sh
 ```
 Or run directly with **Nix Flakes**:
 ```bash
-nix run github:wilderko/perfect-offline-translator          # Desktop app
+nix run github:wilderko/perfect-offline-translator          # Desktop app (includes Ctrl+C+C!)
 nix run github:wilderko/perfect-offline-translator#webui    # Local Web UI server
 nix run github:wilderko/perfect-offline-translator#cli      # CLI
 ```
 
 ### macOS (Apple Silicon & Intel)
 ```bash
-unzip perfect-offline-translator-v1.3.0-macos.zip
-cd perfect-offline-translator-v1.3.0-macos
+unzip perfect-offline-translator-v1.4.0-macos.zip
+cd perfect-offline-translator-v1.4.0-macos
 ./macos/install-macos.sh
 ```
 Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
 
 ### Windows 10 / 11
-Unzip `perfect-offline-translator-v1.3.0-windows.zip` and run:
+Unzip `perfect-offline-translator-v1.4.0-windows.zip` and run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```

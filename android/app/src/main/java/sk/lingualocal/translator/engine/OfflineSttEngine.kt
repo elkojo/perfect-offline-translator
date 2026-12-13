@@ -94,6 +94,7 @@ class OfflineSttEngine(private val context: Context) {
         pack: SttModelPack,
         onProgress: (progress: Float, label: String) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        NetworkGuard.assertNetworkAllowed("ASR model download (${pack.id})")
         val archiveFile = File(sttDir, "${pack.id}.tar.bz2.part")
         val stagingDir = File(sttDir, "${pack.id}.staging")
         val targetDir = File(sttDir, pack.id)

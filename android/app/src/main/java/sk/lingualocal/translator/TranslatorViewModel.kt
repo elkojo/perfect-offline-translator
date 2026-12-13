@@ -19,6 +19,7 @@ import sk.lingualocal.translator.data.GlossaryItem
 import sk.lingualocal.translator.data.HistoryItem
 import sk.lingualocal.translator.data.LocalDatabase
 import sk.lingualocal.translator.engine.AndroidDocResult
+import sk.lingualocal.translator.engine.AppRuntime
 import sk.lingualocal.translator.engine.DeviceBenchmarkReport
 import sk.lingualocal.translator.engine.DeviceProfiler
 import sk.lingualocal.translator.engine.DeviceTier
@@ -31,6 +32,8 @@ import sk.lingualocal.translator.engine.LocalGgufFile
 import sk.lingualocal.translator.engine.LocalInferenceEngine
 import sk.lingualocal.translator.engine.ModelDownloadService
 import sk.lingualocal.translator.engine.ModelManager
+import sk.lingualocal.translator.engine.NetworkGuard
+import sk.lingualocal.translator.engine.OfflineOcrEngine
 import sk.lingualocal.translator.engine.OfflineSttEngine
 import sk.lingualocal.translator.engine.OfflineTtsEngine
 import sk.lingualocal.translator.engine.PromptBuilder
@@ -42,6 +45,7 @@ import sk.lingualocal.translator.engine.SttModelPack
 import sk.lingualocal.translator.engine.TtsVoiceCatalog
 import sk.lingualocal.translator.engine.TtsVoicePack
 import sk.lingualocal.translator.ui.AppStringsCatalog
+import sk.lingualocal.translator.ui.AppThemeMode
 
 data class AlternativeItem(val style: String, val translation: String)
 data class NuanceItem(val sourcePhrase: String, val explanation: String)
@@ -133,6 +137,11 @@ data class TranslatorUiState(
     val liveSpeechDetected: Boolean = false,
     val liveStatusText: String = "",
     val liveTurns: List<LiveTurnItem> = emptyList(),
+    // Themes, Settings & Offline Lockdown
+    val themeMode: AppThemeMode = AppThemeMode.CARBON,
+    val showThemeOnboarding: Boolean = false,
+    val networkLockdown: Boolean = false,
+    val installedOcrLangs: Set<String> = emptySet(),
     // Data tabs
     val glossary: List<GlossaryItem> = emptyList(),
     val history: List<HistoryItem> = emptyList(),
@@ -142,16 +151,21 @@ data class TranslatorUiState(
 
 class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("lingualocal_prefs", Context.MODE_PRIVATE)
-    private val db = LocalDatabase(app)
-    private val modelManager = ModelManager(app)
-    private val docTranslator = DocumentTranslator(app)
-    private val engine = LocalInferenceEngine()
-    private val ttsEngine = OfflineTtsEngine(app)
-    private val sttEngine = OfflineSttEngine(app)
+    init {
+        AppRuntime.ensureInit(app)
+    }
+    private val db = AppRuntime.db
+    private val modelManager = AppRuntime.modelManager
+    private val docTranslator = AppRuntime.docTranslator
+    private val engine = AppRuntime.inferenceEngine
+    private val ttsEngine = AppRuntime.ttsEngine
+    private val sttEngine = AppRuntime.sttEngine
+    private val ocrEngine = AppRuntime.ocrEngine
 
     private val _ui = MutableStateFlow(
         run {
             val savedUiLang = prefs.getString("ui_lang", "auto") ?: "auto"
+            val savedTheme = prefs.getString("theme_mode", null)
             TranslatorUiState(
                 uiLang = savedUiLang,
                 statusLine = AppStringsCatalog.resolve(savedUiLang).readyOffline,
@@ -168,12 +182,16 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 preferredSttModelId = prefs.getString("stt_preferred_model", null),
                 liveAutoSpeak = prefs.getBoolean("live_auto_speak", true),
                 liveTwoWay = prefs.getBoolean("live_two_way", true),
+                themeMode = AppThemeMode.fromId(savedTheme),
+                showThemeOnboarding = savedTheme == null,
+                networkLockdown = NetworkGuard.isLockedDown(),
+                installedOcrLangs = ocrEngine.listInstalledTessCodes(),
             )
         }
     )
     val ui: StateFlow<TranslatorUiState> = _ui.asStateFlow()
 
-    private val modelLoadMutex = Mutex()
+    private val modelLoadMutex = AppRuntime.modelLoadMutex
     private var translateJob: Job? = null
     private var docJob: Job? = null
     private var downloadJob: Job? = null
@@ -197,6 +215,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         refreshInstalledModels()
         refreshInstalledVoices()
         refreshInstalledSttModels()
+        refreshInstalledOcrLangs()
         refreshGlossary()
         refreshHistory()
         observeDownloadService()
@@ -204,7 +223,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val installed = _ui.value.installedModels
         if (installed.isNotEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
             ensureModelReadyInBackground()
-        } else if (installed.isEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF) {
+        } else if (installed.isEmpty() && _ui.value.engineMode == EngineMode.ON_DEVICE_GGUF && !NetworkGuard.isLockedDown()) {
             // Automatic first-launch download matched to actual hardware benchmark tier
             val dismissed = prefs.getBoolean("auto_download_dismissed", false)
             if (!dismissed && !DownloadBus.state.value.active) {
@@ -213,6 +232,45 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         bootstrapFirstRunVoiceAndStt(report)
+    }
+
+    fun setThemeMode(mode: AppThemeMode, markOnboarded: Boolean = false) {
+        prefs.edit().putString("theme_mode", mode.id).apply()
+        _ui.update {
+            it.copy(
+                themeMode = mode,
+                showThemeOnboarding = if (markOnboarded) false else it.showThemeOnboarding,
+            )
+        }
+    }
+
+    fun confirmThemeOnboarding() {
+        val mode = _ui.value.themeMode
+        prefs.edit().putString("theme_mode", mode.id).apply()
+        _ui.update { it.copy(showThemeOnboarding = false) }
+    }
+
+    fun setNetworkLockdown(enabled: Boolean) {
+        NetworkGuard.setLockedDown(getApplication(), enabled)
+        if (enabled) {
+            firstRunVoiceJob?.cancel()
+            voiceDownloadJob?.cancel()
+            sttDownloadJob?.cancel()
+            if (_ui.value.engineMode == EngineMode.PRIVATE_LAN_PC) {
+                setEngineMode(EngineMode.ON_DEVICE_GGUF)
+            }
+        }
+        val s = AppStringsCatalog.resolve(_ui.value.uiLang)
+        _ui.update {
+            it.copy(
+                networkLockdown = enabled,
+                statusLine = if (enabled) s.networkLockActiveBadge else s.readyOffline,
+            )
+        }
+    }
+
+    fun refreshInstalledOcrLangs() {
+        _ui.update { it.copy(installedOcrLangs = ocrEngine.listInstalledTessCodes()) }
     }
 
     /**
@@ -241,11 +299,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun bootstrapFirstRunVoiceAndStt(report: DeviceBenchmarkReport) {
         if (_ui.value.engineMode != EngineMode.ON_DEVICE_GGUF) return
+        if (NetworkGuard.isLockedDown()) return
         if (prefs.getBoolean("first_run_voice_bootstrap_done", false)) return
         if (prefs.getBoolean("auto_download_dismissed", false)) return
 
         val appLang = resolveEnvironmentLanguageCode(_ui.value.uiLang)
         val isLite = report.tier == DeviceTier.LITE
+
+        // Also quietly ensure tiny ~2 MB OCR tessdata packs (device lang + English) are ready offline
+        val missingOcr = ocrEngine.firstRunTessCodes(appLang).filter { it !in ocrEngine.listInstalledTessCodes() }
 
         val curVoices = _ui.value.installedVoiceIds
         val desiredVoices = TtsVoiceCatalog.firstRunVoicePacks(appLang, isLite)
@@ -259,7 +321,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val curStt = _ui.value.installedSttIds
         val desiredStt = if (curStt.isEmpty()) SttModelCatalog.recommendedForLanguage(appLang) else null
 
-        if (missingVoices.isEmpty() && desiredStt == null) {
+        if (missingVoices.isEmpty() && desiredStt == null && missingOcr.isEmpty()) {
             prefs.edit().putBoolean("first_run_voice_bootstrap_done", true).apply()
             return
         }
@@ -267,6 +329,17 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         firstRunVoiceJob?.cancel()
         firstRunVoiceJob = viewModelScope.launch {
             var allSucceeded = true
+
+            // 0) Download tiny (~2 MB) offline Tesseract OCR packs for device language + English
+            for (tessCode in missingOcr) {
+                if (NetworkGuard.isLockedDown()) break
+                try {
+                    ocrEngine.ensureTessData(tessCode)
+                    refreshInstalledOcrLangs()
+                } catch (t: Throwable) {
+                    if (t is kotlinx.coroutines.CancellationException) return@launch
+                }
+            }
 
             // 1) Download best offline neural TTS voice(s) for user's language + English first (fast, ~21-153 MB)
             for (voice in missingVoices) {
@@ -1598,6 +1671,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun handleLiveUtterance(asrRes: sk.lingualocal.translator.engine.SttResult) {
         val spoken = asrRes.text.trim()
         if (spoken.isBlank()) return
+        translateJob?.cancel()
         val cur = _ui.value
         val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
 
@@ -1817,8 +1891,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         super.onCleared()
-        sttEngine.release()
-        ttsEngine.release()
-        engine.unloadModel()
+        sttEngine.stopRecording()
+        ttsEngine.stop()
+        // Shared AppRuntime inferenceEngine stays warm so QuickTranslateActivity reuses it with zero delay.
     }
 }

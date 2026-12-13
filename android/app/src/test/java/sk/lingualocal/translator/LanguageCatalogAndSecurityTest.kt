@@ -178,4 +178,21 @@ class LanguageCatalogAndSecurityTest {
         assertEquals(listOf("kokoro-multi-v1"), tts.firstRunVoicePacks("ja", isLiteDevice = false).map { it.id })
         assertEquals(listOf("piper-es-mx", "kokoro-multi-v1"), tts.firstRunVoicePacks("es-MX", isLiteDevice = false).map { it.id })
     }
+
+    @Test
+    fun v14ThemesAndOcrLanguageMappingVerification() {
+        assertEquals(sk.lingualocal.translator.ui.AppThemeMode.CARBON, sk.lingualocal.translator.ui.AppThemeMode.fromId("carbon"))
+        assertEquals(sk.lingualocal.translator.ui.AppThemeMode.SNOW, sk.lingualocal.translator.ui.AppThemeMode.fromId("snow"))
+        assertEquals(sk.lingualocal.translator.ui.AppThemeMode.CYPHERPUNK, sk.lingualocal.translator.ui.AppThemeMode.fromId("cypherpunk"))
+
+        val ocr = sk.lingualocal.translator.engine.OfflineOcrEngine
+        assertEquals("slk", ocr.toTessCode("sk"))
+        assertEquals("ces", ocr.toTessCode("cs"))
+        assertEquals("deu", ocr.toTessCode("de"))
+        assertEquals("jpn", ocr.toTessCode("ja"))
+        assertEquals("chi_tra", ocr.toTessCode("zh-TW"))
+        assertEquals("ara", ocr.toTessCode("ar-EG"))
+        assertEquals("eng", ocr.toTessCode("auto"))
+        assertTrue(ocr.tessDataUrl("slk").startsWith("https://github.com/tesseract-ocr/tessdata_fast/"))
+    }
 }

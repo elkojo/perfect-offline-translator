@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.4.0 (2026-12-13)
+
+### Added
+- **🎨 Complete Visual Redesign + 3 Signature Themes & First-Launch Theme Picker (Android + Desktop)**:
+  - **Carbon**: pure OLED black (`#000000`) with stark crisp white text (`#FFFFFF`) and minimalist hairline borders.
+  - **Snow**: pure snow white (`#FFFFFF`) with jet-black text (`#09090B`) and clean editorial cards.
+  - **Neon Cypherpunk**: deep obsidian terminal (`#05060D`) with electric matrix green (`#00FF9C`), cyan (`#00F0FF`), hot magenta (`#FF2A85`), sharp angular corners, and monospace accents.
+  - Interactive **First-Launch Theme Picker** with live visual preview cards right on first open (switchable anytime in Settings).
+- **⚙️ Settings & Offline Network Lockdown (Android + Desktop)**:
+  - Dedicated **Settings** modal with live **Offline Readiness** checklist (`LLM ✓`, `TTS ✓`, `ASR ✓`, `OCR ✓`).
+  - **In-App Network Kill-Switch (`Offline Network Lockdown`)**: hard-blocks every outbound download and LAN socket inside the app once your offline models/TTS/ASR/OCR are downloaded.
+  - **1-Tap Android System App Settings shortcut** (`Open Android Settings → Permissions → Network`) so Android & GrapheneOS users can revoke OS Network permission directly after downloading models.
+- **👁️ 100% Offline OCR for Scanned Image-Only PDFs & Photos (Android + Desktop)**:
+  - **Android**: bundled open-source **Tesseract 5 (`tesseract4android-openmp:4.9.0`)** + native `PdfRenderer` (zero Google Play Services, works on GrapheneOS!) — automatically detects scanned/non-copyable PDF pages and runs offline OCR across all 55 languages (`tessdata_fast` ~2 MB/lang, auto-bootstrapped for device lang + English), plus direct `.png`/`.jpg`/`.webp` image translation!
+  - **Desktop**: automatic offline Tesseract OCR for scanned PDF pages (`pdftoppm` or direct `pypdf` embedded image extraction) and direct image files (`.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.tiff`).
+- **⚡ Highlight-to-Translate & DeepL-Style `Ctrl+C+C` Across ALL Platforms**:
+  - **Android (`QuickTranslateActivity`)**: dedicated translucent floating overlay right over Chrome, Brave, Firefox, or any app! Highlight text → tap **`Perfect Translate`** (or `⋮ → Perfect Translate`) → instant floating popup sharing the already-loaded GGUF model in RAM (`AppRuntime`) with 🔊 Listen, 📋 Copy, target language switcher, and ↗ Open Full App.
+- **On-Device Native Inference Hardening**: serialized every `llama.cpp` native call (`generateStream`, `generate`, `shutdown`, `initGenerateModel`) behind a dedicated lock with sequence guards so rapid Live Translation turns, target-language switches in `QuickTranslateActivity`, and manual translations never collide in native KV cache.
+  - **Universal Browser Extension (`browser-extension/`, Manifest V3)**: works in **Chrome, Brave, Edge, Chromium, Firefox, LibreWolf & Firefox Android** — floating **"⚡ Offline Translate"** pill right above highlighted text, **`Ctrl+C+C` / `Cmd+C+C`** instant popup, **`Alt+T`**, and right-click context menu talking strictly to `127.0.0.1:8765`.
+  - **System-Wide `Ctrl+C+C` / `Cmd+C+C` Anywhere on Desktop (Linux Wayland/X11, macOS, Windows)**: zero-keylogger clipboard double-copy watcher built into `desktop_launcher.py` (`lingualocal/hotkey_watcher.py`) + OS selection helpers (`linux/quick-translate-selection.sh`, `macos/quick-translate-macos.sh`, `windows/quick-translate-hotkey.ps1`) popping up a sleek compact `/?quick=1` translation window from ANY app!
+
 ## v1.3.0 (2026-12-13)
 
 ### Added

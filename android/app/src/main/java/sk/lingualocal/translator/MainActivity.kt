@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import sk.lingualocal.translator.ui.LinguaLocalScreen
 import sk.lingualocal.translator.ui.LinguaLocalTheme
 
@@ -27,7 +29,8 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         handleIntent(intent)
         setContent {
-            LinguaLocalTheme {
+            val state by vm.ui.collectAsState()
+            LinguaLocalTheme(themeMode = state.themeMode) {
                 LinguaLocalScreen(vm = vm)
             }
         }

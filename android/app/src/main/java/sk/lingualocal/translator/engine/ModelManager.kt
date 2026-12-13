@@ -93,6 +93,7 @@ class ModelManager(private val context: Context) {
         spec: RecommendedGguf,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): File = withContext(Dispatchers.IO) {
+        NetworkGuard.assertNetworkAllowed("GGUF model download (${spec.filename})")
         val target = File(modelsDir, spec.filename)
         val tmp = File(modelsDir, "${spec.filename}.part")
 

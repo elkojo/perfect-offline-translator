@@ -97,12 +97,14 @@ object LanguageCatalog {
     fun displayName(lang: LanguageInfo, uiLangCode: String): String =
         if (uiLangCode == "sk") lang.nameSk else lang.nameEn
 
-    fun find(code: String): LanguageInfo {
+    fun findOrNull(code: String): LanguageInfo? {
         val norm = code.trim().lowercase()
         byCode[norm]?.let { return it }
         val prefix = norm.substringBefore('-').substringBefore('_')
-        return byCode[prefix] ?: byCode["en"]!!
+        return byCode[prefix]
     }
+
+    fun find(code: String): LanguageInfo = findOrNull(code) ?: byCode["en"]!!
 
     val tones: List<ToneProfile> = listOf(
         ToneProfile(

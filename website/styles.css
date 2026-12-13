@@ -452,6 +452,11 @@ section {
   border-color: var(--border-strong);
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), var(--bg-card));
 }
+.platform-card.full-span {
+  grid-column: 1 / -1;
+  border-color: rgba(52, 211, 153, 0.36);
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.08), rgba(56, 189, 248, 0.06) 55%, var(--bg-card));
+}
 .platform-top {
   display: flex;
   align-items: center;

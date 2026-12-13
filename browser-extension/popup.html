@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Perfect Offline Translator</title>
+  <style>
+    body { width: 290px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0a0a0c; color: #fff; }
+    h1 { font-size: 14px; margin: 0 0 4px; }
+    .sub { font-size: 11px; color: #4ade80; margin-bottom: 12px; }
+    label { display: block; font-size: 12px; margin: 8px 0 4px; color: #a1a1aa; }
+    select, input[type="text"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid #333; background: #141418; color: #fff; font-size: 13px; }
+    .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #e4e4e7; cursor: pointer; }
+    .note { margin-top: 12px; font-size: 11px; color: #a1a1aa; line-height: 1.4; }
+    .saved { margin-top: 8px; font-size: 11px; color: #4ade80; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <h1>⚡ Perfect Offline Translator</h1>
+  <div class="sub">100% Offline • Localhost Only (Zero Cloud)</div>
+
+  <label for="target-lang">Default Target Language</label>
+  <select id="target-lang">
+    <option value="sk">Slovenčina (sk)</option>
+    <option value="en">English (en)</option>
+    <option value="cs">Čeština (cs)</option>
+    <option value="de">Deutsch (de)</option>
+    <option value="es">Español (es)</option>
+    <option value="fr">Français (fr)</option>
+    <option value="it">Italiano (it)</option>
+    <option value="pl">Polski (pl)</option>
+    <option value="hu">Magyar (hu)</option>
+    <option value="uk">Українська (uk)</option>
+    <option value="ru">Русский (ru)</option>
+    <option value="ja">日本語 (ja)</option>
+    <option value="zh">中文 (zh)</option>
+  </select>
+
+  <label for="theme">Popup Theme</label>
+  <select id="theme">
+    <option value="carbon">Carbon (OLED Black &amp; White)</option>
+    <option value="snow">Snow (Pure White &amp; Black)</option>
+    <option value="cypherpunk">Neon Cypherpunk</option>
+  </select>
+
+  <label for="server-url">Local Server URL (127.0.0.1 only)</label>
+  <input id="server-url" type="text" value="http://127.0.0.1:8765" />
+
+  <label class="chk"><input id="show-pill" type="checkbox" checked /> Show floating "Offline Translate" pill on highlight</label>
+  <label class="chk"><input id="double-copy" type="checkbox" checked /> Enable Ctrl+C+C / Cmd+C+C instant popup</label>
+
+  <div class="saved" id="saved-msg"></div>
+  <div class="note">Highlight text on any page, press <strong>Ctrl+C+C</strong>, <strong>Alt+T</strong>, or right-click → <em>Offline Translate</em>.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

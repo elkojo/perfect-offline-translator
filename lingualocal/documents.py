@@ -24,10 +24,11 @@ from .engine import (
     restore_inline_tokens,
 )
 from .lang_detect import detect_language
+from .ocr import IMAGE_EXTENSIONS, ocr_image_bytes, ocr_pdf_page
 from .ollama_client import detect_model_profile
 from .prompts import TranslationContext, build_translation_messages
 
-SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"}
+SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"} | IMAGE_EXTENSIONS
 MAX_DOCUMENT_BYTES = 150 * 1024 * 1024  # 150 MB raw limit (supports large PDFs & books)
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_TOTAL_UNCOMPRESSED = 300 * 1024 * 1024  # 300 MB decompressed limit (zip bomb defense)
@@ -164,6 +165,20 @@ def translate_document(
 
     if ext == ".pdf":
         return _translate_pdf(
+            engine=engine,
+            out_stem=out_stem,
+            content=content,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            progress_cb=progress_cb,
+        )
+
+    if ext in IMAGE_EXTENSIONS:
+        return _translate_image(
             engine=engine,
             out_stem=out_stem,
             content=content,
@@ -460,11 +475,28 @@ def _translate_pdf(
     progress_cb: ProgressCallback | None,
 ) -> DocumentTranslationResult:
     reader = PdfReader(io.BytesIO(content))
-    pages_text = [(page.extract_text() or "").strip() for page in reader.pages]
-    non_empty_pages = [(i + 1, t) for i, t in enumerate(pages_text) if t]
+    total_pages = len(reader.pages)
+    non_empty_pages: list[tuple[int, str]] = []
+    ocr_err: str | None = None
+
+    for i, page in enumerate(reader.pages, start=1):
+        txt = (page.extract_text() or "").strip()
+        if len(txt) < 25:
+            if progress_cb:
+                progress_cb(i - 1, max(total_pages, 1), f"OCR scanned PDF page {i}/{total_pages}...")
+            try:
+                ocr_txt = ocr_pdf_page(content, i, page, lang_hint=source_lang)
+                if len(ocr_txt) > len(txt):
+                    txt = ocr_txt
+            except RuntimeError as exc:
+                ocr_err = str(exc)
+        if txt:
+            non_empty_pages.append((i, txt))
 
     if not non_empty_pages:
-        raise ValueError("PDF neobsahuje extrahovateľný text (pravdepodobne ide o naskenovaný obrázok bez OCR).")
+        if ocr_err:
+            raise ValueError(ocr_err)
+        raise ValueError("PDF contains no readable text even after offline OCR.")
 
     model_name, model_profile = engine.resolve_model(model)
     sample = "\n".join(t for _, t in non_empty_pages[:3])
@@ -511,6 +543,52 @@ def _translate_pdf(
         target_lang=resolved_tgt,
         model=model_name,
         preview_text=full_md[:3000],
+    )
+
+
+def _translate_image(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    preserve_code: bool,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    if progress_cb:
+        progress_cb(0, 2, "Running 100% offline OCR on image...")
+    extracted = ocr_image_bytes(content, lang_hint=source_lang).strip()
+    if not extracted:
+        raise ValueError("No readable text detected in image via offline OCR.")
+    if progress_cb:
+        progress_cb(1, 2, "Translating OCR text locally...")
+    res = engine.translate(
+        TranslationRequest(
+            text=extracted,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            save_history=True,
+        )
+    )
+    if progress_cb:
+        progress_cb(2, 2, "Done")
+    return DocumentTranslationResult(
+        output_bytes=res.translated_text.encode("utf-8"),
+        output_filename=f"{out_stem}.txt",
+        mime_type="text/plain; charset=utf-8",
+        units_translated=res.chunks_count,
+        source_lang=res.source_lang,
+        target_lang=res.target_lang,
+        model=res.model,
+        preview_text=res.translated_text[:3000],
     )
 
 
