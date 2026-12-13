@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "sk.lingualocal.translator"
+        applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
         versionCode = 2

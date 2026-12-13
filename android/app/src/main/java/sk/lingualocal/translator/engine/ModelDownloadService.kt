@@ -347,11 +347,11 @@ class ModelDownloadService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "lingualocal_downloads"
+        private const val CHANNEL_ID = "offlinetranslator_downloads"
         private const val NOTIF_ID_PROGRESS = 4101
         private const val NOTIF_ID_DONE = 4102
-        private const val ACTION_START = "sk.lingualocal.action.START_DOWNLOAD"
-        private const val ACTION_CANCEL = "sk.lingualocal.action.CANCEL_DOWNLOAD"
+        private const val ACTION_START = "app.offlinetranslator.action.START_DOWNLOAD"
+        private const val ACTION_CANCEL = "app.offlinetranslator.action.CANCEL_DOWNLOAD"
         private const val EXTRA_MODEL_ID = "model_id"
         private const val EXTRA_IS_AUTO = "is_auto"
 
