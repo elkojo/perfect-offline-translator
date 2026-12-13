@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Perfect Offline Translator — Context-Aware AI Translator, 100% Offline</title>
-  <meta name="description" content="Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows." />
+  <meta id="meta-desc" name="description" content="Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows." />
   <meta property="og:title" content="Perfect Offline Translator — Context-Aware AI, 100% Offline" />
   <meta property="og:description" content="DeepL-grade context-aware neural translation running 100% offline on Android, Linux, macOS, and Windows. 55 languages, .odt/.docx documents, zero cloud traffic." />
   <meta property="og:url" content="https://offlinetranslator.app" />
@@ -28,7 +28,10 @@
       </nav>
       <div class="header-actions">
         <a href="#donate" class="btn btn-donate btn-sm" data-i18n="nav_donate">⚡ Donate</a>
-        <button id="lang-toggle" class="btn-lang" type="button" title="Switch language (SK / EN)">SK</button>
+        <div class="lang-picker-wrap">
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <select id="lang-select" class="lang-select" aria-label="Website language"></select>
+        </div>
       </div>
     </div>
   </header>
@@ -51,7 +54,7 @@
         </div>
         <div class="hero-stats">
           <div class="stat-card">
-            <div class="stat-val">0 bytes</div>
+            <div class="stat-val" data-i18n="stat1_val">0 bytes</div>
             <div class="stat-lbl" data-i18n="stat1_lbl">Cloud traffic &amp; tracking</div>
           </div>
           <div class="stat-card">
@@ -59,7 +62,7 @@
             <div class="stat-lbl" data-i18n="stat2_lbl">Production languages</div>
           </div>
           <div class="stat-card">
-            <div class="stat-val">4 OS</div>
+            <div class="stat-val" data-i18n="stat3_val">4 OS</div>
             <div class="stat-lbl" data-i18n="stat3_lbl">Android, Linux, macOS, Win</div>
           </div>
           <div class="stat-card">
@@ -156,42 +159,42 @@
           <table class="cmp-table">
             <thead>
               <tr>
-                <th>Feature</th>
+                <th data-i18n="cmp_th_feature">Feature</th>
                 <th>Perfect Offline Translator</th>
                 <th>DeepL / Google Translate</th>
-                <th>Legacy Offline Apps</th>
+                <th data-i18n="cmp_th_legacy">Legacy Offline Apps</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Understands context, idioms &amp; tone</td>
-                <td class="ok">✓ Yes (Dedicated AI Models)</td>
-                <td class="ok">✓ Yes (Cloud)</td>
-                <td class="no">✗ Word-by-word</td>
+                <td data-i18n="cmp_r1_f">Understands context, idioms &amp; tone</td>
+                <td class="ok" data-i18n="cmp_r1_pot">✓ Yes (Dedicated AI Models)</td>
+                <td class="ok" data-i18n="cmp_r1_cloud">✓ Yes (Cloud)</td>
+                <td class="no" data-i18n="cmp_r1_leg">✗ Word-by-word</td>
               </tr>
               <tr>
-                <td>Works 100% offline (Airplane Mode)</td>
-                <td class="ok">✓ 100% Offline</td>
-                <td class="no">✗ Cloud Required</td>
-                <td class="ok">✓ Offline</td>
+                <td data-i18n="cmp_r2_f">Works 100% offline (Airplane Mode)</td>
+                <td class="ok" data-i18n="cmp_r2_pot">✓ 100% Offline</td>
+                <td class="no" data-i18n="cmp_r2_cloud">✗ Cloud Required</td>
+                <td class="ok" data-i18n="cmp_r2_leg">✓ Offline</td>
               </tr>
               <tr>
-                <td>Zero telemetry, no account, no character limits</td>
-                <td class="ok">✓ Unlimited &amp; Private</td>
-                <td class="no">✗ Limits / Logs / Paid</td>
-                <td class="mid">~ Varies</td>
+                <td data-i18n="cmp_r3_f">Zero telemetry, no account, no character limits</td>
+                <td class="ok" data-i18n="cmp_r3_pot">✓ Unlimited &amp; Private</td>
+                <td class="no" data-i18n="cmp_r3_cloud">✗ Limits / Logs / Paid</td>
+                <td class="mid" data-i18n="cmp_r3_leg">~ Varies</td>
               </tr>
               <tr>
-                <td>Offline .odt / .docx / .pdf / .srt translation</td>
-                <td class="ok">✓ Preserves formatting</td>
-                <td class="mid">~ Paid / Cloud upload</td>
-                <td class="no">✗ Usually missing</td>
+                <td data-i18n="cmp_r4_f">Offline .odt / .docx / .pdf / .srt translation</td>
+                <td class="ok" data-i18n="cmp_r4_pot">✓ Preserves formatting</td>
+                <td class="mid" data-i18n="cmp_r4_cloud">~ Paid / Cloud upload</td>
+                <td class="no" data-i18n="cmp_r4_leg">✗ Usually missing</td>
               </tr>
               <tr>
-                <td>Open Source (MIT) &amp; self-verifiable</td>
-                <td class="ok">✓ 100% Open Source</td>
-                <td class="no">✗ Proprietary</td>
-                <td class="mid">~ Mixed</td>
+                <td data-i18n="cmp_r5_f">Open Source (MIT) &amp; self-verifiable</td>
+                <td class="ok" data-i18n="cmp_r5_pot">✓ 100% Open Source</td>
+                <td class="no" data-i18n="cmp_r5_cloud">✗ Proprietary</td>
+                <td class="mid" data-i18n="cmp_r5_leg">~ Mixed</td>
               </tr>
             </tbody>
           </table>
@@ -392,8 +395,8 @@
       <div class="footer-links">
         <a href="mailto:info@offlinetranslator.app">info@offlinetranslator.app</a>
         <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="#donate">⚡ Donate</a>
+        <a href="https://github.com/wilderko/perfect-offline-translator/releases" target="_blank" rel="noopener noreferrer" data-i18n="foot_releases">Releases</a>
+        <a href="#donate" data-i18n="foot_donate">⚡ Donate</a>
       </div>
     </div>
   </footer>

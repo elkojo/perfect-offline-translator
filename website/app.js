@@ -3,327 +3,291 @@
 
   const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.1.1";
 
-  const EXAMPLES = [
-    {
-      id: "idioms",
-      tab_sk: "Idiómy a metafory",
-      tab_en: "Idioms & Metaphors",
-      source: "Break a leg at your presentation tomorrow! Don't get cold feet, you've got this.",
-      pair: "EN → SK",
-      bad: "Zlom si nohu na tvojej prezentácii zajtra! Nedostaň studené nohy, máš toto.",
-      bad_why_sk: "Bežný offline prekladač prekladá doslovne slovo po slove — výsledok je nezmysel.",
-      bad_why_en: "Conventional offline translators translate literally word-for-word — producing gibberish.",
-      good: "Držím ti palce zajtra na prezentácii! Neboj sa, zvládneš to!",
-      good_why_sk: "Dedicated offline model (TranslateGemma) rozpozná anglické idiómy 'break a leg' aj 'get cold feet' a prevedie ich na prirodzenú slovenčinu — 100 % offline.",
-      good_why_en: "Our dedicated open-weight model recognizes both idioms ('break a leg', 'get cold feet') and outputs natural idiomatic Slovak — 100% offline.",
-    },
-    {
-      id: "homonyms",
-      tab_sk: "Kontext a homonymá",
-      tab_en: "Context & Homonyms",
-      source: "I sat by the river bank and checked my bank balance, while my phone ran out of charge so I couldn't pay the service charge.",
-      pair: "EN → SK",
-      bad: "Sedel som pri rieke banka a skontroloval moju banku rovnováhu, kým môj telefón vybehol z poplatku, takže som nemohol zaplatiť poplatok za službu.",
-      bad_why_sk: "Slová 'bank' a 'charge' majú v jednej vete dva úplne odlišné významy — jednoduchý slovníkový model ich popletie.",
-      bad_why_en: "Words 'bank' and 'charge' carry completely different meanings inside one sentence — legacy offline models confuse them.",
-      good: "Sedel som na brehu rieky a skontroloval som si zostatok na účte, zatiaľ čo sa mi vybil telefón, takže som nemohol zaplatiť servisný poplatok.",
-      good_why_sk: "Model rozumie celej vete naraz: 'river bank' → breh rieky, 'bank balance' → zostatok na účte, 'out of charge' → vybitý telefón, 'service charge' → servisný poplatok.",
-      good_why_en: "Understands full sentence semantics: 'river bank' vs 'bank balance', 'out of charge' vs 'service charge' — comparable to DeepL.",
-    },
-    {
-      id: "register",
-      tab_sk: "Vykanie vs. Tykanie",
-      tab_en: "Formal vs. Informal Tone",
-      source: "Could you please send me the updated contract by Friday? Let me know if you run into any issues.",
-      pair: "EN → SK (Formálny / Neformálny)",
-      bad: "Mohol by si mi poslať aktualizovanú zmluvu do piatka? (náhodné miešanie tykania a vykania bez možnosti riadenia tónu)",
-      bad_why_sk: "Klasické offline prekladače nepoznajú cieľový register a často nevhodne tykajú klientom alebo právnikom.",
-      bad_why_en: "Basic offline translators lack tone controls and randomly mix formal/informal pronouns.",
-      good: "Formálny (vykanie): „Mohli by ste mi, prosím, poslať aktualizovanú zmluvu do piatka? Dajte mi vedieť, ak narazíte na akékoľvek problémy.“\nNeformálny (tykanie): „Mohol by si mi do piatka poslať tú upravenú zmluvu? Daj mi vedieť, keby si narazil na nejaký problém.“",
-      good_why_sk: "Jedným klikom prepínate medzi vykaním, tykaním, biznis, právnym či IT tónom a vlastným glosárom.",
-      good_why_en: "One tap switches between formal, informal, business, legal, technical, or literary register with your custom glossary.",
-    },
-    {
-      id: "code",
-      tab_sk: "Kód, URL a dokumenty",
-      tab_en: "Code, URLs & Docs",
-      source: "Before pushing to production, run `git rebase -i main` and check https://offlinetranslator.app/docs for {user_name}.",
-      pair: "EN → SK (Ochrana kódu)",
-      bad: "Pred tlačením do produkcie spusti `git zmena základu -i hlavný` a skontroluj https://offlinetranslator.app/dokumenty pre {meno_pouzivatela}.",
-      bad_why_sk: "Bežné prekladače často rozbijú príkazy v termináli, URL adresy aj premenné v zložených zátvorkách.",
-      bad_why_en: "Standard translators frequently mangle CLI commands, URLs, and template variables.",
-      good: "Pred nasadením do produkcie spustite `git rebase -i main` a skontrolujte https://offlinetranslator.app/docs pre {user_name}.",
-      good_why_sk: "Ochrana tokenov garantuje, že kód, URL, e-maily aj placeholdery zostanú 100 % nedotknuté.",
-      good_why_en: "Built-in inline token protection guarantees code snippets, URLs, emails, and placeholders remain untouched.",
-    },
+  const EXAMPLE_SOURCES = [
+    "Break a leg at your presentation tomorrow! Don't get cold feet, you've got this.",
+    "I sat by the river bank and checked my bank balance, while my phone ran out of charge so I couldn't pay the service charge.",
+    "Could you please send me the updated contract by Friday? Let me know if you run into any issues.",
+    "Before pushing to production, run `git rebase -i main` and check https://offlinetranslator.app/docs for {user_name}.",
   ];
 
+  // All 55 production languages matching lingualocal/config.py:
+  // [code, bcp47, nativeName, enName, skName]
   const LANGUAGES = [
-    ["sk", "Slovenčina", "Slovak"],
-    ["en", "Angličtina", "English"],
-    ["cs", "Čeština", "Czech"],
-    ["de", "Nemčina", "German"],
-    ["fr", "Francúzština", "French"],
-    ["fr-CA", "Francúzština (Kanada)", "French (Canada)"],
-    ["es", "Španielčina", "Spanish"],
-    ["es-MX", "Španielčina (Mexiko)", "Spanish (Mexico)"],
-    ["it", "Taliančina", "Italian"],
-    ["pl", "Poľština", "Polish"],
-    ["hu", "Maďarčina", "Hungarian"],
-    ["uk", "Ukrajinčina", "Ukrainian"],
-    ["ru", "Ruština", "Russian"],
-    ["pt", "Portugalčina (Európa)", "Portuguese (Europe)"],
-    ["pt-BR", "Portugalčina (Brazília)", "Portuguese (Brazil)"],
-    ["nl", "Holandčina", "Dutch"],
-    ["sv", "Švédčina", "Swedish"],
-    ["no", "Nórčina", "Norwegian"],
-    ["da", "Dánčina", "Danish"],
-    ["fi", "Fínčina", "Finnish"],
-    ["ro", "Rumunčina", "Romanian"],
-    ["bg", "Bulharčina", "Bulgarian"],
-    ["hr", "Chorvátčina", "Croatian"],
-    ["sr", "Srbčina", "Serbian"],
-    ["sl", "Slovinčina", "Slovenian"],
-    ["el", "Gréčtina", "Greek"],
-    ["tr", "Turečtina", "Turkish"],
-    ["lt", "Litovčina", "Lithuanian"],
-    ["lv", "Lotyština", "Latvian"],
-    ["et", "Estónčina", "Estonian"],
-    ["ca", "Katalánčina", "Catalan"],
-    ["is", "Islandčina", "Icelandic"],
-    ["ar", "Arabčina", "Arabic"],
-    ["ar-EG", "Arabčina (Egypt)", "Arabic (Egypt)"],
-    ["he", "Hebrejčina", "Hebrew"],
-    ["fa", "Perzština", "Persian"],
-    ["zh", "Čínština (zjednodušená)", "Chinese (Simplified)"],
-    ["zh-TW", "Čínština (tradičná)", "Chinese (Traditional)"],
-    ["ja", "Japončina", "Japanese"],
-    ["ko", "Kórejčina", "Korean"],
-    ["vi", "Vietnamčina", "Vietnamese"],
-    ["th", "Thajčina", "Thai"],
-    ["id", "Indonézština", "Indonesian"],
-    ["fil", "Filipínčina", "Filipino"],
-    ["hi", "Hindčina", "Hindi"],
-    ["bn", "Bengálčina", "Bengali"],
-    ["ur", "Urdčina", "Urdu"],
-    ["ta", "Tamilčina", "Tamil"],
-    ["te", "Telugčina", "Telugu"],
-    ["mr", "Maráthčina", "Marathi"],
-    ["gu", "Gudžarátčina", "Gujarati"],
-    ["kn", "Kannadčina", "Kannada"],
-    ["ml", "Malajálamčina", "Malayalam"],
-    ["pa", "Pandžábčina", "Punjabi"],
-    ["sw", "Svahilčina", "Swahili"],
+    ["en", "en-US", "English", "English", "Angličtina"],
+    ["sk", "sk-SK", "Slovenčina", "Slovak", "Slovenčina"],
+    ["cs", "cs-CZ", "Čeština", "Czech", "Čeština"],
+    ["de", "de-DE", "Deutsch", "German", "Nemčina"],
+    ["fr", "fr-FR", "Français", "French", "Francúzština"],
+    ["fr-CA", "fr-CA", "Français (Canada)", "French (Canada)", "Francúzština (Kanada)"],
+    ["es", "es-ES", "Español", "Spanish", "Španielčina"],
+    ["es-MX", "es-MX", "Español (México)", "Spanish (Mexico)", "Španielčina (Mexiko)"],
+    ["it", "it-IT", "Italiano", "Italian", "Taliančina"],
+    ["pl", "pl-PL", "Polski", "Polish", "Poľština"],
+    ["hu", "hu-HU", "Magyar", "Hungarian", "Maďarčina"],
+    ["uk", "uk-UA", "Українська", "Ukrainian", "Ukrajinčina"],
+    ["ru", "ru-RU", "Русский", "Russian", "Ruština"],
+    ["pt", "pt-PT", "Português", "Portuguese (Europe)", "Portugalčina (Európa)"],
+    ["pt-BR", "pt-BR", "Português (Brasil)", "Portuguese (Brazil)", "Portugalčina (Brazília)"],
+    ["nl", "nl-NL", "Nederlands", "Dutch", "Holandčina"],
+    ["sv", "sv-SE", "Svenska", "Swedish", "Švédčina"],
+    ["no", "no-NO", "Norsk", "Norwegian", "Nórčina"],
+    ["da", "da-DK", "Dansk", "Danish", "Dánčina"],
+    ["fi", "fi-FI", "Suomi", "Finnish", "Fínčina"],
+    ["ro", "ro-RO", "Română", "Romanian", "Rumunčina"],
+    ["bg", "bg-BG", "Български", "Bulgarian", "Bulharčina"],
+    ["hr", "hr-HR", "Hrvatski", "Croatian", "Chorvátčina"],
+    ["sr", "sr-RS", "Srpski", "Serbian", "Srbčina"],
+    ["sl", "sl-SI", "Slovenščina", "Slovenian", "Slovinčina"],
+    ["el", "el-GR", "Ελληνικά", "Greek", "Gréčtina"],
+    ["tr", "tr-TR", "Türkçe", "Turkish", "Turečtina"],
+    ["lt", "lt-LT", "Lietuvių", "Lithuanian", "Litovčina"],
+    ["lv", "lv-LV", "Latviešu", "Latvian", "Lotyština"],
+    ["et", "et-EE", "Eesti", "Estonian", "Estónčina"],
+    ["ca", "ca-ES", "Català", "Catalan", "Katalánčina"],
+    ["is", "is-IS", "Íslenska", "Icelandic", "Islandčina"],
+    ["ar", "ar-SA", "العربية", "Arabic", "Arabčina"],
+    ["ar-EG", "ar-EG", "العربية (مصر)", "Arabic (Egypt)", "Arabčina (Egypt)"],
+    ["he", "he-IL", "עברית", "Hebrew", "Hebrejčina"],
+    ["fa", "fa-IR", "فارسی", "Persian", "Perzština"],
+    ["zh", "zh-CN", "简体中文", "Chinese (Simplified)", "Čínština (zjednodušená)"],
+    ["zh-TW", "zh-TW", "繁體中文", "Chinese (Traditional)", "Čínština (tradičná)"],
+    ["ja", "ja-JP", "日本語", "Japanese", "Japončina"],
+    ["ko", "ko-KR", "한국어", "Korean", "Kórejčina"],
+    ["vi", "vi-VN", "Tiếng Việt", "Vietnamese", "Vietnamčina"],
+    ["th", "th-TH", "ไทย", "Thai", "Thajčina"],
+    ["id", "id-ID", "Bahasa Indonesia", "Indonesian", "Indonézština"],
+    ["fil", "fil-PH", "Filipino", "Filipino", "Filipínčina"],
+    ["hi", "hi-IN", "हिन्दी", "Hindi", "Hindčina"],
+    ["bn", "bn-IN", "বাংলা", "Bengali", "Bengálčina"],
+    ["ur", "ur-PK", "اردو", "Urdu", "Urdčina"],
+    ["ta", "ta-IN", "தமிழ்", "Tamil", "Tamilčina"],
+    ["te", "te-IN", "తెలుగు", "Telugu", "Telugčina"],
+    ["mr", "mr-IN", "मराठी", "Marathi", "Maráthčina"],
+    ["gu", "gu-IN", "ગુજરાતી", "Gujarati", "Gudžarátčina"],
+    ["kn", "kn-IN", "ಕನ್ನಡ", "Kannada", "Kannadčina"],
+    ["ml", "ml-IN", "മലയാളം", "Malayalam", "Malajálamčina"],
+    ["pa", "pa-IN", "ਪੰਜਾਬੀ", "Punjabi", "Pandžábčina"],
+    ["sw", "sw-KE", "Kiswahili", "Swahili", "Svahilčina"],
   ];
 
-  const I18N = {
-    en: {
-      nav_context: "Why Context Matters",
-      nav_features: "Features",
-      nav_downloads: "Downloads",
-      nav_languages: "55 Languages",
-      nav_donate: "⚡ Donate",
-      hero_pill: "100% Offline • Zero Cloud • Zero Tracking • Open Source (MIT)",
-      hero_h1_pre: "Understands ",
-      hero_h1_grad: "full context like DeepL",
-      hero_h1_post: " — completely offline.",
-      hero_lead:
-        "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-      cta_download: "Download Free (v1.1.1)",
-      cta_examples: "See Context Examples",
-      cta_github: "Source on GitHub",
-      stat1_lbl: "Cloud traffic & tracking",
-      stat2_lbl: "Production languages",
-      stat3_lbl: "Android, Linux, macOS, Win",
-      stat4_lbl: "Open-weight AI models",
-      ex_kicker: "THE DIFFERENCE",
-      ex_title: "Context-aware translation vs. word-by-word offline tools",
-      ex_sub:
-        "Switch between real-world phrases below to see why dedicated offline neural models match DeepL & Google Translate while keeping every word private on your device.",
-      ex_src_tag: "Original source phrase",
-      ex_bad_badge: "✗ Conventional word-by-word offline translator",
-      ex_good_badge: "✓ Perfect Offline Translator (100% Offline AI)",
-      feat_kicker: "BUILT FOR REAL WORK",
-      feat_title: "Everything you expect from DeepL — owned by you",
-      feat_sub:
-        "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp on Android, and local Ollama on desktop.",
-      f1_t: "Smart Hardware Auto-Benchmark",
-      f1_p: "On first launch, Android benchmarks RAM, CPU frequency, and ARMv9 SIMD to automatically download the highest-precision memory-safe model for your device — and auto-loads it seamlessly with zero manual setup.",
-      f2_t: "Offline .odt & .docx Documents",
-      f2_p: "Translate LibreOffice .odt, Word .docx, .pdf, .md, .txt, and .srt/.vtt subtitles locally while preserving styles, tables, and images. Works fully offline on phones too (note: speed depends on phone CPU performance).",
-      f3_t: "Tone, Context & Custom Glossary",
-      f3_p: "Control formal vs. informal address (Vy/Sie/vous vs. ty/du/tu), business, legal, or IT register, add custom context notes, enforce exact glossary terms, and inspect idiom alternatives.",
-      f4_t: "Strict Offline Guardrails",
-      f4_p: "Desktop strictly enforces loopback-only inference and blocks :cloud proxy models. Android needs the Network permission ONLY once to download the LLM model — afterwards we recommend turning Network permission off completely (works 100% offline with zero telemetry and backups disabled).",
-      f5_t: "Resumable Background Downloads",
-      f5_p: "One-time GGUF weight downloads run in an Android Foreground Service with WakeLock & HTTP Range resume — never interrupted when your screen locks.",
-      f6_t: "System-Wide Android Integration",
-      f6_p: "Highlight text in any app and tap Perfect Offline Translator, or share text directly via Android Share Sheet. Fold & tablet side-by-side split layout included.",
-      dl_kicker: "ALL PLATFORMS",
-      dl_title: "Download Perfect Offline Translator",
-      dl_sub: "Free, audited open-source builds for Android, Linux, macOS, and Windows — linked directly to verifiable GitHub Releases and source code.",
-      android_tag: "APK + Zapstore",
-      android_li1: "Bundled llama.cpp (ARMv9 NEON + Flash Attention) — no extra app needed",
-      android_li2: "3-tier auto-benchmark: TranslateGemma 4B i1-Q6_K (Flagship), i1-Q4_K_M (Mid), Qwen3.5 2B (Lite)",
-      android_li3: "Auto-loads on launch/typing; Switch button when multiple models installed",
-      android_li4: "Offline .odt / .docx translation (works offline; speed depends on phone CPU)",
-      android_li5: "🔒 Privacy tip: Network permission is ONLY needed once to download the LLM model — we recommend turning Network permission OFF afterwards!",
-      dl_apk_arm: "Download APK (ARM64 — Recommended)",
-      dl_apk_uni: "Universal APK",
-      dl_zapstore: "Zapstore Listing",
-      linux_tag: "GTK 4 + Web + CLI",
-      linux_li1: "Native GTK 4 desktop app + DeepL-style local Web UI + CLI (`lingualocal`)",
-      linux_li2: "Default local model: TranslateGemma 12B (~8.1 GB) via local Ollama",
-      linux_li3: "1-command desktop integration (`linux/install-linux-app.sh`)",
-      dl_linux_bin: "Download Linux x64",
-      dl_linux: "GTK 4 Installer (.tar.gz)",
-      dl_releases: "All Binaries (GitHub Releases)",
-      macos_tag: "Apple Silicon & Intel",
-      macos_li1: "Native `Perfect Offline Translator.app` bundle + 1-click installer script",
-      macos_li2: "Runs TranslateGemma 12B / 4B natively on Apple Silicon GPU via Ollama",
-      macos_li3: "Full document translation (.odt, .docx, .pdf, .srt), glossary & history",
-      dl_macos_bin: "Download macOS (Apple Silicon)",
-      dl_macos: "App Bundle (.zip)",
-      win_tag: "Windows 10 / 11",
-      win_li1: "1-click PowerShell setup (`install-windows.ps1`) + Desktop shortcut",
-      win_li2: "Standalone desktop app window backed by 100% local Ollama",
-      win_li3: "Supports GPU acceleration (NVIDIA/AMD) and CPU-only machines",
-      dl_win_exe: "Download Windows (.exe)",
-      dl_win: "Installer (.zip)",
-      src_btn: "Inspect Source Code",
-      cmp_kicker: "HOW IT COMPARES",
-      cmp_title: "Cloud quality without surrendering your data",
-      lang_kicker: "55 PRODUCTION LANGUAGES",
-      lang_title: "Global coverage including regional locales",
-      lang_sub: "Powered by Google's open-weight TranslateGemma production language set — including Slovak, Czech, Mexican Spanish (es-MX), Canadian French (fr-CA), Brazilian Portuguese (pt-BR), Egyptian Arabic (ar-EG), and Traditional Chinese (zh-TW).",
-      lang_search_ph: "Filter 55 languages (e.g. Slovak, Spanish, Japanese)...",
-      don_kicker: "SUPPORT INDEPENDENT OPEN SOURCE",
-      don_title: "⚡ Donate — Keep Privacy-First AI Free",
-      don_sub: "Perfect Offline Translator has no ads, no subscriptions, no investors, and zero telemetry. Support continued development privately with Bitcoin Lightning (directly to our self-hosted AlbyHub), Monero, or Shielded Zcash.",
-      ln_title: "⚡ Bitcoin Lightning",
-      ln_desc: "Enter or select an amount in sats to generate a live BOLT11 Lightning invoice directly from our AlbyHub node:",
-      ln_prompt_box: "Select a preset or enter an amount in sats above and click Generate Invoice to display the Lightning QR code.",
-      ln_sats_ph: "Amount in sats (e.g. 5000)",
-      ln_gen: "Generate Invoice",
-      ln_copy_inv: "Copy Invoice",
-      ln_open: "Open Wallet",
-      xmr_title: "Monero (XMR)",
-      xmr_desc: "Private, untraceable open-source support via Monero:",
-      zec_title: "Zcash Shielded (ZEC)",
-      zec_desc: "Private Unified Shielded Zcash address:",
-      copy_btn: "Copy Address",
-      copied_toast: "Copied to clipboard ✓",
-      foot_note: "MIT Open Source • 100% Offline Context-Aware AI Translator",
-    },
-    sk: {
-      nav_context: "Prečo kontext",
-      nav_features: "Funkcie",
-      nav_downloads: "Na stiahnutie",
-      nav_languages: "55 jazykov",
-      nav_donate: "⚡ Podporiť",
-      hero_pill: "100% Offline • Nula cloudu • Nula sledovania • Open Source (MIT)",
-      hero_h1_pre: "Rozumie ",
-      hero_h1_grad: "kontextu ako DeepL",
-      hero_h1_post: " — ale beží 100 % offline.",
-      hero_lead:
-        "Na rozdiel od bežných offline prekladačov, ktoré mechanicky prekladajú len slovíčka, Perfect Offline Translator používa dedikované offline open-weight neurónové modely priamo vo vašom mobile či počítači. Idiómy, vykanie/tykanie, odborná terminológia aj celé .odt/.docx dokumenty — aj v režime Lietadlo.",
-      cta_download: "Stiahnuť zadarmo (v1.1.1)",
-      cta_examples: "Pozrieť príklady fráz",
-      cta_github: "Zdrojový kód na GitHube",
-      stat1_lbl: "Cloudovej komunikácie",
-      stat2_lbl: "Podporovaných jazykov",
-      stat3_lbl: "Android, Linux, macOS, Win",
-      stat4_lbl: "Open-weight AI modely",
-      ex_kicker: "HLAVNÝ ROZDIEL",
-      ex_title: "Kontextový preklad vs. bežný offline prekladač",
-      ex_sub:
-        "Prepnite si reálne frázy nižšie a porovnajte, ako si dedikovaný offline model poradí s idiómami a kontextom, kde bežné offline prekladače zlyhávajú.",
-      ex_src_tag: "Pôvodná zdrojová veta",
-      ex_bad_badge: "✗ Bežný slovníkový / offline prekladač",
-      ex_good_badge: "✓ Perfect Offline Translator (100% Offline AI)",
-      feat_kicker: "NAVRHNUTÉ PRE SKUTOČNÚ PRÁCU",
-      feat_title: "Kvalita porovnateľná s DeepL a Google Translate — bez cloudu",
-      feat_sub:
-        "Využíva špecializované open-weight modely TranslateGemma, natívny llama.cpp priamo v Android APK a lokálnu Ollamu na desktope.",
-      f1_t: "Automatický benchmark hardvéru",
-      f1_p: "Android aplikácia pri prvom spustení vyhodnotí RAM, CPU a ARMv9 inštrukcie a sama stiahne najlepší bezpečný model pre váš mobil — a automaticky ho načíta bez klikania na Load.",
-      f2_t: "Offline preklad .odt a .docx dokumentov",
-      f2_p: "Prekladajte LibreOffice .odt, Word .docx, .pdf, .md, .txt a titulky .srt/.vtt so zachovaním štýlov a tabuliek. Funguje plne offline aj v mobile (rýchlosť závisí od výkonu telefónu).",
-      f3_t: "Tón, kontext a vlastný glosár",
-      f3_p: "Prepínajte vykanie vs. tykanie, biznis, právny či IT štýl, pridajte poznámku k situácii, vynúťte vlastný terminologický slovník a zobrazte alternatívy idiómov.",
-      f4_t: "Prísna offline bezpečnosť",
-      f4_p: "Desktop striktne blokuje :cloud proxy modely a komunikuje len s 127.0.0.1. Android potrebuje povolenie siete (Network permission) IBA jednorazovo na stiahnutie LLM modelu — potom odporúčame toto povolenie úplne vypnúť (appka beží 100 % offline, bez telemetrie a s vypnutým cloudovým zálohovaním).",
-      f5_t: "Sťahovanie na zamknutej obrazovke",
-      f5_p: "Jednorazové stiahnutie GGUF váh beží ako Android Foreground Service s WakeLockom a HTTP Range nadväzovaním — nepreruší sa ani pri zamknutí telefónu.",
-      f6_t: "Systémová integrácia v Androide",
-      f6_p: "Označte text v ľubovoľnej aplikácii a zvoľte Perfect Offline Translator alebo zdieľajte cez Share Sheet. Obsahuje aj 2-stĺpcový režim pre Fold a tablety.",
-      dl_kicker: "VŠETKY PLATFORMY",
-      dl_title: "Stiahnite si Perfect Offline Translator",
-      dl_sub: "Zadarmo a open-source pre Android, Linux, macOS aj Windows — priamo prelinkované na overiteľné GitHub Releases a zdrojový kód.",
-      android_tag: "APK + Zapstore",
-      android_li1: "Zabudovaný llama.cpp (ARMv9 NEON + Flash Attention) — nič extra netreba inštalovať",
-      android_li2: "3 úrovne modelov: TranslateGemma 4B i1-Q6_K (Vlajková loď), i1-Q4_K_M (Stredná), Qwen3.5 2B (Úsporný)",
-      android_li3: "Automatické načítanie modelu pri štarte a písaní + funkcia Switch pri viacerých modeloch",
-      android_li4: "Offline preklad .odt / .docx dokumentov (rýchlosť závisí od výkonu mobilu)",
-      android_li5: "🔒 Tip pre súkromie: povolenie siete (Network permission) je potrebné IBA na jednorazové stiahnutie LLM modelu — potom ho odporúčame v nastaveniach vypnúť!",
-      dl_apk_arm: "Stiahnuť APK (ARM64 — Odporúčané)",
-      dl_apk_uni: "Univerzálne APK",
-      dl_zapstore: "Zapstore",
-      linux_tag: "GTK 4 + Web + CLI",
-      linux_li1: "Natívna GTK 4 desktop aplikácia + Web UI v štýle DeepL + CLI (`lingualocal`)",
-      linux_li2: "Predvolený lokálny model: TranslateGemma 12B (~8.1 GB) cez lokálnu Ollamu",
-      linux_li3: "Inštalácia do menu aplikácií 1 príkazom (`linux/install-linux-app.sh`)",
-      dl_linux_bin: "Stiahnuť Linux x64",
-      dl_linux: "GTK 4 inštalátor (.tar.gz)",
-      dl_releases: "Všetky balíky (GitHub Releases)",
-      macos_tag: "Apple Silicon aj Intel",
-      macos_li1: "Natívny balík `Perfect Offline Translator.app` + 1-klik inštalátor",
-      macos_li2: "Využíva Apple Silicon GPU cez lokálnu Ollamu (TranslateGemma 12B / 4B)",
-      macos_li3: "Preklad dokumentov (.odt, .docx, .pdf, .srt), glosár a lokálna história",
-      dl_macos_bin: "Stiahnuť macOS (Apple Silicon)",
-      dl_macos: "App balík (.zip)",
-      win_tag: "Windows 10 / 11",
-      win_li1: "PowerShell 1-klik inštalátor (`install-windows.ps1`) + ikona na Ploche",
-      win_li2: "Samostatné okno aplikácie napojené výhradne na lokálnu Ollamu",
-      win_li3: "Podpora GPU akcelerácie (NVIDIA/AMD) aj bežných CPU notebookov",
-      dl_win_exe: "Stiahnuť Windows (.exe)",
-      dl_win: "Inštalátor (.zip)",
-      src_btn: "Zdrojový kód",
-      cmp_kicker: "POROVNANIE",
-      cmp_title: "Kvalita ako DeepL bez odosielania dát do cloudu",
-      lang_kicker: "55 PRODUKČNÝCH JAZYKOV",
-      lang_title: "Kompletný zoznam podporovaných jazykov",
-      lang_sub: "Postavené na produkčnej jazykovej sade Google TranslateGemma — vrátane slovenčiny, češtiny, mexickej španielčiny (es-MX), kanadskej francúzštiny (fr-CA), brazílskej portugalčiny (pt-BR), egyptskej arabčiny (ar-EG) a tradičnej čínštiny (zh-TW).",
-      lang_search_ph: "Filtrovať 55 jazykov (napr. Slovenčina, Španielčina, Japončina)...",
-      don_kicker: "PODPORTE NEZÁVISLÝ OPEN-SOURCE",
-      don_title: "⚡ Podporiť projekt (Donate)",
-      don_sub: "Perfect Offline Translator nemá reklamy, predplatné, investorov ani telemetriu. Podporte jeho vývoj súkromne cez Bitcoin Lightning (priamo na náš AlbyHub), Monero (XMR) alebo Zcash (ZEC shielded).",
-      ln_title: "⚡ Bitcoin Lightning",
-      ln_desc: "Vyberte alebo zadajte sumu v sats pre vygenerovanie živej BOLT11 faktúry priamo z nášho AlbyHub uzla:",
-      ln_prompt_box: "Zvoľte sumu alebo zadajte vlastnú hodnotu v sats vyššie a kliknite Vytvoriť faktúru pre zobrazenie QR kódu.",
-      ln_sats_ph: "Suma v sats (napr. 5000)",
-      ln_gen: "Vytvoriť faktúru",
-      ln_copy_inv: "Kopírovať faktúru",
-      ln_open: "Otvoriť peňaženku",
-      xmr_title: "Monero (XMR)",
-      xmr_desc: "Súkromná a nevystopovateľná podpora cez Monero:",
-      zec_title: "Zcash Shielded (ZEC)",
-      zec_desc: "Súkromná Unified Shielded Zcash adresa:",
-      copy_btn: "Kopírovať adresu",
-      copied_toast: "Skopírované do schránky ✓",
-      foot_note: "MIT Open Source • 100% Offline kontextový AI prekladač",
-    },
+  const RTL_LANGS = new Set(["ar", "ar-EG", "he", "fa", "ur"]);
+  const LANG_BY_LOWER = new Map();
+  const LANG_META = new Map();
+  LANGUAGES.forEach((entry) => {
+    LANG_BY_LOWER.set(entry[0].toLowerCase(), entry[0]);
+    LANG_META.set(entry[0], {
+      code: entry[0],
+      bcp47: entry[1],
+      native: entry[2],
+      en: entry[3],
+      sk: entry[4],
+    });
+  });
+
+  // Inline English fallback so initial paint is instant and works offline
+  const EN_FALLBACK = {
+    page_title: "Perfect Offline Translator — Context-Aware AI Translator, 100% Offline",
+    page_desc: "Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows.",
+    lang_select_label: "Website language",
+    nav_context: "Why Context Matters",
+    nav_features: "Features",
+    nav_downloads: "Downloads",
+    nav_languages: "55 Languages",
+    nav_donate: "⚡ Donate",
+    hero_pill: "100% Offline • Zero Cloud • Zero Tracking • Open Source (MIT)",
+    hero_h1_pre: "Understands ",
+    hero_h1_grad: "full context like DeepL",
+    hero_h1_post: " — completely offline.",
+    hero_lead: "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
+    cta_download: "Download Free (v1.1.1)",
+    cta_examples: "See Context Examples",
+    cta_github: "Source on GitHub",
+    stat1_val: "0 bytes",
+    stat1_lbl: "Cloud traffic & tracking",
+    stat2_lbl: "Production languages",
+    stat3_val: "4 OS",
+    stat3_lbl: "Android, Linux, macOS, Win",
+    stat4_lbl: "Open-weight AI models",
+    ex_kicker: "THE DIFFERENCE",
+    ex_title: "Context-aware translation vs. word-by-word offline tools",
+    ex_sub: "Switch between real-world phrases below to see why dedicated offline neural models match DeepL & Google Translate while keeping every word private on your device.",
+    ex_src_tag: "Original source phrase",
+    ex_bad_badge: "✗ Conventional word-by-word offline translator",
+    ex_good_badge: "✓ Perfect Offline Translator (100% Offline AI)",
+    ex1_tab: "Idioms & Metaphors",
+    ex1_pair: "EN → SK",
+    ex1_bad: "Zlom si nohu na tvojej prezentácii zajtra! Nedostaň studené nohy, máš toto.",
+    ex1_bad_why: "Conventional offline translators translate literally word-for-word — producing gibberish.",
+    ex1_good: "Držím ti palce zajtra na prezentácii! Neboj sa, zvládneš to!",
+    ex1_good_why: "Our dedicated open-weight model (TranslateGemma) recognizes both idioms ('break a leg', 'get cold feet') and outputs natural idiomatic phrasing — 100% offline.",
+    ex2_tab: "Context & Homonyms",
+    ex2_pair: "EN → SK",
+    ex2_bad: "Sedel som pri rieke banka a skontroloval moju banku rovnováhu, kým môj telefón vybehol z poplatku, takže som nemohol zaplatiť poplatok za službu.",
+    ex2_bad_why: "Words 'bank' and 'charge' carry completely different meanings inside one sentence — legacy offline models confuse them.",
+    ex2_good: "Sedel som na brehu rieky a skontroloval som si zostatok na účte, zatiaľ čo sa mi vybil telefón, takže som nemohol zaplatiť servisný poplatok.",
+    ex2_good_why: "Understands full sentence semantics: 'river bank' vs 'bank balance', 'out of charge' vs 'service charge' — comparable to DeepL.",
+    ex3_tab: "Formal vs. Informal Tone",
+    ex3_pair: "EN → SK (Formal / Informal)",
+    ex3_bad: "Mohol by si mi poslať aktualizovanú zmluvu do piatka? (random mixing of formal & informal pronouns without tone control)",
+    ex3_bad_why: "Basic offline translators lack tone controls and randomly mix formal and informal pronouns.",
+    ex3_good: "Formal: \"Mohli by ste mi, prosím, poslať aktualizovanú zmluvu do piatka? Dajte mi vedieť, ak narazíte na akékoľvek problémy.\"\nInformal: \"Mohol by si mi do piatka poslať tú upravenú zmluvu? Daj mi vedieť, keby si narazil na nejaký problém.\"",
+    ex3_good_why: "One tap switches between formal, informal, business, legal, technical, or literary register with your custom glossary.",
+    ex4_tab: "Code, URLs & Docs",
+    ex4_pair: "EN → SK (Code protection)",
+    ex4_bad: "Pred tlačením do produkcie spusti `git zmena základu -i hlavný` a skontroluj https://offlinetranslator.app/dokumenty pre {meno_pouzivatela}.",
+    ex4_bad_why: "Standard translators frequently mangle CLI commands, URLs, and template variables.",
+    ex4_good: "Pred nasadením do produkcie spustite `git rebase -i main` a skontrolujte https://offlinetranslator.app/docs pre {user_name}.",
+    ex4_good_why: "Built-in inline token protection guarantees code snippets, URLs, emails, and placeholders remain 100% untouched.",
+    feat_kicker: "BUILT FOR REAL WORK",
+    feat_title: "Everything you expect from DeepL — owned by you",
+    feat_sub: "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp on Android, and local Ollama on desktop.",
+    f1_t: "Smart Hardware Auto-Benchmark",
+    f1_p: "On first launch, Android benchmarks RAM, CPU frequency, and ARMv9 SIMD to automatically download the highest-precision memory-safe model for your device — and auto-loads it seamlessly with zero manual setup.",
+    f2_t: "Offline .odt & .docx Documents",
+    f2_p: "Translate LibreOffice .odt, Word .docx, .pdf, .md, .txt, and .srt/.vtt subtitles locally while preserving styles, tables, and images. Works fully offline on phones too (note: speed depends on phone CPU performance).",
+    f3_t: "Tone, Context & Custom Glossary",
+    f3_p: "Control formal vs. informal address (Vy/Sie/vous vs. ty/du/tu), business, legal, or IT register, add custom context notes, enforce exact glossary terms, and inspect idiom alternatives.",
+    f4_t: "Strict Offline Guardrails",
+    f4_p: "Desktop strictly enforces loopback-only inference and blocks :cloud proxy models. Android needs the Network permission ONLY once to download the LLM model — afterwards we recommend turning Network permission off completely (works 100% offline with zero telemetry and backups disabled).",
+    f5_t: "Resumable Background Downloads",
+    f5_p: "One-time GGUF weight downloads run in an Android Foreground Service with WakeLock & HTTP Range resume — never interrupted when your screen locks.",
+    f6_t: "System-Wide Android Integration",
+    f6_p: "Highlight text in any app and tap Perfect Offline Translator, or share text directly via Android Share Sheet. Fold & tablet side-by-side split layout included.",
+    cmp_kicker: "HOW IT COMPARES",
+    cmp_title: "Cloud quality without surrendering your data",
+    cmp_th_feature: "Feature",
+    cmp_th_legacy: "Legacy Offline Apps",
+    cmp_r1_f: "Understands context, idioms & tone",
+    cmp_r1_pot: "✓ Yes (Dedicated AI Models)",
+    cmp_r1_cloud: "✓ Yes (Cloud)",
+    cmp_r1_leg: "✗ Word-by-word",
+    cmp_r2_f: "Works 100% offline (Airplane Mode)",
+    cmp_r2_pot: "✓ 100% Offline",
+    cmp_r2_cloud: "✗ Cloud Required",
+    cmp_r2_leg: "✓ Offline",
+    cmp_r3_f: "Zero telemetry, no account, no character limits",
+    cmp_r3_pot: "✓ Unlimited & Private",
+    cmp_r3_cloud: "✗ Limits / Logs / Paid",
+    cmp_r3_leg: "~ Varies",
+    cmp_r4_f: "Offline .odt / .docx / .pdf / .srt translation",
+    cmp_r4_pot: "✓ Preserves formatting",
+    cmp_r4_cloud: "~ Paid / Cloud upload",
+    cmp_r4_leg: "✗ Usually missing",
+    cmp_r5_f: "Open Source (MIT) & self-verifiable",
+    cmp_r5_pot: "✓ 100% Open Source",
+    cmp_r5_cloud: "✗ Proprietary",
+    cmp_r5_leg: "~ Mixed",
+    dl_kicker: "ALL PLATFORMS",
+    dl_title: "Download Perfect Offline Translator",
+    dl_sub: "Free, audited open-source builds for Android, Linux, macOS, and Windows — linked directly to verifiable GitHub Releases and source code.",
+    android_tag: "APK + Zapstore",
+    android_li1: "Bundled llama.cpp (ARMv9 NEON + Flash Attention) — no extra app needed",
+    android_li2: "3-tier auto-benchmark: TranslateGemma 4B i1-Q6_K (Flagship), i1-Q4_K_M (Mid), Qwen3.5 2B (Lite)",
+    android_li3: "Auto-loads on launch/typing; Switch button when multiple models installed",
+    android_li4: "Offline .odt / .docx translation (works offline; speed depends on phone CPU)",
+    android_li5: "🔒 Privacy tip: Network permission is ONLY needed once to download the LLM model — we recommend turning Network permission OFF afterwards!",
+    dl_apk_arm: "Download APK (ARM64 — Recommended)",
+    dl_apk_uni: "Universal APK",
+    dl_zapstore: "Zapstore Listing",
+    linux_tag: "GTK 4 + Web + CLI",
+    linux_li1: "Native GTK 4 desktop app + DeepL-style local Web UI + CLI (`lingualocal`)",
+    linux_li2: "Default local model: TranslateGemma 12B (~8.1 GB) via local Ollama",
+    linux_li3: "1-command desktop integration (`linux/install-linux-app.sh`)",
+    dl_linux_bin: "Download Linux x64",
+    dl_linux: "GTK 4 Installer (.tar.gz)",
+    macos_tag: "Apple Silicon & Intel",
+    macos_li1: "Native `Perfect Offline Translator.app` bundle + 1-click installer script",
+    macos_li2: "Runs TranslateGemma 12B / 4B natively on Apple Silicon GPU via Ollama",
+    macos_li3: "Full document translation (.odt, .docx, .pdf, .srt), glossary & history",
+    dl_macos_bin: "Download macOS (Apple Silicon)",
+    dl_macos: "App Bundle (.zip)",
+    win_tag: "Windows 10 / 11",
+    win_li1: "1-click PowerShell setup (`install-windows.ps1`) + Desktop shortcut",
+    win_li2: "Standalone desktop app window backed by 100% local Ollama",
+    win_li3: "Supports GPU acceleration (NVIDIA/AMD) and CPU-only machines",
+    dl_win_exe: "Download Windows (.exe)",
+    dl_win: "Installer (.zip)",
+    src_btn: "Inspect Source Code",
+    lang_kicker: "55 PRODUCTION LANGUAGES",
+    lang_title: "Global coverage including regional locales",
+    lang_sub: "Powered by Google's open-weight TranslateGemma production language set — including Slovak, Czech, Mexican Spanish (es-MX), Canadian French (fr-CA), Brazilian Portuguese (pt-BR), Egyptian Arabic (ar-EG), and Traditional Chinese (zh-TW).",
+    lang_search_ph: "Filter 55 languages (e.g. Slovak, Spanish, Japanese)...",
+    don_kicker: "SUPPORT INDEPENDENT OPEN SOURCE",
+    don_title: "⚡ Donate — Keep Privacy-First AI Free",
+    don_sub: "Perfect Offline Translator has no ads, no subscriptions, no investors, and zero telemetry. Support continued development privately with Bitcoin Lightning (directly to our self-hosted AlbyHub), Monero, or Shielded Zcash.",
+    ln_title: "⚡ Bitcoin Lightning",
+    ln_desc: "Enter or select an amount in sats to generate a live BOLT11 Lightning invoice directly from our AlbyHub node:",
+    ln_prompt_box: "Select a preset or enter an amount in sats above and click Generate Invoice to display the Lightning QR code.",
+    ln_sats_ph: "Amount in sats (e.g. 5000)",
+    ln_gen: "Generate Invoice",
+    ln_copy_inv: "Copy Invoice",
+    ln_open: "Open Wallet",
+    ln_creating: "Creating {sats} sats invoice from AlbyHub...",
+    ln_ready: "✓ {sats} sats BOLT11 invoice ready (AlbyHub)",
+    ln_error: "Could not generate invoice right now. Please try again.",
+    ln_invalid_sats: "Enter 100 – 10,000,000 sats",
+    xmr_title: "Monero (XMR)",
+    xmr_desc: "Private, untraceable open-source support via Monero:",
+    zec_title: "Zcash Shielded (ZEC)",
+    zec_desc: "Private Unified Shielded Zcash address:",
+    copy_btn: "Copy Address",
+    copied_toast: "Copied to clipboard ✓",
+    foot_note: "MIT Open Source • 100% Offline Context-Aware AI Translator",
+    foot_releases: "Releases",
+    foot_donate: "⚡ Donate",
   };
 
-  let lang = localStorage.getItem("pot_site_lang") ||
-    ((navigator.language || "en").toLowerCase().startsWith("sk") ||
-     (navigator.language || "en").toLowerCase().startsWith("cs") ? "sk" : "en");
+  const BUNDLES = { en: EN_FALLBACK };
+  let lang = "en";
   let activeExample = 0;
+  let loadSeq = 0;
 
   const $ = (id) => document.getElementById(id);
 
+  function matchLocaleTag(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    const norm = raw.trim().replace(/_/g, "-").toLowerCase();
+    if (!norm) return null;
+    if (LANG_BY_LOWER.has(norm)) return LANG_BY_LOWER.get(norm);
+    // Common regional / alias mappings
+    if (norm.startsWith("zh-hant") || norm === "zh-hk" || norm === "zh-mo" || norm === "zh-tw") return "zh-TW";
+    if (norm.startsWith("zh")) return "zh";
+    if (norm === "nb" || norm.startsWith("nb-") || norm === "nn" || norm.startsWith("nn-")) return "no";
+    if (norm === "tl" || norm.startsWith("tl-")) return "fil";
+    if (norm === "iw" || norm.startsWith("iw-")) return "he";
+    if (norm === "in" || norm.startsWith("in-")) return "id";
+    // Base language code fallback (e.g. de-AT -> de, es-AR -> es)
+    const base = norm.split("-")[0];
+    if (LANG_BY_LOWER.has(base)) return LANG_BY_LOWER.get(base);
+    return null;
+  }
+
+  function detectInitialLang() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = matchLocaleTag(params.get("lang"));
+      if (fromUrl) return fromUrl;
+    } catch (_) {}
+
+    try {
+      const saved = matchLocaleTag(localStorage.getItem("pot_site_lang"));
+      if (saved) return saved;
+    } catch (_) {}
+
+    const navList = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language || "en"];
+    for (const candidate of navList) {
+      const matched = matchLocaleTag(candidate);
+      if (matched) return matched;
+    }
+    return "en";
+  }
+
   function tr(key) {
-    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    const bundle = BUNDLES[lang];
+    if (bundle && typeof bundle[key] === "string") return bundle[key];
+    return typeof EN_FALLBACK[key] === "string" ? EN_FALLBACK[key] : key;
   }
 
   function showToast(msg) {
@@ -334,59 +298,166 @@
     el._t = setTimeout(() => el.classList.add("hidden"), 2500);
   }
 
+  function populateLangSelect() {
+    const sel = $("lang-select");
+    if (!sel) return;
+    sel.textContent = "";
+    LANGUAGES.forEach(([code, , nativeName]) => {
+      const opt = document.createElement("option");
+      opt.value = code;
+      opt.textContent = nativeName;
+      sel.appendChild(opt);
+    });
+  }
+
+  function getDisplayNamesHelper(activeLang) {
+    try {
+      const meta = LANG_META.get(activeLang);
+      const locale = meta ? meta.bcp47 : activeLang;
+      if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+        return new Intl.DisplayNames([locale], { type: "language" });
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function getLocalizedLangName(entry, dnHelper) {
+    const [code, , nativeName, enName, skName] = entry;
+    if (lang === "sk") return skName;
+    if (lang === "en") return enName;
+    if (dnHelper) {
+      try {
+        const localized = dnHelper.of(code);
+        if (localized && localized.toLowerCase() !== code.toLowerCase()) {
+          return localized;
+        }
+      } catch (_) {}
+    }
+    return nativeName;
+  }
+
   function applyLang() {
-    document.documentElement.lang = lang;
-    $("lang-toggle").textContent = lang === "sk" ? "EN" : "SK";
+    const meta = LANG_META.get(lang) || LANG_META.get("en");
+    document.documentElement.lang = meta.bcp47;
+    document.documentElement.dir = RTL_LANGS.has(lang) ? "rtl" : "ltr";
+
+    document.title = tr("page_title");
+    const metaDesc = $("meta-desc");
+    if (metaDesc) metaDesc.setAttribute("content", tr("page_desc"));
+
+    const sel = $("lang-select");
+    if (sel) {
+      sel.value = lang;
+      sel.setAttribute("aria-label", tr("lang_select_label"));
+    }
+
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = tr(el.dataset.i18n);
     });
+
     const search = $("lang-search");
     if (search) search.placeholder = tr("lang_search_ph");
     const satsInput = $("custom-sats-input");
     if (satsInput) satsInput.placeholder = tr("ln_sats_ph");
+
     renderExamples();
     renderLanguages(search ? search.value : "");
+  }
+
+  async function setLanguage(targetCode, { persist = true, updateUrl = false, announce = false } = {}) {
+    const matched = matchLocaleTag(targetCode) || "en";
+    const mySeq = ++loadSeq;
+
+    if (!BUNDLES[matched]) {
+      try {
+        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json`);
+        if (resp.ok) {
+          const parsed = await resp.json();
+          if (parsed && typeof parsed === "object") {
+            BUNDLES[matched] = parsed;
+          }
+        }
+      } catch (_) {
+        // Offline or network failure falls back safely to English strings
+      }
+    }
+
+    if (mySeq !== loadSeq) return;
+    lang = matched;
+    if (persist) {
+      try {
+        localStorage.setItem("pot_site_lang", lang);
+      } catch (_) {}
+    }
+    if (updateUrl) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("lang", lang);
+        window.history.replaceState(null, "", url.toString());
+      } catch (_) {}
+    }
+    applyLang();
+    if (announce) {
+      const m = LANG_META.get(lang);
+      if (m) showToast(`${m.native} ✓`);
+    }
   }
 
   function renderExamples() {
     const tabsWrap = $("example-tabs");
     tabsWrap.textContent = "";
-    EXAMPLES.forEach((ex, idx) => {
+    for (let idx = 0; idx < EXAMPLE_SOURCES.length; idx++) {
+      const n = idx + 1;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "example-tab" + (idx === activeExample ? " active" : "");
-      btn.textContent = lang === "sk" ? ex.tab_sk : ex.tab_en;
+      btn.textContent = tr(`ex${n}_tab`);
       btn.addEventListener("click", () => {
         activeExample = idx;
         renderExamples();
       });
       tabsWrap.appendChild(btn);
-    });
+    }
 
-    const cur = EXAMPLES[activeExample];
-    $("ex-pair").textContent = cur.pair;
-    $("ex-source").textContent = cur.source;
-    $("ex-bad").textContent = cur.bad;
-    $("ex-bad-why").textContent = lang === "sk" ? cur.bad_why_sk : cur.bad_why_en;
-    $("ex-good").textContent = cur.good;
-    $("ex-good-why").textContent = lang === "sk" ? cur.good_why_sk : cur.good_why_en;
+    const n = activeExample + 1;
+    $("ex-pair").textContent = tr(`ex${n}_pair`);
+    $("ex-source").textContent = EXAMPLE_SOURCES[activeExample];
+    $("ex-bad").textContent = tr(`ex${n}_bad`);
+    $("ex-bad-why").textContent = tr(`ex${n}_bad_why`);
+    $("ex-good").textContent = tr(`ex${n}_good`);
+    $("ex-good-why").textContent = tr(`ex${n}_good_why`);
   }
 
   function renderLanguages(filterText) {
     const q = (filterText || "").trim().toLowerCase();
     const grid = $("lang-grid");
     grid.textContent = "";
-    LANGUAGES.forEach(([code, skName, enName]) => {
-      const disp = lang === "sk" ? skName : enName;
-      if (q && !disp.toLowerCase().includes(q) && !enName.toLowerCase().includes(q) && !skName.toLowerCase().includes(q) && !code.toLowerCase().includes(q)) {
+    const dnHelper = getDisplayNamesHelper(lang);
+
+    LANGUAGES.forEach((entry) => {
+      const [code, , nativeName, enName, skName] = entry;
+      const disp = getLocalizedLangName(entry, dnHelper);
+      if (
+        q &&
+        !disp.toLowerCase().includes(q) &&
+        !nativeName.toLowerCase().includes(q) &&
+        !enName.toLowerCase().includes(q) &&
+        !skName.toLowerCase().includes(q) &&
+        !code.toLowerCase().includes(q)
+      ) {
         return;
       }
-      const chip = document.createElement("div");
-      chip.className = "lang-chip";
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "lang-chip" + (code === lang ? " active" : "");
+      chip.title = nativeName;
       chip.textContent = disp;
       const codeSpan = document.createElement("span");
       codeSpan.textContent = code;
       chip.appendChild(codeSpan);
+      chip.addEventListener("click", () => {
+        setLanguage(code, { persist: true, updateUrl: true, announce: true });
+      });
       grid.appendChild(chip);
     });
   }
@@ -401,7 +472,9 @@
     const promptBox = $("ln-prompt-box");
     const resultWrap = $("ln-result-wrap");
 
-    statusEl.textContent = lang === "sk" ? `Generujem ${sats.toLocaleString()} sats faktúru z AlbyHub...` : `Creating ${sats.toLocaleString()} sats invoice from AlbyHub...`;
+    const meta = LANG_META.get(lang);
+    const formattedSats = sats.toLocaleString(meta ? meta.bcp47 : undefined);
+    statusEl.textContent = tr("ln_creating").replace("{sats}", formattedSats);
     try {
       const resp = await fetch(`/api/ln-invoice.php?sats=${encodeURIComponent(String(sats))}`);
       const data = await resp.json();
@@ -416,21 +489,17 @@
       }
       promptBox.classList.add("hidden");
       resultWrap.classList.remove("hidden");
-      statusEl.textContent = lang === "sk"
-        ? `✓ BOLT11 faktúra na ${sats.toLocaleString()} sats pripravená (AlbyHub)`
-        : `✓ ${sats.toLocaleString()} sats BOLT11 invoice ready (AlbyHub)`;
-    } catch (err) {
-      statusEl.textContent = lang === "sk"
-        ? "Nepodarilo sa vygenerovať faktúru. Skúste znova o chvíľu."
-        : "Could not generate invoice right now. Please try again.";
+      statusEl.textContent = tr("ln_ready").replace("{sats}", formattedSats);
+    } catch (_) {
+      statusEl.textContent = tr("ln_error");
     }
   }
 
   // Wire UI
-  $("lang-toggle").addEventListener("click", () => {
-    lang = lang === "sk" ? "en" : "sk";
-    localStorage.setItem("pot_site_lang", lang);
-    applyLang();
+  populateLangSelect();
+
+  $("lang-select").addEventListener("change", (e) => {
+    setLanguage(e.target.value, { persist: true, updateUrl: true });
   });
 
   $("lang-search").addEventListener("input", (e) => renderLanguages(e.target.value));
@@ -457,7 +526,7 @@
   $("gen-custom-ln-btn").addEventListener("click", () => {
     const val = parseInt($("custom-sats-input").value, 10);
     if (!Number.isFinite(val) || val < 100 || val > 10000000) {
-      showToast(lang === "sk" ? "Zadajte sumu 100 – 10 000 000 sats" : "Enter 100 – 10,000,000 sats");
+      showToast(tr("ln_invalid_sats"));
       $("custom-sats-input").focus();
       return;
     }
@@ -481,5 +550,10 @@
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
   $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-windows.zip`;
 
+  // Initialize language (URL ?lang= > localStorage > navigator.languages > en)
+  const initialLang = detectInitialLang();
   applyLang();
+  if (initialLang !== "en") {
+    setLanguage(initialLang, { persist: false, updateUrl: false });
+  }
 })();
