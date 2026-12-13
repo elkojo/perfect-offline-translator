@@ -246,9 +246,9 @@ class LocalInferenceEngine {
     }.flowOn(Dispatchers.IO)
 
     private fun buildBestPrompt(req: PromptRequest, profile: String): String {
-        if (profile == "translategemma") {
-            // Already wrapped in canonical <start_of_turn>user ... <end_of_turn>\n<start_of_turn>model\n
-            return PromptBuilder.buildOnDevicePrompt(req, "translategemma")
+        if (profile == "translategemma" || profile == "hymt3") {
+            // Canonical native turn wrapper emitted directly (Gemma 3 / Hunyuan-Dense)
+            return PromptBuilder.buildOnDevicePrompt(req, profile)
         }
         return try {
             val sys = buildString {

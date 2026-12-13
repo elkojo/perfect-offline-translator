@@ -1,23 +1,22 @@
 repository: https://github.com/wilderko/perfect-offline-translator
 website: https://offlinetranslator.app
 name: Perfect Offline Translator
-summary: Context-aware offline AI translator like DeepL — 100% offline (55 languages, neural TTS, .odt/.docx)
+summary: Context-aware offline AI translator like DeepL — 55 languages, Live Voice Interpreter, ASR, TTS & 150 MB PDF/.odt/.docx
 description: |
   Perfect Offline Translator understands the full context, idioms, and tone of your text — just like DeepL or Google Translate — while running 100% offline, which is its biggest advantage. Zero cloud traffic, zero tracking, works even in Airplane Mode.
 
-  Powered by on-device GGUF models (TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration, plus bundled Sherpa-ONNX offline neural Text-to-Speech (Kokoro-82M + Piper VITS).
+  Powered by on-device GGUF models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, ultra-lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration, plus bundled Sherpa-ONNX for BOTH 100% offline studio Speech Recognition (NVIDIA Parakeet-TDT 0.6B v3 + OpenAI Whisper Large-v3-Turbo + Silero VAD v5) AND neural Text-to-Speech (Kokoro-82M + Piper VITS).
 
   Highlights:
-  - 55 production languages with offline auto-detection and tuned TranslateGemma decoding for crisp grammar & idioms
-  - 100% Offline Neural Text-to-Speech (TTS): listen to any translation aloud via on-device Kokoro-82M Studio Multi-Lang & Piper VITS neural voices (47+ languages including Slovak, Czech, German, English, Spanish, French, Japanese, Chinese) + instant offline system TTS fallback
-  - Prominent 1-tap Copy & Listen buttons on every translation and history entry
-  - Automatic hardware benchmark selects the optimal memory-safe model for your phone (TranslateGemma 4B i1-Q6_K for 12-16 GB flagships, 4B i1-Q4_K_M for mid-range, Qwen3.5 2B for older phones)
-  - Network permission is ONLY needed once to download the offline LLM model (and optional neural TTS voices) — afterwards we strongly recommend revoking/disabling the Network permission in Android/GrapheneOS settings (the app runs 100% offline with zero internet access!)
+  - 🎙️ 100% Offline Speech Recognition & Real-Time Live Interpreter: dictate or hold 2-way hands-free voice conversations completely offline via NVIDIA Parakeet-TDT 0.6B v3 (beats Whisper Large-v3 across 25 EU languages incl. Slovak, Czech, German, English) or OpenAI Whisper Large-v3-Turbo (99 languages) with Silero VAD v5 and echo-free Auto-Speak
+  - 🔊 100% Offline Neural Text-to-Speech (TTS): listen to any translation aloud via on-device Kokoro-82M Studio Multi-Lang & Piper VITS neural voices (47+ languages) + instant offline system TTS fallback
+  - ✨ First-Launch Full-Language Auto-Setup: automatically downloads the best hardware-matched translation LLM + neural TTS + offline ASR for your device's language AND English by default
+  - ⚡ Ultra-Lightweight Tencent Hy-MT3 1.8B models (1.35 GB Q4_K_M & 588 MB IQ2_XXS, 102 languages incl. Slovak & Czech) alongside flagship TranslateGemma 4B i1-Q6_K / i1-Q4_K_M
+  - 📄 Offline .pdf, .odt, .docx, .md, and .txt document translation up to 150 MB preserving styles, tables, and images (works fully offline; longer documents may be slow depending on phone performance)
+  - 🔒 Network permission is ONLY needed once to download the offline LLM, ASR, and neural TTS models — afterwards we strongly recommend revoking/disabling the Network permission in Android/GrapheneOS settings (the app runs 100% offline with zero internet access!)
   - Background resumable downloads that continue even when the screen is locked
-  - Offline .odt and .docx document translation preserving styles, tables, and images (works fully offline, though longer documents may be slow depending on phone performance)
-  - Tone/Formality presets, custom context guidance, terminology glossary, code/URL protection, and alternatives/idiom nuances
-  - Multi-language UI (10 languages) + Fold/tablet side-by-side split layout
-  - System-wide text selection integration (highlight text in any app -> Perfect Offline Translator)
+  - Tone/Formality presets, custom context guidance, terminology glossary, code/URL protection, prominent 1-tap Copy & Listen buttons, and alternatives/idiom nuances
+  - Multi-language UI (10 languages) + Fold/tablet side-by-side split layout + system-wide text selection integration
   - Optional private LAN mode to offload to your own Linux PC (public cloud blocked)
 
   Supported languages (55 production languages):

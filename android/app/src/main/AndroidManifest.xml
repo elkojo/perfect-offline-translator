@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Used ONLY when user explicitly taps Dictate or Live Translation (100% on-device Sherpa-ONNX ASR) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Required on Android 11+ for built-in offline TextToSpeech fallback discovery -->
     <queries>

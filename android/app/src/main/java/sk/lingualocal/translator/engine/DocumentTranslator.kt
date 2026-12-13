@@ -3,6 +3,9 @@ package sk.lingualocal.translator.engine
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -42,10 +45,10 @@ class DocumentTranslator(private val context: Context) {
     private val outDir: File = File(context.cacheDir, "translated_docs").apply { mkdirs() }
 
     companion object {
-        private const val MAX_INPUT_BYTES = 50L * 1024 * 1024 // 50 MB raw document limit
+        private const val MAX_INPUT_BYTES = 150L * 1024 * 1024 // 150 MB raw document limit (supports large PDFs)
         private const val MAX_ZIP_ENTRIES = 2000
-        private const val MAX_ZIP_ENTRY_BYTES = 30L * 1024 * 1024 // 30 MB per XML/entry
-        private const val MAX_ZIP_TOTAL_BYTES = 80L * 1024 * 1024 // 80 MB total uncompressed
+        private const val MAX_ZIP_ENTRY_BYTES = 80L * 1024 * 1024 // 80 MB per XML/entry
+        private const val MAX_ZIP_TOTAL_BYTES = 250L * 1024 * 1024 // 250 MB total uncompressed
     }
 
     private fun sanitizeFilename(raw: String): String {
@@ -71,12 +74,37 @@ class DocumentTranslator(private val context: Context) {
                 if (n <= 0) break
                 total += n
                 if (total > MAX_INPUT_BYTES) {
-                    error("Súbor $filename presahuje bezpečnostný limit 50 MB.")
+                    error("File $filename exceeds the 150 MB safety limit.")
                 }
                 baos.write(buf, 0, n)
             }
-        } ?: error("Nepodarilo sa otvoriť súbor $filename.")
+        } ?: error("Could not open file $filename.")
         return baos.toByteArray()
+    }
+
+    private fun copyStreamToTempFile(uri: Uri, filename: String): File {
+        val tmp = File(outDir, "in_${System.currentTimeMillis()}_${sanitizeFilename(filename)}")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > MAX_INPUT_BYTES) {
+                            error("File $filename exceeds the 150 MB safety limit.")
+                        }
+                        out.write(buf, 0, n)
+                    }
+                }
+            } ?: error("Could not open file $filename.")
+            return tmp
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw t
+        }
     }
 
     suspend fun translateUri(
@@ -97,9 +125,18 @@ class DocumentTranslator(private val context: Context) {
         val stem = if (dot > 0) filename.substring(0, dot) else filename
         val ext = if (dot > 0) filename.substring(dot).lowercase() else ""
 
-        val rawBytes = readStreamBounded(uri, filename)
-
         val safeTarget = targetLang.replace(Regex("[^A-Za-z0-9_-]"), "")
+        if (ext == ".pdf") {
+            val outName = sanitizeFilename("${stem}_${safeTarget}.md")
+            val tmpFile = copyStreamToTempFile(uri, filename)
+            return@withContext try {
+                translatePdf(tmpFile, outName, sourceLang, targetLang, translateUnit, onProgress)
+            } finally {
+                tmpFile.delete()
+            }
+        }
+
+        val rawBytes = readStreamBounded(uri, filename)
         val outName = sanitizeFilename("${stem}_${safeTarget}$ext")
         when (ext) {
             ".docx" -> translateDocx(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
@@ -113,8 +150,92 @@ class DocumentTranslator(private val context: Context) {
                 translateUnit,
                 onProgress,
             )
-            else -> error("Nepodporovaný formát '$ext'. Podporované sú: .docx, .odt, .txt, .md")
+            else -> error("Unsupported format '$ext'. Supported: .pdf, .docx, .odt, .txt, .md")
         }
+    }
+
+    private suspend fun translatePdf(
+        pdfFile: File,
+        outName: String,
+        sourceLang: String,
+        targetLang: String,
+        translateUnit: suspend (String, String, String, String, String) -> String,
+        onProgress: (Int, Int, String) -> Unit,
+    ): AndroidDocResult {
+        PDFBoxResourceLoader.init(context.applicationContext)
+        val outPages = mutableListOf<String>()
+        var totalUnits = 0
+        var resolvedSrc = sourceLang
+        var prevSrc = ""
+        var prevTgt = ""
+
+        PDDocument.load(pdfFile).use { doc ->
+            val pageCount = doc.numberOfPages
+            if (pageCount <= 0) error("PDF contains no readable pages.")
+            val stripper = PDFTextStripper()
+
+            for (page in 1..pageCount) {
+                if (!coroutineContext.isActive) error("Document translation cancelled.")
+                stripper.startPage = page
+                stripper.endPage = page
+                val rawPage = stripper.getText(doc).trim()
+                if (rawPage.isBlank()) continue
+
+                if (resolvedSrc == "auto") {
+                    resolvedSrc = LanguageDetector.detect(rawPage.take(2000)).code
+                }
+
+                // Split page into manageable chunks (~900 chars) for accurate on-device LLM context
+                val chunks = splitIntoPdfChunks(rawPage, maxChars = 900)
+                val translatedChunks = mutableListOf<String>()
+                for ((ci, chunk) in chunks.withIndex()) {
+                    if (!coroutineContext.isActive) error("Document translation cancelled.")
+                    onProgress(
+                        page - 1,
+                        pageCount,
+                        "PDF page $page/$pageCount (${ci + 1}/${chunks.size})",
+                    )
+                    val tr = translateUnit(chunk, resolvedSrc, targetLang, prevSrc, prevTgt)
+                    translatedChunks += tr
+                    prevSrc = chunk.takeLast(240)
+                    prevTgt = tr.takeLast(240)
+                    totalUnits++
+                }
+                outPages += "<!-- Page $page -->\n" + translatedChunks.joinToString("\n\n")
+            }
+        }
+        if (totalUnits == 0) {
+            error("No selectable text found in PDF (scanned image-only PDFs require OCR).")
+        }
+        onProgress(totalUnits, totalUnits, "Done")
+        val full = outPages.joinToString("\n\n---\n\n")
+        val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
+        return AndroidDocResult(outFile, outName, "text/markdown", totalUnits, resolvedSrc, targetLang, full.take(3000))
+    }
+
+    private fun splitIntoPdfChunks(text: String, maxChars: Int): List<String> {
+        val paras = text.split(Regex("\n\\s*\n")).map { it.trim() }.filter { it.isNotEmpty() }
+        val out = mutableListOf<String>()
+        val cur = StringBuilder()
+        for (p in paras) {
+            if (cur.isNotEmpty() && cur.length + p.length + 2 > maxChars) {
+                out += cur.toString().trim()
+                cur.clear()
+            }
+            if (p.length > maxChars) {
+                var idx = 0
+                while (idx < p.length) {
+                    val end = (idx + maxChars).coerceAtMost(p.length)
+                    out += p.substring(idx, end).trim()
+                    idx = end
+                }
+            } else {
+                if (cur.isNotEmpty()) cur.append("\n\n")
+                cur.append(p)
+            }
+        }
+        if (cur.isNotEmpty()) out += cur.toString().trim()
+        return out
     }
 
     private suspend fun translatePlainText(

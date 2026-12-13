@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="sk" data-theme="light">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Perfect Offline Translator — 100% Offline Kontextový Prekladač</title>
+  <title>Perfect Offline Translator — 100% Offline Context-Aware Translator</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -105,7 +105,36 @@
               <span data-i18n="context_btn">Kontext</span>
               <span id="context-active-dot" class="mini-dot hidden"></span>
             </button>
+
+            <button id="live-toggle-btn" class="btn btn-secondary btn-sm" type="button" title="Živý offline tlmočník (Parakeet-TDT / Whisper)">
+              <span>🎙️</span>
+              <span data-i18n="live_btn">Live</span>
+            </button>
           </div>
+        </div>
+
+        <!-- Expandable Live Offline Interpreter Drawer -->
+        <div id="live-drawer" class="live-drawer card hidden">
+          <div class="live-head">
+            <div class="live-title-wrap">
+              <span id="live-dot" class="live-dot"></span>
+              <strong data-i18n="live_title">Živý offline tlmočník</strong>
+              <span id="live-status-text" class="muted small">Počúvam...</span>
+            </div>
+            <div class="live-controls">
+              <label class="checkbox-pill">
+                <input type="checkbox" id="live-autospeak-cb" checked />
+                <span data-i18n="live_autospeak">Automaticky čítať</span>
+              </label>
+              <label class="checkbox-pill">
+                <input type="checkbox" id="live-twoway-cb" checked />
+                <span data-i18n="live_twoway">2-smerný auto</span>
+              </label>
+              <button id="live-stop-btn" class="btn btn-danger btn-xs" type="button" data-i18n="stop">Zastaviť</button>
+            </div>
+          </div>
+          <div class="live-rms-track"><div id="live-rms-fill" class="live-rms-fill"></div></div>
+          <div id="live-turns-list" class="live-turns"></div>
         </div>
 
         <!-- Expandable Context Guidance Drawer -->
@@ -123,7 +152,8 @@
               type="text"
               id="context-note-input"
               class="text-input"
-              placeholder="Napr.: Dialóg dvoch programátorov, neformálne tykanie; 'branch' prekladať ako 'vetva'..."
+              data-i18n-placeholder="context_placeholder"
+              placeholder="e.g., Dialogue between two engineers, informal tone; translate 'branch' as 'vetva'..."
             />
             <button id="clear-context-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
           </div>
@@ -137,7 +167,8 @@
               <textarea
                 id="source-text"
                 class="editor-textarea"
-                placeholder="Napíšte alebo vložte text na preklad... (Ctrl+Enter pre okamžitý preklad)"
+                data-i18n-placeholder="source_placeholder"
+                placeholder="Type or paste text to translate... (Ctrl+Enter for instant translation)"
                 spellcheck="false"
               ></textarea>
             </div>
@@ -149,7 +180,8 @@
                 <span id="applied-glossary-pill" class="info-chip hidden"></span>
               </div>
               <div class="pane-actions">
-                <button id="speak-source-btn" class="btn btn-ghost btn-sm" type="button" title="Prečítať zdrojový text (100% offline)">🔊</button>
+                <button id="dictate-btn" class="btn btn-ghost btn-sm" type="button" data-i18n-title="dictate_tooltip" title="Dictate by voice (100% offline)">🎤</button>
+                <button id="speak-source-btn" class="btn btn-ghost btn-sm" type="button" data-i18n-title="speak_src_tooltip" title="Read source text aloud (100% offline)">🔊</button>
                 <button id="paste-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="paste">Vložiť</button>
                 <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
                 <button id="stop-btn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="stop">Zastaviť</button>
@@ -211,7 +243,7 @@
           <div class="section-header">
             <div>
               <h2 data-i18n="doc_title">Offline preklad dokumentov</h2>
-              <p class="muted" data-i18n="doc_sub">Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf, .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.</p>
+              <p class="muted" data-i18n="doc_sub">Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf (do 150 MB), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.</p>
             </div>
           </div>
 
@@ -226,7 +258,7 @@
             <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.pdf,.srt,.vtt" hidden />
             <div class="dropzone-icon">📄</div>
             <p class="dropzone-title" data-i18n="drop_prompt">Pretiahnite súbor sem alebo kliknite pre výber</p>
-            <p class="muted small">.docx • .odt • .pdf • .md • .txt • .srt • .vtt</p>
+            <p class="muted small">.docx • .odt • .pdf (max 150 MB) • .md • .txt • .srt • .vtt</p>
             <button id="pick-file-btn" class="btn btn-secondary" type="button" data-i18n="choose_file">Vybrať súbor</button>
           </div>
 
@@ -277,9 +309,9 @@
             <select id="gloss-src-lang" class="select-compact"></select>
             <span class="arrow">→</span>
             <select id="gloss-tgt-lang" class="select-compact"></select>
-            <input type="text" id="gloss-src-term" class="text-input" placeholder="Zdrojový pojem (napr. deployment)" required />
-            <input type="text" id="gloss-tgt-term" class="text-input" placeholder="Cieľový preklad (napr. nasadenie)" required />
-            <input type="text" id="gloss-note" class="text-input" placeholder="Poznámka (voliteľné)" />
+            <input type="text" id="gloss-src-term" class="text-input" data-i18n-placeholder="gloss_src_ph" placeholder="Source term (e.g. deployment)" required />
+            <input type="text" id="gloss-tgt-term" class="text-input" data-i18n-placeholder="gloss_tgt_ph" placeholder="Target term (e.g. nasadenie)" required />
+            <input type="text" id="gloss-note" class="text-input" data-i18n-placeholder="gloss_note_ph" placeholder="Note (optional)" />
             <button type="submit" class="btn btn-primary btn-sm" data-i18n="add_term">+ Pridať</button>
           </form>
 
@@ -317,7 +349,7 @@
               <p class="muted" id="history-stats-line"></p>
             </div>
             <div class="row-actions">
-              <input type="search" id="history-search" class="text-input search-input" placeholder="Hľadať v prekladoch..." />
+              <input type="search" id="history-search" class="text-input search-input" data-i18n-placeholder="history_search_ph" placeholder="Search translations..." />
               <label class="checkbox-pill">
                 <input type="checkbox" id="history-fav-only" />
                 <span data-i18n="fav_only">Len obľúbené ★</span>
@@ -356,10 +388,21 @@
             <div class="progress-track"><div id="pull-progress-bar" class="progress-fill"></div></div>
           </div>
 
+          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="stt_models_title">🎤 Offline rozpoznávanie reči (ASR / Live tlmočník)</h3>
+          <p class="muted small" id="stt-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="stt_models_sub">NVIDIA Parakeet-TDT 0.6B v3 a OpenAI Whisper Large-v3-Turbo bežia 100 % lokálne cez Sherpa-ONNX pre diktovanie aj živý preklad.</p>
+          <div id="stt-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
+            <div class="progress-top">
+              <span id="stt-pull-progress-msg">Sťahujem model reči...</span>
+              <strong id="stt-pull-progress-pct"></strong>
+            </div>
+            <div class="progress-track"><div id="stt-pull-progress-bar" class="progress-fill"></div></div>
+          </div>
+          <div id="stt-models-grid" class="models-grid"></div>
+
           <h3 class="subhead" style="margin-top: 2rem;" data-i18n="tts_voices_title">🔊 Offline neurónové hlasy (Text-to-Speech)</h3>
           <p class="muted small" id="tts-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="tts_voices_sub">Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) beží 100 % offline. Stiahnite si hlasy pre jazyky, ktoré chcete počúvať.</p>
           <div style="margin-bottom: 0.75rem;">
-            <input type="search" id="tts-voice-search" class="text-input search-input" placeholder="Filtrovať hlasy (Slovenčina, Deutsch, Kokoro)..." />
+            <input type="search" id="tts-voice-search" class="text-input search-input" data-i18n-placeholder="tts_search_ph" placeholder="Filter voices (English, Slovak, German, Kokoro)..." />
           </div>
           <div id="tts-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
             <div class="progress-top">

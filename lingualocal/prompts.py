@@ -24,10 +24,44 @@ def build_translation_messages(
     ctx: TranslationContext,
     model_profile: str = "llm",
 ) -> list[dict[str, str]]:
-    """Build optimal messages for either TranslateGemma or a context-aware general LLM."""
+    """Build optimal messages for TranslateGemma, Tencent Hy-MT3, or a context-aware general LLM."""
     if model_profile == "translategemma":
         return _build_translategemma_messages(text, ctx)
+    if model_profile == "hymt":
+        return _build_hymt_messages(text, ctx)
     return _build_contextual_llm_messages(text, ctx)
+
+
+def _build_hymt_messages(
+    text: str, ctx: TranslationContext
+) -> list[dict[str, str]]:
+    """Canonical Tencent Hy-MT3 / Hy-MT2 translation prompt format (102 languages incl. SK/CZ)."""
+    tgt = ctx.target_lang
+    tone: ToneProfile = TONES_BY_ID.get(ctx.tone_id, TONES_BY_ID["neutral"])
+    parts: list[str] = []
+    if ctx.user_context.strip() or (ctx.previous_source.strip() and ctx.previous_translation.strip()):
+        bg_lines = ["[Background Information]"]
+        if ctx.user_context.strip():
+            bg_lines.append(ctx.user_context.strip())
+        if ctx.previous_source.strip() and ctx.previous_translation.strip():
+            bg_lines.append(
+                f'Previous segment: "{ctx.previous_source.strip()}" -> "{ctx.previous_translation.strip()}" (do not re-translate).'
+            )
+        parts.append("\n".join(bg_lines))
+    if ctx.glossary:
+        gl_lines = ["Reference the following translations:"]
+        for k, v in ctx.glossary.items():
+            gl_lines.append(f"{k} translates to {v}")
+        parts.append("\n".join(gl_lines))
+    instr = f"Translate the following text into {tgt.name_en}."
+    if ctx.tone_id != "neutral":
+        instr += f" The translation style must strictly conform to [{tone.prompt_instruction}]."
+    if ctx.has_placeholders:
+        instr += " Preserve placeholder tokens like [[LL_TOKEN_0]] verbatim without modifying or translating them."
+    instr += " Note that you must ONLY output the translated result without any additional explanation:"
+    parts.append(instr)
+    parts.append(text.strip())
+    return [{"role": "user", "content": "\n\n".join(parts)}]
 
 
 def _build_translategemma_messages(

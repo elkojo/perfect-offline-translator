@@ -28,9 +28,9 @@ from .ollama_client import detect_model_profile
 from .prompts import TranslationContext, build_translation_messages
 
 SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"}
-MAX_DOCUMENT_BYTES = 50 * 1024 * 1024  # 50 MB raw limit
+MAX_DOCUMENT_BYTES = 150 * 1024 * 1024  # 150 MB raw limit (supports large PDFs & books)
 MAX_ZIP_ENTRIES = 2000
-MAX_ZIP_TOTAL_UNCOMPRESSED = 100 * 1024 * 1024  # 100 MB decompressed limit (zip bomb defense)
+MAX_ZIP_TOTAL_UNCOMPRESSED = 300 * 1024 * 1024  # 300 MB decompressed limit (zip bomb defense)
 
 
 def _sanitize_stem(raw_stem: str) -> str:
@@ -94,7 +94,7 @@ def translate_document(
 ) -> DocumentTranslationResult:
     """Translate an uploaded or local document completely offline."""
     if len(content) > MAX_DOCUMENT_BYTES:
-        raise ValueError("Document exceeds maximum allowed size (50 MB).")
+        raise ValueError("Document exceeds maximum allowed size (150 MB).")
     path = Path(Path(filename).name)
     ext = path.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:

@@ -80,7 +80,7 @@ class TestSecurityAndLanguages(unittest.TestCase):
             store = LocalStorage(Path(tmp) / "test.db")
             eng = TranslationEngine(ollama=_DummyOllama(), storage=store)
             with self.assertRaises(ValueError):
-                translate_document(eng, filename="big.txt", content=b"a" * (50 * 1024 * 1024 + 1))
+                translate_document(eng, filename="big.txt", content=b"a" * (150 * 1024 * 1024 + 1))
 
 
 if __name__ == "__main__":

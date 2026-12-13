@@ -18,8 +18,8 @@ android {
         applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     splits {
@@ -81,8 +81,11 @@ dependencies {
     // On-device offline neural TTS runtime (Sherpa-ONNX v1.13.8: Kokoro-82M + Piper VITS + MMS + espeak-ng)
     implementation(files("libs/sherpa-onnx-static-1.13.8.aar"))
 
-    // Pure-Java tar.bz2 extraction for on-demand offline neural voice packs
+    // Pure-Java tar.bz2 extraction for on-demand offline neural voice & ASR packs
     implementation("org.apache.commons:commons-compress:1.27.1")
+
+    // Pure-Android offline PDF text extraction (supports large PDFs up to 150 MB)
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Pure-Java offline QR code matrix encoder for Donate modal (zero network)
     implementation("com.google.zxing:core:3.5.3")

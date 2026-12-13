@@ -131,4 +131,51 @@ class LanguageCatalogAndSecurityTest {
         assertEquals("Pozastaviť", skNotif.pauseAction)
         assertEquals("Pausieren", deNotif.pauseAction)
     }
+
+    @Test
+    fun hyMt3PromptAndSttCatalogVerification() {
+        val req = PromptRequest(
+            text = "Ahoj, ako sa máš?",
+            sourceLang = LanguageCatalog.find("sk"),
+            targetLang = LanguageCatalog.find("de"),
+            tone = LanguageCatalog.findTone("neutral"),
+        )
+        val prompt = PromptBuilder.buildOnDevicePrompt(req, "hymt3")
+        assertTrue(prompt.startsWith("<｜hy_begin▁of▁sentence｜><｜hy_User｜>"))
+        assertTrue(prompt.contains("German"))
+        assertTrue(prompt.endsWith("<｜hy_Assistant｜>"))
+        assertEquals("Hallo, wie geht es dir?", PromptBuilder.cleanOutput("Hallo, wie geht es dir?<｜hy_place▁holder▁no▁2｜>"))
+
+        // Verify Tencent Hy-MT3 1.8B Q4 & IQ2_XXS lightweight models exist with HTTPS URLs
+        val hyQ4 = LanguageCatalog.recommendedGgufs.firstOrNull { it.id == "hy-mt3-1.8b-q4" }
+        val hyIq2 = LanguageCatalog.recommendedGgufs.firstOrNull { it.id == "hy-mt3-1.8b-iq2" }
+        assertTrue(hyQ4 != null && hyQ4.downloadUrl.startsWith("https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/"))
+        assertTrue(hyIq2 != null && hyIq2.downloadUrl.startsWith("https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF/"))
+
+        // Verify Offline Speech Recognition (ASR) catalog & selection
+        val stt = sk.lingualocal.translator.engine.SttModelCatalog
+        assertEquals("parakeet-tdt-0.6b-v3", stt.recommendedForLanguage("sk").id)
+        assertEquals("parakeet-tdt-0.6b-v3", stt.recommendedForLanguage("cs").id)
+        assertEquals("whisper-turbo", stt.recommendedForLanguage("ja").id)
+        assertEquals(
+            "parakeet-tdt-0.6b-v3",
+            stt.pickInstalled(setOf("parakeet-tdt-0.6b-v3", "whisper-turbo"), null, "sk")?.id
+        )
+        assertEquals(
+            "whisper-turbo",
+            stt.pickInstalled(setOf("parakeet-tdt-0.6b-v3", "whisper-turbo"), null, "ja")?.id
+        )
+        assertTrue(stt.SILERO_VAD_URL.startsWith("https://github.com/k2-fsa/sherpa-onnx/"))
+        for (m in stt.models) {
+            assertTrue(m.downloadUrl.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/"))
+        }
+
+        // Verify First-Run full-language auto-bootstrap picks user's language + English by default
+        val tts = sk.lingualocal.translator.engine.TtsVoiceCatalog
+        assertEquals(listOf("piper-sk", "kokoro-multi-v1"), tts.firstRunVoicePacks("sk", isLiteDevice = false).map { it.id })
+        assertEquals(listOf("piper-sk", "piper-en"), tts.firstRunVoicePacks("sk", isLiteDevice = true).map { it.id })
+        assertEquals(listOf("kokoro-multi-v1"), tts.firstRunVoicePacks("en", isLiteDevice = false).map { it.id })
+        assertEquals(listOf("kokoro-multi-v1"), tts.firstRunVoicePacks("ja", isLiteDevice = false).map { it.id })
+        assertEquals(listOf("piper-es-mx", "kokoro-multi-v1"), tts.firstRunVoicePacks("es-MX", isLiteDevice = false).map { it.id })
+    }
 }

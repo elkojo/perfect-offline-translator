@@ -230,6 +230,15 @@ RECOMMENDED_OFFLINE_MODELS: tuple[RecommendedModel, ...] = (
         note_en="Ultra-fast TranslateGemma variant for instant everyday translation and battery savings.",
     ),
     RecommendedModel(
+        name="hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",
+        family="hymt",
+        size_label="~1.35 GB",
+        speed_tier="ultra_fast",
+        quality_tier="high",
+        note_sk="Ultra-ľahký špecializovaný prekladač Tencent Hy-MT3 1.8B (102 jazykov vrátane slovenčiny a češtiny, Apache-2.0) — minimum RAM a blesková rýchlosť.",
+        note_en="Ultra-lightweight dedicated Tencent Hy-MT3 1.8B translator (102 languages incl. Slovak & Czech, Apache-2.0) — minimal RAM and blazing speed.",
+    ),
+    RecommendedModel(
         name="translategemma:27b",
         family="translategemma",
         size_label="~17 GB",

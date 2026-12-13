@@ -50,7 +50,7 @@ object PromptBuilder {
         return out
     }
 
-    private val endTokenRegex = Regex("""(?:<end_of_turn>|<eos>|<\|im_end\|>|<\|endoftext\|>)+$""")
+    private val endTokenRegex = Regex("""(?:<end_of_turn>|<eos>|<\|im_end\|>|<\|endoftext\|>|<｜hy_place▁holder▁no▁2｜>|<｜hy_place▁holder▁no▁8｜>)+$""")
 
     fun cleanOutput(raw: String): String {
         val noThink = thinkBlockRegex.replace(raw, "")
@@ -67,11 +67,44 @@ object PromptBuilder {
      * Build optimal prompt for on-device GGUF models (TranslateGemma vs contextual uncensored LLM).
      */
     fun buildOnDevicePrompt(req: PromptRequest, modelProfile: String): String {
-        return if (modelProfile == "translategemma") {
-            buildTranslateGemmaPrompt(req)
-        } else {
-            buildContextualPrompt(req)
+        return when (modelProfile) {
+            "translategemma" -> buildTranslateGemmaPrompt(req)
+            "hymt3" -> buildHyMt3Prompt(req)
+            else -> buildContextualPrompt(req)
         }
+    }
+
+    /**
+     * Canonical Tencent Hy-MT3 / Hy-MT2 prompt & Hunyuan-Dense chat template.
+     * Supports 102 languages including Slovak & Czech, glossary terminology, style, and context.
+     */
+    private fun buildHyMt3Prompt(req: PromptRequest): String {
+        val tgtName = req.targetLang.nameEn
+        val body = buildString {
+            if (req.contextNote.isNotBlank() || (req.previousSource.isNotBlank() && req.previousTranslation.isNotBlank())) {
+                appendLine("[Background Information]")
+                if (req.contextNote.isNotBlank()) appendLine(req.contextNote.trim())
+                if (req.previousSource.isNotBlank() && req.previousTranslation.isNotBlank()) {
+                    appendLine("Previous segment: \"${req.previousSource}\" -> \"${req.previousTranslation}\" (do not re-translate).")
+                }
+                appendLine()
+            }
+            if (req.glossary.isNotEmpty()) {
+                appendLine("Reference the following translations:")
+                req.glossary.forEach { (k, v) -> appendLine("$k translates to $v") }
+                appendLine()
+            }
+            append("Translate the following text into $tgtName.")
+            if (req.tone.id != "neutral") {
+                append(" The translation style must strictly conform to [${req.tone.promptInstruction}].")
+            }
+            if (req.hasPlaceholders) {
+                append(" Preserve tokens like [[LL_TOKEN_0]] verbatim without modifying or translating them.")
+            }
+            append(" Note that you must ONLY output the translated result without any additional explanation:\n\n")
+            append(req.text.trim())
+        }
+        return "<｜hy_begin▁of▁sentence｜><｜hy_User｜>$body<｜hy_Assistant｜>"
     }
 
     private fun translateGemmaLangName(lang: LanguageInfo): String {

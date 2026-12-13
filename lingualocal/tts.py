@@ -130,6 +130,35 @@ TTS_VOICES: tuple[TtsVoiceSpec, ...] = (
 TTS_VOICES_BY_ID: dict[str, TtsVoiceSpec] = {v.id: v for v in TTS_VOICES}
 
 
+def first_run_voice_ids(locale_code: str) -> list[str]:
+    """Return optimal TTS voice IDs to auto-download on first launch: user's environment language + English."""
+    out: list[str] = []
+    norm = (locale_code or "").strip().replace("_", "-")
+    base = norm.split("-")[0].lower() if norm else ""
+    kokoro = TTS_VOICES_BY_ID.get("kokoro-multi-v1")
+
+    if base and base not in {"en", "auto", "c", "posix"}:
+        kokoro_covers = (
+            kokoro is not None
+            and "-" not in norm
+            and any(l.lower() in (norm.lower(), base) for l in kokoro.languages)
+        )
+        if not kokoro_covers:
+            match = next(
+                (v for v in TTS_VOICES if v.kind == "vits" and any(l.lower() == norm.lower() for l in v.languages)),
+                None,
+            ) or next(
+                (v for v in TTS_VOICES if v.kind == "vits" and any(l.split("-")[0].lower() == base for l in v.languages)),
+                None,
+            )
+            if match:
+                out.append(match.id)
+
+    if kokoro and kokoro.id not in out:
+        out.append(kokoro.id)
+    return out
+
+
 def _find_onnx(voice_dir: Path) -> Path | None:
     onnx_files = sorted(voice_dir.glob("*.onnx"))
     for f in onnx_files:

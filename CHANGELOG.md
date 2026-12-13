@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.3.0 (2026-12-13)
+
+### Added
+- **100% Offline Studio Speech Recognition (ASR) & Real-Time Live Translation (`🎤 Dictate` + `🎙️ Live Offline Interpreter`)** on Android and Desktop — powered by already-bundled **Sherpa-ONNX v1.13.8** (zero extra APK bloat):
+  - **NVIDIA Parakeet-TDT 0.6B v3** (`487 MB` int8, `nemo_transducer`) — beats Whisper Large-v3 across 25 European languages including Slovak, Czech, German, English, Polish, Spanish, French, Italian, Hungarian, Ukrainian & Russian with automatic punctuation and 5–10× real-time mobile speed.
+  - **OpenAI Whisper Large-v3-Turbo** (`564 MB` int8) & **Whisper Base** (`208 MB` int8) — 99-language global offline speech recognition (Japanese, Chinese, Korean, Arabic, Hindi, Turkish, Thai, Vietnamese & more).
+  - **Silero VAD v5** (`2.3 MB`) hands-free utterance segmentation, **2-Way Auto Conversation** (`Language A ↔ Language B`), live audio RMS level meter, and echo-free **Auto-Speak** (automatically mutes mic while reading translations aloud).
+  - 1-tap inline voice recognition download dialog on Android when tapping **🎤 Dictate** or **🎙️ Live**.
+- **Automatic First-Launch Full-Language Setup (Android & Desktop)**:
+  - On first launch, automatically detects the user's device/environment language and downloads the optimal offline translation model + best neural TTS voice(s) + best offline ASR model for **both the user's language and English by default** — so full offline translation, read-aloud, dictation, and live interpretation work right out of the box.
+- **Lightweight Tencent `Hy-MT3 1.8B` Dedicated Translation Models (102 Languages incl. Slovak & Czech)**:
+  - Added official **Tencent `Hy-MT3-1.8B-Q4_K_M`** (`1.35 GB`, Apache-2.0, new lightweight `LITE` tier default on Android + recommended on Desktop) and ultra-compact **`Hy-MT3-1.8B-IQ2_XXS`** (`588 MB`) for low-RAM devices, using Tencent's native `<｜hy_begin▁of▁sentence｜>` prompt template.
+- **150 MB PDF & Document Upload Limit + Pure-Offline Android `.pdf` Translation**:
+  - Raised the document/PDF upload cap from `50 MB` to **`150 MB`** across both Desktop and Android.
+  - Added pure on-device Android `.pdf` translation powered by `pdfbox-android` with streaming temp-file handling (zero OOM even on 90–150 MB PDFs).
+- **Nix Flake Support (`flake.nix`)**: Contributed by `@tg-x` (PR #1) — run directly on NixOS / Nix via `nix run github:wilderko/perfect-offline-translator` (supports `#desktop`, `#webui`, and `#cli`).
+
+### Fixed
+- **Desktop English default placeholder & full UI localization** (community/Nix feedback): Fixed hardcoded Slovak placeholders (`#source-text`, context input, glossary & search boxes) and dynamic strings so non-Slovak systems see clean English across every field.
+- **Desktop server auto-exit on window close** (community/Nix feedback): Closing the desktop app window now automatically and cleanly shuts down the local backend server after a 2.5s refresh-safe grace period — no more manual `Ctrl+C` needed (`--no-auto-exit` flag available to keep it running).
+
 ## v1.2.0 (2026-12-13)
 
 ### Added

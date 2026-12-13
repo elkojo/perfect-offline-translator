@@ -21,6 +21,7 @@ import sk.lingualocal.translator.data.LocalDatabase
 import sk.lingualocal.translator.engine.AndroidDocResult
 import sk.lingualocal.translator.engine.DeviceBenchmarkReport
 import sk.lingualocal.translator.engine.DeviceProfiler
+import sk.lingualocal.translator.engine.DeviceTier
 import sk.lingualocal.translator.engine.DocumentTranslator
 import sk.lingualocal.translator.engine.DownloadBus
 import sk.lingualocal.translator.engine.EngineMode
@@ -30,11 +31,15 @@ import sk.lingualocal.translator.engine.LocalGgufFile
 import sk.lingualocal.translator.engine.LocalInferenceEngine
 import sk.lingualocal.translator.engine.ModelDownloadService
 import sk.lingualocal.translator.engine.ModelManager
+import sk.lingualocal.translator.engine.OfflineSttEngine
 import sk.lingualocal.translator.engine.OfflineTtsEngine
 import sk.lingualocal.translator.engine.PromptBuilder
 import sk.lingualocal.translator.engine.PromptRequest
 import sk.lingualocal.translator.engine.RecommendedGguf
 import sk.lingualocal.translator.engine.StreamEvent
+import sk.lingualocal.translator.engine.SttModelCatalog
+import sk.lingualocal.translator.engine.SttModelPack
+import sk.lingualocal.translator.engine.TtsVoiceCatalog
 import sk.lingualocal.translator.engine.TtsVoicePack
 import sk.lingualocal.translator.ui.AppStringsCatalog
 
@@ -45,6 +50,19 @@ data class PendingVoiceDownloadPrompt(
     val langCode: String,
     val textToSpeak: String,
     val speakTag: String,
+)
+data class PendingSttDownloadPrompt(
+    val recommended: SttModelPack,
+    val forLiveMode: Boolean,
+)
+data class LiveTurnItem(
+    val id: Long,
+    val sourceLang: String,
+    val targetLang: String,
+    val sourceText: String,
+    val translatedText: String,
+    val asrMs: Long,
+    val translateMs: Long,
 )
 
 data class TranslatorUiState(
@@ -100,6 +118,21 @@ data class TranslatorUiState(
     val downloadingVoiceId: String? = null,
     val voiceDownloadProgress: Float = 0f,
     val voiceDownloadLabel: String = "",
+    // Offline Neural Speech Recognition (ASR) & Live Translation
+    val installedSttIds: Set<String> = emptySet(),
+    val preferredSttModelId: String? = null,
+    val downloadingSttId: String? = null,
+    val sttDownloadProgress: Float = 0f,
+    val sttDownloadLabel: String = "",
+    val pendingSttPrompt: PendingSttDownloadPrompt? = null,
+    val isDictating: Boolean = false,
+    val isLiveTranslating: Boolean = false,
+    val liveAutoSpeak: Boolean = true,
+    val liveTwoWay: Boolean = true,
+    val liveMicLevel: Float = 0f,
+    val liveSpeechDetected: Boolean = false,
+    val liveStatusText: String = "",
+    val liveTurns: List<LiveTurnItem> = emptyList(),
     // Data tabs
     val glossary: List<GlossaryItem> = emptyList(),
     val history: List<HistoryItem> = emptyList(),
@@ -114,6 +147,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val docTranslator = DocumentTranslator(app)
     private val engine = LocalInferenceEngine()
     private val ttsEngine = OfflineTtsEngine(app)
+    private val sttEngine = OfflineSttEngine(app)
 
     private val _ui = MutableStateFlow(
         run {
@@ -131,6 +165,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 lanServerUrl = prefs.getString("lan_url", "http://192.168.1.100:8765") ?: "http://192.168.1.100:8765",
                 lanModelName = prefs.getString("lan_model", "translategemma:12b") ?: "translategemma:12b",
                 preferredTtsVoices = loadPreferredTtsVoices(prefs),
+                preferredSttModelId = prefs.getString("stt_preferred_model", null),
+                liveAutoSpeak = prefs.getBoolean("live_auto_speak", true),
+                liveTwoWay = prefs.getBoolean("live_two_way", true),
             )
         }
     )
@@ -142,6 +179,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private var downloadJob: Job? = null
     private var ttsJob: Job? = null
     private var voiceDownloadJob: Job? = null
+    private var sttJob: Job? = null
+    private var sttDownloadJob: Job? = null
+    private var firstRunVoiceJob: Job? = null
+    private var liveTurnSeq = 0L
 
     init {
         val report = DeviceProfiler.evaluate(app, modelManager.modelsDir)
@@ -155,6 +196,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
         refreshInstalledModels()
         refreshInstalledVoices()
+        refreshInstalledSttModels()
         refreshGlossary()
         refreshHistory()
         observeDownloadService()
@@ -167,6 +209,120 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             val dismissed = prefs.getBoolean("auto_download_dismissed", false)
             if (!dismissed && !DownloadBus.state.value.active) {
                 downloadRecommendedModel(report.recommendedModel, isAuto = true)
+            }
+        }
+
+        bootstrapFirstRunVoiceAndStt(report)
+    }
+
+    /**
+     * Resolve the user's active environment / app language code (e.g. "sk", "cs", "de", "es-MX", "en").
+     */
+    private fun resolveEnvironmentLanguageCode(uiLang: String): String {
+        if (uiLang.isNotBlank() && uiLang != "auto") return uiLang
+        val loc = java.util.Locale.getDefault()
+        val lang = loc.language.lowercase()
+        val country = loc.country.uppercase()
+        val regional = when {
+            lang == "es" && country == "MX" -> "es-MX"
+            lang == "fr" && country == "CA" -> "fr-CA"
+            lang == "pt" && country == "BR" -> "pt-BR"
+            lang == "ar" && country == "EG" -> "ar-EG"
+            lang == "zh" && country in setOf("TW", "HK", "MO") -> "zh-TW"
+            else -> lang
+        }
+        return regional.ifBlank { "en" }
+    }
+
+    /**
+     * On first launch, automatically downloads the best offline neural TTS voice(s) for the
+     * user's environment language + English AND the best offline ASR model (Parakeet-TDT 0.6B v3
+     * or Whisper Large-v3-Turbo + Silero VAD v5) so full voice & live translation works out of the box.
+     */
+    private fun bootstrapFirstRunVoiceAndStt(report: DeviceBenchmarkReport) {
+        if (_ui.value.engineMode != EngineMode.ON_DEVICE_GGUF) return
+        if (prefs.getBoolean("first_run_voice_bootstrap_done", false)) return
+        if (prefs.getBoolean("auto_download_dismissed", false)) return
+
+        val appLang = resolveEnvironmentLanguageCode(_ui.value.uiLang)
+        val isLite = report.tier == DeviceTier.LITE
+
+        val curVoices = _ui.value.installedVoiceIds
+        val desiredVoices = TtsVoiceCatalog.firstRunVoicePacks(appLang, isLite)
+        val missingVoices = desiredVoices.filter { pack ->
+            // Skip if exact pack is already installed OR every language it represents already has an installed neural voice
+            pack.id !in curVoices && !pack.languages.all { l ->
+                TtsVoiceCatalog.pickInstalledForLanguage(l, curVoices) != null
+            }
+        }
+
+        val curStt = _ui.value.installedSttIds
+        val desiredStt = if (curStt.isEmpty()) SttModelCatalog.recommendedForLanguage(appLang) else null
+
+        if (missingVoices.isEmpty() && desiredStt == null) {
+            prefs.edit().putBoolean("first_run_voice_bootstrap_done", true).apply()
+            return
+        }
+
+        firstRunVoiceJob?.cancel()
+        firstRunVoiceJob = viewModelScope.launch {
+            var allSucceeded = true
+
+            // 1) Download best offline neural TTS voice(s) for user's language + English first (fast, ~21-153 MB)
+            for (voice in missingVoices) {
+                if (voice.id in ttsEngine.listInstalledVoiceIds()) continue
+                _ui.update {
+                    it.copy(
+                        downloadingVoiceId = voice.id,
+                        voiceDownloadProgress = 0.02f,
+                        voiceDownloadLabel = "Auto-setup TTS: ${voice.title} (${voice.sizeLabel})...",
+                    )
+                }
+                try {
+                    ttsEngine.downloadVoice(voice) { p, lbl ->
+                        _ui.update { it.copy(voiceDownloadProgress = p, voiceDownloadLabel = lbl) }
+                    }
+                    refreshInstalledVoices()
+                } catch (t: Throwable) {
+                    allSucceeded = false
+                    if (t is kotlinx.coroutines.CancellationException) {
+                        _ui.update { it.copy(downloadingVoiceId = null, voiceDownloadProgress = 0f, voiceDownloadLabel = "") }
+                        return@launch
+                    }
+                    // Fail quietly during automatic background setup (e.g. offline / Network permission disabled)
+                } finally {
+                    _ui.update { it.copy(downloadingVoiceId = null, voiceDownloadProgress = 0f, voiceDownloadLabel = "") }
+                }
+            }
+
+            // 2) Download best offline ASR model (Parakeet-TDT 0.6B v3 or Whisper Large-v3-Turbo + Silero VAD v5)
+            if (desiredStt != null && sttEngine.listInstalledModelIds().isEmpty()) {
+                _ui.update {
+                    it.copy(
+                        downloadingSttId = desiredStt.id,
+                        sttDownloadProgress = 0.01f,
+                        sttDownloadLabel = "Auto-setup ASR: ${desiredStt.engineBadge} (${desiredStt.sizeLabel})...",
+                    )
+                }
+                try {
+                    sttEngine.downloadModel(desiredStt) { p, lbl ->
+                        _ui.update { it.copy(sttDownloadProgress = p, sttDownloadLabel = lbl) }
+                    }
+                    refreshInstalledSttModels()
+                    selectPreferredSttModel(desiredStt.id)
+                } catch (t: Throwable) {
+                    allSucceeded = false
+                    if (t is kotlinx.coroutines.CancellationException) {
+                        _ui.update { it.copy(downloadingSttId = null, sttDownloadProgress = 0f, sttDownloadLabel = "") }
+                        return@launch
+                    }
+                } finally {
+                    _ui.update { it.copy(downloadingSttId = null, sttDownloadProgress = 0f, sttDownloadLabel = "") }
+                }
+            }
+
+            if (allSucceeded) {
+                prefs.edit().putBoolean("first_run_voice_bootstrap_done", true).apply()
             }
         }
     }
@@ -196,6 +352,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 low.contains("translategemma-4b") && low.contains("q4") -> 90
                 low.contains("translategemma-12b") -> 110
                 low.contains("translategemma") -> 85
+                low.contains("hy-mt3") && low.contains("q4") -> 88
+                low.contains("hy-mt3") && low.contains("q6") -> 92
+                low.contains("hy-mt3") -> 68
+                low.contains("hy-mt") -> 65
                 low.contains("qwen") && low.contains("4b") -> 75
                 low.contains("qwen") && low.contains("2b") -> 60
                 else -> 70
@@ -1107,8 +1267,11 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelVoiceDownload() {
+        firstRunVoiceJob?.cancel()
+        firstRunVoiceJob = null
         voiceDownloadJob?.cancel()
         voiceDownloadJob = null
+        prefs.edit().putBoolean("first_run_voice_bootstrap_done", true).apply()
         _ui.update { it.copy(downloadingVoiceId = null, voiceDownloadProgress = 0f, voiceDownloadLabel = "") }
     }
 
@@ -1142,6 +1305,445 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             out
         } catch (_: Throwable) {
             emptyMap()
+        }
+    }
+
+    // ---- Offline Neural Speech Recognition (ASR) & Live Translation ----
+
+    fun refreshInstalledSttModels() {
+        val ids = sttEngine.listInstalledModelIds()
+        _ui.update { it.copy(installedSttIds = ids) }
+    }
+
+    fun selectPreferredSttModel(modelId: String) {
+        prefs.edit().putString("stt_preferred_model", modelId).apply()
+        val pack = SttModelCatalog.findById(modelId)
+        _ui.update {
+            it.copy(
+                preferredSttModelId = modelId,
+                statusLine = if (pack != null) "🎤 ${pack.engineBadge}" else it.statusLine,
+            )
+        }
+    }
+
+    fun toggleLiveAutoSpeak() {
+        val next = !_ui.value.liveAutoSpeak
+        prefs.edit().putBoolean("live_auto_speak", next).apply()
+        _ui.update { it.copy(liveAutoSpeak = next) }
+    }
+
+    fun toggleLiveTwoWay() {
+        val next = !_ui.value.liveTwoWay
+        prefs.edit().putBoolean("live_two_way", next).apply()
+        _ui.update { it.copy(liveTwoWay = next) }
+    }
+
+    fun clearLiveTurns() {
+        _ui.update { it.copy(liveTurns = emptyList()) }
+    }
+
+    fun dismissSttPrompt() {
+        _ui.update { it.copy(pendingSttPrompt = null) }
+    }
+
+    fun confirmDownloadPendingStt(pack: SttModelPack) {
+        val prompt = _ui.value.pendingSttPrompt
+        _ui.update { it.copy(pendingSttPrompt = null) }
+        downloadSttModel(
+            pack = pack,
+            autoStartDictate = prompt != null && !prompt.forLiveMode,
+            autoStartLive = prompt != null && prompt.forLiveMode,
+        )
+    }
+
+    fun downloadSttModel(
+        pack: SttModelPack,
+        autoStartDictate: Boolean = false,
+        autoStartLive: Boolean = false,
+    ) {
+        if (_ui.value.downloadingSttId != null) return
+        sttDownloadJob?.cancel()
+        _ui.update {
+            it.copy(
+                downloadingSttId = pack.id,
+                sttDownloadProgress = 0.01f,
+                sttDownloadLabel = "Downloading ${pack.engineBadge} (${pack.sizeLabel})...",
+                errorMessage = null,
+            )
+        }
+        sttDownloadJob = viewModelScope.launch {
+            try {
+                sttEngine.downloadModel(pack) { progress, label ->
+                    _ui.update {
+                        it.copy(
+                            sttDownloadProgress = progress,
+                            sttDownloadLabel = label,
+                        )
+                    }
+                }
+                refreshInstalledSttModels()
+                selectPreferredSttModel(pack.id)
+                _ui.update {
+                    it.copy(
+                        downloadingSttId = null,
+                        sttDownloadProgress = 1f,
+                        sttDownloadLabel = "",
+                        statusLine = "🎤 ${pack.engineBadge} (100% offline)",
+                    )
+                }
+                if (autoStartLive) {
+                    startLiveTranslation()
+                } else if (autoStartDictate) {
+                    startDictate()
+                }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        downloadingSttId = null,
+                        sttDownloadProgress = 0f,
+                        sttDownloadLabel = "",
+                        errorMessage = if (cancelled) null else (t.message ?: "ASR download failed."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelSttDownload() {
+        firstRunVoiceJob?.cancel()
+        firstRunVoiceJob = null
+        sttDownloadJob?.cancel()
+        sttDownloadJob = null
+        prefs.edit().putBoolean("first_run_voice_bootstrap_done", true).apply()
+        _ui.update { it.copy(downloadingSttId = null, sttDownloadProgress = 0f, sttDownloadLabel = "") }
+    }
+
+    fun deleteSttModel(modelId: String) {
+        stopVoiceCapture()
+        sttEngine.deleteModel(modelId)
+        if (_ui.value.preferredSttModelId == modelId) {
+            prefs.edit().remove("stt_preferred_model").apply()
+            _ui.update { it.copy(preferredSttModelId = null) }
+        }
+        refreshInstalledSttModels()
+    }
+
+    fun startDictate() {
+        if (_ui.value.isDictating) {
+            stopDictate()
+            return
+        }
+        if (_ui.value.isLiveTranslating) {
+            stopLiveTranslation()
+        }
+        val cur = _ui.value
+        val pack = SttModelCatalog.pickInstalled(cur.installedSttIds, cur.preferredSttModelId, cur.sourceLang)
+        if (pack == null) {
+            val rec = SttModelCatalog.recommendedForLanguage(cur.sourceLang)
+            _ui.update { it.copy(pendingSttPrompt = PendingSttDownloadPrompt(rec, forLiveMode = false)) }
+            return
+        }
+
+        stopSpeaking()
+        val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
+        _ui.update {
+            it.copy(
+                isDictating = true,
+                liveMicLevel = 0f,
+                liveSpeechDetected = false,
+                statusLine = "🎤 ${uiStrings.liveListening}",
+                errorMessage = null,
+            )
+        }
+        sttJob?.cancel()
+        sttJob = viewModelScope.launch {
+            try {
+                val res = sttEngine.recordAndTranscribeOnce(
+                    pack = pack,
+                    langHint = cur.sourceLang,
+                    onLevel = { lvl, speech ->
+                        _ui.update {
+                            it.copy(
+                                liveMicLevel = lvl,
+                                liveSpeechDetected = speech,
+                                statusLine = if (speech) "🎤 ${uiStrings.liveSpeechDetected}" else "🎤 ${uiStrings.liveListening}",
+                            )
+                        }
+                    },
+                )
+                _ui.update {
+                    it.copy(
+                        isDictating = false,
+                        liveMicLevel = 0f,
+                        liveSpeechDetected = false,
+                    )
+                }
+                if (res.text.isNotBlank()) {
+                    onSourceTextChange(res.text)
+                    _ui.update { it.copy(statusLine = "🎤 ${res.engineBadge} (${res.durationMs} ms)") }
+                    translate()
+                } else {
+                    _ui.update { it.copy(statusLine = uiStrings.readyOffline) }
+                }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        isDictating = false,
+                        liveMicLevel = 0f,
+                        liveSpeechDetected = false,
+                        errorMessage = if (cancelled) it.errorMessage else (t.message ?: "Voice recognition failed."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun stopDictate() {
+        sttEngine.stopRecording()
+    }
+
+    fun toggleLiveTranslation() {
+        if (_ui.value.isLiveTranslating) {
+            stopLiveTranslation()
+        } else {
+            startLiveTranslation()
+        }
+    }
+
+    fun startLiveTranslation() {
+        if (_ui.value.isLiveTranslating) return
+        if (_ui.value.isDictating) stopVoiceCapture()
+
+        val cur = _ui.value
+        val pack = SttModelCatalog.pickInstalled(cur.installedSttIds, cur.preferredSttModelId, cur.sourceLang)
+        if (pack == null) {
+            val rec = SttModelCatalog.recommendedForLanguage(cur.sourceLang)
+            _ui.update { it.copy(pendingSttPrompt = PendingSttDownloadPrompt(rec, forLiveMode = true)) }
+            return
+        }
+
+        val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
+        _ui.update {
+            it.copy(
+                isLiveTranslating = true,
+                liveMicLevel = 0f,
+                liveSpeechDetected = false,
+                liveStatusText = uiStrings.liveListening,
+                errorMessage = null,
+            )
+        }
+
+        sttJob?.cancel()
+        sttJob = viewModelScope.launch {
+            try {
+                // Ensure translation model is warm in RAM before starting continuous live loop
+                if (_ui.value.engineMode == EngineMode.ON_DEVICE_GGUF &&
+                    (_ui.value.activeModelPath == null || engine.currentLoadedPath == null)
+                ) {
+                    val loaded = ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
+                    if (!loaded) {
+                        _ui.update {
+                            it.copy(
+                                isLiveTranslating = false,
+                                errorMessage = it.errorMessage ?: uiStrings.docNeedModel,
+                            )
+                        }
+                        return@launch
+                    }
+                }
+
+                sttEngine.runLiveSession(
+                    pack = pack,
+                    langHintProvider = {
+                        val s = _ui.value
+                        // In 2-way auto mode, leave hint empty so Parakeet/Whisper detects either side naturally
+                        if (s.liveTwoWay) "auto" else s.sourceLang
+                    },
+                    isMutedForTts = { _ui.value.isSpeaking },
+                    onLevel = { lvl, speech ->
+                        _ui.update { st ->
+                            if (!st.isLiveTranslating) st else st.copy(
+                                liveMicLevel = lvl,
+                                liveSpeechDetected = speech,
+                                liveStatusText = when {
+                                    st.isSpeaking -> "🔊 ${st.speakingEngineLabel}"
+                                    st.isTranslating -> uiStrings.liveTranscribing
+                                    speech -> uiStrings.liveSpeechDetected
+                                    else -> uiStrings.liveListening
+                                },
+                            )
+                        }
+                    },
+                    onUtterance = { asrRes ->
+                        handleLiveUtterance(asrRes)
+                    },
+                )
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        isLiveTranslating = false,
+                        liveMicLevel = 0f,
+                        liveSpeechDetected = false,
+                        liveStatusText = "",
+                        errorMessage = if (cancelled) it.errorMessage else (t.message ?: "Live Translation error."),
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun handleLiveUtterance(asrRes: sk.lingualocal.translator.engine.SttResult) {
+        val spoken = asrRes.text.trim()
+        if (spoken.isBlank()) return
+        val cur = _ui.value
+        val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
+
+        val detCode = asrRes.detectedLang.ifBlank { LanguageDetector.detect(spoken).code }
+        val configuredSrc = cur.sourceLang
+        val configuredTgt = cur.targetLang
+
+        // Smart 2-way Live Interpreter routing:
+        // If user speaks Language B while set to A -> B (and 2-Way is enabled), auto-flip to B -> A for this turn!
+        val (srcCode, tgtCode) = when {
+            configuredSrc == "auto" -> {
+                val baseDet = detCode.substringBefore('-').lowercase()
+                val baseTgt = configuredTgt.substringBefore('-').lowercase()
+                if (baseDet == baseTgt) {
+                    // Speaker spoke target language -> translate to UI language or English
+                    val altTgt = if (baseTgt == "en") (if (cur.uiLang == "sk") "sk" else "de") else "en"
+                    detCode to altTgt
+                } else {
+                    detCode to configuredTgt
+                }
+            }
+            cur.liveTwoWay && detCode.substringBefore('-').equals(configuredTgt.substringBefore('-'), ignoreCase = true) -> {
+                configuredTgt to configuredSrc
+            }
+            else -> configuredSrc to configuredTgt
+        }
+
+        val srcLang = LanguageCatalog.find(srcCode)
+        val tgtLang = LanguageCatalog.find(tgtCode)
+        val tone = LanguageCatalog.findTone(cur.toneId)
+        val relevantGlossary = PromptBuilder.relevantGlossary(spoken, db.activeGlossaryMap(srcLang.code, tgtLang.code))
+
+        _ui.update {
+            it.copy(
+                sourceText = spoken,
+                translatedText = "",
+                isTranslating = true,
+                liveStatusText = "${uiStrings.liveTranscribing} (${srcLang.code.uppercase()} → ${tgtLang.code.uppercase()})",
+            )
+        }
+
+        val t0 = System.currentTimeMillis()
+        var finalTranslation = ""
+        val req = PromptRequest(
+            text = spoken,
+            sourceLang = srcLang,
+            targetLang = tgtLang,
+            tone = tone,
+            contextNote = cur.contextNote,
+            glossary = relevantGlossary,
+            hasPlaceholders = false,
+        )
+        val flow = when (cur.engineMode) {
+            EngineMode.ON_DEVICE_GGUF -> engine.streamOnDevice(req)
+            EngineMode.PRIVATE_LAN_PC -> engine.streamPrivateLanPc(
+                serverBaseUrl = cur.lanServerUrl,
+                sourceText = spoken,
+                sourceLang = srcLang.code,
+                targetLang = tgtLang.code,
+                toneId = tone.id,
+                contextNote = cur.contextNote,
+                glossary = relevantGlossary,
+                preserveCode = cur.preserveCode,
+                modelName = cur.lanModelName.ifBlank { null },
+            )
+        }
+
+        val acc = StringBuilder()
+        flow.collect { ev ->
+            when (ev) {
+                is StreamEvent.Token -> {
+                    acc.append(ev.text)
+                    val live = PromptBuilder.cleanOutput(acc.toString())
+                    _ui.update { it.copy(translatedText = live) }
+                }
+                is StreamEvent.Done -> {
+                    finalTranslation = ev.fullText.trim()
+                }
+                is StreamEvent.Error -> {
+                    _ui.update { it.copy(errorMessage = ev.message) }
+                }
+            }
+        }
+        val trMs = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+
+        if (finalTranslation.isNotBlank()) {
+            val turn = LiveTurnItem(
+                id = ++liveTurnSeq,
+                sourceLang = srcLang.code,
+                targetLang = tgtLang.code,
+                sourceText = spoken,
+                translatedText = finalTranslation,
+                asrMs = asrRes.durationMs,
+                translateMs = trMs,
+            )
+            val modelName = _ui.value.installedModels.firstOrNull { it.path == _ui.value.activeModelPath }?.name ?: "live"
+            db.addHistory(srcLang.code, tgtLang.code, tone.id, cur.contextNote, modelName, spoken, finalTranslation, trMs)
+            refreshHistory()
+            _ui.update { st ->
+                st.copy(
+                    isTranslating = false,
+                    translatedText = finalTranslation,
+                    lastTranslatedSource = spoken,
+                    liveTurns = (listOf(turn) + st.liveTurns).take(20),
+                    statusLine = "🎙️ Live • ASR ${asrRes.durationMs}ms + ${trMs}ms",
+                )
+            }
+            if (_ui.value.liveAutoSpeak && _ui.value.isLiveTranslating) {
+                try {
+                    _ui.update { it.copy(isSpeaking = true, speakingTag = "live_${turn.id}") }
+                    ttsEngine.speak(
+                        text = finalTranslation,
+                        langCode = tgtLang.code,
+                        speed = 1.0f,
+                        preferredVoiceByLang = _ui.value.preferredTtsVoices,
+                        onEngineResolved = { info ->
+                            _ui.update { it.copy(speakingEngineLabel = info.engineLabel) }
+                        },
+                    )
+                } catch (_: Throwable) {
+                    // Don't interrupt live translation loop if TTS voice isn't installed for that language
+                } finally {
+                    _ui.update { it.copy(isSpeaking = false, speakingTag = null) }
+                }
+            }
+        } else {
+            _ui.update { it.copy(isTranslating = false) }
+        }
+    }
+
+    fun stopLiveTranslation() {
+        stopVoiceCapture()
+    }
+
+    fun stopVoiceCapture() {
+        sttEngine.stopRecording()
+        sttJob?.cancel()
+        sttJob = null
+        _ui.update {
+            it.copy(
+                isDictating = false,
+                isLiveTranslating = false,
+                liveMicLevel = 0f,
+                liveSpeechDetected = false,
+                liveStatusText = "",
+            )
         }
     }
 
@@ -1215,6 +1817,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         super.onCleared()
+        sttEngine.release()
         ttsEngine.release()
         engine.unloadModel()
     }

@@ -27,13 +27,19 @@
       copy: "Kopírovať",
       tts_voices_title: "🔊 Offline neurónové hlasy (Text-to-Speech)",
       tts_voices_sub: "Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) beží 100 % offline. Stiahnite si hlasy pre jazyky, ktoré chcete počúvať.",
+      stt_models_title: "🎤 Offline rozpoznávanie reči (ASR / Live tlmočník)",
+      stt_models_sub: "NVIDIA Parakeet-TDT 0.6B v3 a OpenAI Whisper Large-v3-Turbo bežia 100 % lokálne cez Sherpa-ONNX pre diktovanie aj živý preklad.",
+      live_btn: "Live",
+      live_title: "Živý offline tlmočník",
+      live_autospeak: "Automaticky čítať",
+      live_twoway: "2-smerný auto",
       alt_title: "Alternatívne formulácie a kontextové nuansy",
       alt_sub: "Kliknutím na alternatívu ju prevezmete ako hlavný preklad.",
       alt_loading: "Analyzujem kontext, idiómy a alternatívy lokálne...",
       alt_list_heading: "Alternatívne preklady",
       nuances_heading: "Vysvetlenie kontextu a idiómov",
       doc_title: "Offline preklad dokumentov",
-      doc_sub: "Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf, .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
+      doc_sub: "Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf (do 150 MB), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
       doc_uses_current: "Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu:",
       drop_prompt: "Pretiahnite súbor sem alebo kliknite pre výber",
       choose_file: "Vybrať súbor",
@@ -81,6 +87,20 @@
       donate_sub: "100 % zadarmo, open-source a bez telemetrie. Podporte vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero alebo Zcash:",
       copy_address: "Kopírovať adresu",
       open_wallet: "Otvoriť peňaženku",
+      source_placeholder: "Napíšte alebo vložte text na preklad... (Ctrl+Enter pre okamžitý preklad)",
+      context_placeholder: "Napr.: Dialóg dvoch programátorov, neformálne tykanie; 'branch' prekladať ako 'vetva'...",
+      gloss_src_ph: "Zdrojový pojem (napr. deployment)",
+      gloss_tgt_ph: "Cieľový preklad (napr. nasadenie)",
+      gloss_note_ph: "Poznámka (voliteľné)",
+      history_search_ph: "Hľadať v prekladoch...",
+      tts_search_ph: "Filtrovať hlasy (Slovenčina, Deutsch, Kokoro)...",
+      dictate_tooltip: "Diktovať hlasom (100 % offline)",
+      speak_src_tooltip: "Prečítať zdrojový text (100 % offline)",
+      no_local_model: "(Žiadny lokálny model)",
+      stopped_by_user: "Zastavené používateľom",
+      ollama_offline_msg: "Lokálny Ollama server nebeží na 127.0.0.1:11434. Spustite v termináli: ollama serve",
+      glossary_empty: "Zatiaľ žiadne pojmy v glosári. Pridajte prvý pojem vyššie.",
+      history_empty: "Žiadne záznamy v histórii.",
     },
     en: {
       tagline: "Context-Aware Offline Translator",
@@ -107,13 +127,19 @@
       copy: "Copy",
       tts_voices_title: "🔊 Offline Neural Voices (Text-to-Speech)",
       tts_voices_sub: "Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) runs 100% offline. Download neural voices for the languages you want read aloud.",
+      stt_models_title: "🎤 Offline Speech Recognition (ASR / Live Interpreter)",
+      stt_models_sub: "NVIDIA Parakeet-TDT 0.6B v3 & OpenAI Whisper Large-v3-Turbo run 100% locally via Sherpa-ONNX for dictation and live translation.",
+      live_btn: "Live",
+      live_title: "Live Offline Interpreter",
+      live_autospeak: "Auto-speak",
+      live_twoway: "2-Way Auto",
       alt_title: "Alternative Phrasings & Contextual Nuances",
       alt_sub: "Click any alternative to adopt it as the main translation.",
       alt_loading: "Analyzing context, idioms, and alternatives locally...",
       alt_list_heading: "Alternative translations",
       nuances_heading: "Contextual & idiomatic notes",
       doc_title: "Offline Document Translation",
-      doc_sub: "Supports .docx & .odt (preserves styles & tables), .pdf, .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
+      doc_sub: "Supports .docx & .odt (preserves styles & tables), .pdf (up to 150 MB), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
       doc_uses_current: "Uses your currently selected languages, tone, context, glossary, and model:",
       drop_prompt: "Drag & drop a file here or click to browse",
       choose_file: "Choose file",
@@ -161,6 +187,20 @@
       donate_sub: "100% free, open-source, zero telemetry. Support independent development privately via Bitcoin Lightning (AlbyHub), Monero, or Shielded Zcash:",
       copy_address: "Copy address",
       open_wallet: "Open wallet",
+      source_placeholder: "Type or paste text to translate... (Ctrl+Enter for instant translation)",
+      context_placeholder: "e.g., Dialogue between two engineers, informal tone; translate 'branch' as 'vetva'...",
+      gloss_src_ph: "Source term (e.g. deployment)",
+      gloss_tgt_ph: "Target term (e.g. nasadenie)",
+      gloss_note_ph: "Note (optional)",
+      history_search_ph: "Search translations...",
+      tts_search_ph: "Filter voices (English, Slovak, German, Kokoro)...",
+      dictate_tooltip: "Dictate by voice (100% offline)",
+      speak_src_tooltip: "Read source text aloud (100% offline)",
+      no_local_model: "(No local model installed)",
+      stopped_by_user: "Stopped by user",
+      ollama_offline_msg: "Local Ollama server is not running on 127.0.0.1:11434. Start it with: ollama serve",
+      glossary_empty: "No glossary terms yet. Add your first term above.",
+      history_empty: "No history entries yet.",
     },
   };
 
@@ -184,6 +224,15 @@
     activeAudio: null,
     activeAudioUrl: null,
     speakingBtnId: null,
+    sttModels: [],
+    sttSherpaAvailable: false,
+    sttInstalledCount: 0,
+    isDictating: false,
+    isLiveActive: false,
+    liveSession: null,
+    dictateSession: null,
+    liveTurns: [],
+    ttsPlayingForLiveMute: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -224,6 +273,14 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const k = el.getAttribute("data-i18n");
       el.textContent = t(k);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      const k = el.getAttribute("data-i18n-placeholder");
+      el.setAttribute("placeholder", t(k));
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      const k = el.getAttribute("data-i18n-title");
+      el.setAttribute("title", t(k));
     });
     populateLanguages();
     populateTones();
@@ -296,7 +353,7 @@
     if (usable.length === 0) {
       const o = document.createElement("option");
       o.value = "";
-      o.textContent = "(Žiadny lokálny model)";
+      o.textContent = t("no_local_model");
       sel.appendChild(o);
       return;
     }
@@ -369,6 +426,9 @@
         state.selectedModel = data.default_model;
       }
 
+      if (data.desktop_managed) {
+        startDesktopLifecycleHeartbeat();
+      }
       const badge = $("offline-status-badge");
       if (data.ollama && data.ollama.online) {
         badge.classList.remove("offline-error");
@@ -377,7 +437,7 @@
       } else {
         badge.classList.add("offline-error");
         $("offline-badge-text").textContent = "Ollama offline";
-        showBanner("Lokálny Ollama server nebeží na 127.0.0.1:11434. Spustite v termináli: ollama serve");
+        showBanner(t("ollama_offline_msg"));
       }
 
       $("glossary-count-badge").textContent = (data.stats && data.stats.glossary_entries) || 0;
@@ -389,6 +449,7 @@
       updateDocSummary();
       loadGlossary();
       loadHistory();
+      loadSttModels();
     } catch (err) {
       showBanner(`Chyba pripojenia na lokálny server: ${err.message}`);
     }
@@ -564,7 +625,7 @@
         teleEl.textContent = "";
         const sp = document.createElement("span");
         sp.className = "muted";
-        sp.textContent = "Zastavené používateľom";
+        sp.textContent = t("stopped_by_user");
         teleEl.appendChild(sp);
       } else {
         outputEl.textContent = "";
@@ -727,7 +788,15 @@
       const tbody = $("glossary-tbody");
       tbody.innerHTML = "";
       if (entries.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center; padding: 1.5rem;">Zatiaľ žiadne pojmy v glosári. Pridajte prvý pojem vyššie.</td></tr>`;
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 6;
+        td.className = "muted";
+        td.style.textAlign = "center";
+        td.style.padding = "1.5rem";
+        td.textContent = t("glossary_empty");
+        tr.appendChild(td);
+        tbody.appendChild(tr);
         return;
       }
       entries.forEach((e) => {
@@ -777,7 +846,12 @@
       list.innerHTML = "";
       const entries = data.entries || [];
       if (entries.length === 0) {
-        list.innerHTML = `<div class="muted" style="padding:1.5rem; text-align:center;">Žiadne záznamy v histórii.</div>`;
+        const empty = document.createElement("div");
+        empty.className = "muted";
+        empty.style.padding = "1.5rem";
+        empty.style.textAlign = "center";
+        empty.textContent = t("history_empty");
+        list.appendChild(empty);
         return;
       }
 
@@ -1009,6 +1083,7 @@
     if (tabName === "glossary") loadGlossary();
     if (tabName === "models") {
       renderModels();
+      loadSttModels();
       loadTtsVoices();
     }
     if (tabName === "documents") updateDocSummary();
@@ -1360,6 +1435,539 @@
     $("tts-voice-search").addEventListener("input", renderTtsVoices);
   }
 
+  // ---- Offline Neural ASR (Sherpa-ONNX Parakeet-TDT & Whisper) + Live Offline Interpreter ----
+
+  function encodeWavPcm16(chunks, inputSampleRate) {
+    let totalLen = 0;
+    for (const c of chunks) totalLen += c.length;
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.length;
+    }
+
+    let samples = merged;
+    const targetRate = 16000;
+    if (inputSampleRate !== targetRate && merged.length > 1) {
+      const outLen = Math.max(1, Math.round((merged.length * targetRate) / inputSampleRate));
+      samples = new Float32Array(outLen);
+      const ratio = (merged.length - 1) / Math.max(1, outLen - 1);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const a = merged[idx] || 0;
+        const b = merged[Math.min(idx + 1, merged.length - 1)] || a;
+        samples[i] = a + (b - a) * frac;
+      }
+    }
+
+    const dataSize = samples.length * 2;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, dataSize, true);
+    let pos = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(pos, s < 0 ? s * 32768 : s * 32767, true);
+      pos += 2;
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  async function loadSttModels() {
+    try {
+      const r = await fetch("/api/stt/models");
+      if (!r.ok) return;
+      const d = await r.json();
+      state.sttModels = d.models || [];
+      state.sttSherpaAvailable = !!d.sherpa_available;
+      state.sttInstalledCount = d.installed_count || 0;
+      const note = $("stt-runtime-note");
+      if (note) {
+        if (state.sttSherpaAvailable) {
+          note.textContent = state.uiLang === "sk"
+            ? "Sherpa-ONNX ASR aktívny ✓ (NVIDIA Parakeet-TDT 0.6B v3 + OpenAI Whisper Large-v3-Turbo). Stiahnuté modely fungujú 100 % offline."
+            : "Sherpa-ONNX ASR active ✓ (NVIDIA Parakeet-TDT 0.6B v3 + OpenAI Whisper Large-v3-Turbo). Downloaded models run 100% offline.";
+        } else {
+          note.textContent = state.uiLang === "sk"
+            ? 'Pre 100 % offline rozpoznávanie hlasu (Parakeet-TDT / Whisper) nainštalujte: pip install "sherpa-onnx<2.0"'
+            : 'For 100% offline speech recognition (Parakeet-TDT / Whisper) install: pip install "sherpa-onnx<2.0"';
+        }
+      }
+      renderSttModels();
+    } catch (_) {}
+  }
+
+  function renderSttModels() {
+    const grid = $("stt-models-grid");
+    if (!grid) return;
+    grid.textContent = "";
+    state.sttModels.forEach((m) => {
+      const card = document.createElement("div");
+      card.className = `model-card ${m.installed ? "active-model" : ""}`;
+      const top = document.createElement("div");
+      top.className = "model-card-top";
+      const title = document.createElement("strong");
+      title.textContent = m.title;
+      const badge = document.createElement("span");
+      badge.className = `badge ${m.installed ? "badge-ok" : "badge-info"}`;
+      badge.textContent = m.installed ? t("installed") : m.size_label;
+      top.append(title, badge);
+
+      const desc = document.createElement("div");
+      desc.className = "muted small";
+      desc.textContent = m.description;
+
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+      if (m.installed) {
+        const chip = document.createElement("span");
+        chip.className = "info-chip";
+        chip.textContent = `✓ ${m.engine_badge}`;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost btn-xs";
+        delBtn.textContent = t("clear");
+        delBtn.addEventListener("click", async () => {
+          await fetch(`/api/stt/models/${encodeURIComponent(m.id)}`, { method: "DELETE" });
+          await loadSttModels();
+        });
+        actions.append(chip, delBtn);
+      } else {
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "btn btn-primary btn-xs";
+        dlBtn.textContent = `⬇ ${m.size_label}`;
+        dlBtn.addEventListener("click", () => downloadSttModel(m.id));
+        actions.append(dlBtn);
+      }
+      card.append(top, desc, actions);
+      grid.appendChild(card);
+    });
+  }
+
+  async function downloadSttModel(modelId) {
+    const box = $("stt-pull-progress-box");
+    const msg = $("stt-pull-progress-msg");
+    const pct = $("stt-pull-progress-pct");
+    const bar = $("stt-pull-progress-bar");
+    box.classList.remove("hidden");
+    msg.textContent = `Downloading ${modelId}...`;
+    pct.textContent = "0%";
+    bar.style.width = "2%";
+    try {
+      const resp = await fetch("/api/stt/models/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: modelId }),
+      });
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+        for (const p of parts) {
+          const line = p.split("\n").find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.error) throw new Error(ev.error);
+          if (ev.status) msg.textContent = ev.status;
+          if (ev.percent != null) {
+            pct.textContent = `${ev.percent}%`;
+            bar.style.width = `${ev.percent}%`;
+          }
+          if (ev.done) {
+            showToast(`🎤 ${modelId} ready offline!`);
+            box.classList.add("hidden");
+            await loadSttModels();
+          }
+        }
+      }
+    } catch (err) {
+      box.classList.add("hidden");
+      showToast(`ASR download failed: ${err.message}`);
+    }
+  }
+
+  async function transcribeAudioBlob(wavBlob, langHint) {
+    const resp = await fetch(`/api/stt/transcribe?lang=${encodeURIComponent(langHint || "auto")}`, {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: wavBlob,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `HTTP ${resp.status}`);
+      err.fallbackBrowser = !!data.fallback_browser;
+      err.code = data.code || "";
+      throw err;
+    }
+    return data;
+  }
+
+  async function ensureOfflineSttReady() {
+    await loadSttModels();
+    if (state.sttSherpaAvailable && state.sttInstalledCount > 0) return true;
+    const msg = !state.sttSherpaAvailable
+      ? (state.uiLang === "sk"
+          ? 'Pre 100 % offline diktovanie nainštalujte: pip install "sherpa-onnx<2.0"'
+          : 'For 100% offline dictation install: pip install "sherpa-onnx<2.0"')
+      : (state.uiLang === "sk"
+          ? "Stiahnite si Parakeet-TDT 0.6B alebo Whisper v záložke Modely pre 100 % offline hlas."
+          : "Download Parakeet-TDT 0.6B or Whisper in Models tab for 100% offline speech recognition.");
+    showToast(msg);
+    if (state.sttSherpaAvailable && state.sttInstalledCount === 0) {
+      switchTab("models");
+    }
+    return false;
+  }
+
+  async function startAudioCapture(onSegment, onRms, singleShot) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error(state.uiLang === "sk" ? "Mikrofón nie je dostupný v tomto prehliadači." : "Microphone is not available in this browser.");
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const sampleRate = ctx.sampleRate;
+
+    let chunks = [];
+    let speechStarted = false;
+    let silentMs = 0;
+    let activeMs = 0;
+    let stopped = false;
+
+    const flush = () => {
+      if (chunks.length === 0) return;
+      const toSend = chunks;
+      chunks = [];
+      speechStarted = false;
+      silentMs = 0;
+      activeMs = 0;
+      const blob = encodeWavPcm16(toSend, sampleRate);
+      onSegment(blob);
+    };
+
+    proc.onaudioprocess = (ev) => {
+      if (stopped) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      if (state.ttsPlayingForLiveMute) {
+        if (onRms) onRms(0);
+        return;
+      }
+      let sum = 0;
+      for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+      const rms = Math.sqrt(sum / input.length);
+      if (onRms) onRms(Math.min(1, rms * 10));
+
+      const frameMs = (input.length / sampleRate) * 1000;
+      const threshold = 0.016;
+      if (rms >= threshold) {
+        speechStarted = true;
+        silentMs = 0;
+        chunks.push(new Float32Array(input));
+        activeMs += frameMs;
+        if (activeMs >= 15000) flush();
+      } else if (speechStarted) {
+        chunks.push(new Float32Array(input));
+        silentMs += frameMs;
+        activeMs += frameMs;
+        const maxSilence = singleShot ? 1400 : 1050;
+        if (silentMs >= maxSilence) {
+          flush();
+          if (singleShot) stop();
+        }
+      }
+    };
+
+    src.connect(proc);
+    proc.connect(ctx.destination);
+
+    const stop = (flushRemaining = false) => {
+      if (stopped) return;
+      stopped = true;
+      if (flushRemaining && chunks.length > 0) flush();
+      try { proc.disconnect(); } catch (_) {}
+      try { src.disconnect(); } catch (_) {}
+      try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+      try { ctx.close(); } catch (_) {}
+      if (onRms) onRms(0);
+    };
+    return { stop };
+  }
+
+  function stopDictate(flushRemaining = true) {
+    if (state.dictateSession) {
+      const s = state.dictateSession;
+      state.dictateSession = null;
+      s.stop(flushRemaining);
+    }
+    state.isDictating = false;
+    const btn = $("dictate-btn");
+    if (btn) {
+      btn.textContent = "🎤";
+      btn.classList.remove("btn-recording");
+    }
+  }
+
+  async function toggleDictate() {
+    if (state.isLiveActive) stopLiveInterpreter();
+    if (state.isDictating) {
+      stopDictate(true);
+      return;
+    }
+    const ready = await ensureOfflineSttReady();
+    if (!ready) return;
+
+    const btn = $("dictate-btn");
+    state.isDictating = true;
+    btn.textContent = "⏹";
+    btn.classList.add("btn-recording");
+    showToast(state.uiLang === "sk" ? "🎤 Počúvam (hovorte)..." : "🎤 Listening (speak now)...");
+
+    try {
+      state.dictateSession = await startAudioCapture(
+        async (wavBlob) => {
+          stopDictate(false);
+          showToast(state.uiLang === "sk" ? "Prepisujem lokálne..." : "Transcribing locally...");
+          try {
+            const res = await transcribeAudioBlob(wavBlob, $("source-lang").value);
+            if (res.text && res.text.trim()) {
+              $("source-text").value = res.text.trim();
+              updateCounts();
+              runDetect();
+              showToast(`🎤 ${res.engine} (${res.duration_ms} ms)`);
+              translateNow();
+            } else {
+              showToast(state.uiLang === "sk" ? "Nerozpoznaná reč — skúste znova." : "No speech recognized — try again.");
+            }
+          } catch (err) {
+            showToast(`ASR: ${err.message}`);
+          }
+        },
+        null,
+        true
+      );
+    } catch (err) {
+      stopDictate(false);
+      showToast(err.message);
+    }
+  }
+
+  function renderLiveTurns() {
+    const list = $("live-turns-list");
+    if (!list) return;
+    list.textContent = "";
+    state.liveTurns.forEach((turn) => {
+      const card = document.createElement("div");
+      card.className = "live-turn";
+
+      const head = document.createElement("div");
+      head.className = "live-turn-head";
+      const meta = document.createElement("span");
+      meta.textContent = `${turn.fromLang.toUpperCase()} → ${turn.toLang.toUpperCase()} • ${turn.engine}`;
+      const acts = document.createElement("div");
+      acts.className = "row-actions";
+
+      const spkBtn = document.createElement("button");
+      spkBtn.type = "button";
+      spkBtn.className = "btn btn-ghost btn-xs";
+      spkBtn.textContent = "🔊";
+      spkBtn.addEventListener("click", () => speakLiveAudio(turn.translatedText, turn.toLang));
+
+      const cpyBtn = document.createElement("button");
+      cpyBtn.type = "button";
+      cpyBtn.className = "btn btn-ghost btn-xs";
+      cpyBtn.textContent = "📋";
+      cpyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(turn.translatedText);
+          showToast(t("copied"));
+        } catch (_) {}
+      });
+      acts.append(spkBtn, cpyBtn);
+      head.append(meta, acts);
+
+      const srcEl = document.createElement("div");
+      srcEl.className = "live-turn-src";
+      srcEl.textContent = turn.sourceText;
+
+      const tgtEl = document.createElement("div");
+      tgtEl.className = "live-turn-tgt";
+      tgtEl.textContent = turn.translatedText || "...";
+
+      card.append(head, srcEl, tgtEl);
+      list.appendChild(card);
+    });
+  }
+
+  async function speakLiveAudio(text, langCode) {
+    if (!text || !text.trim()) return;
+    state.ttsPlayingForLiveMute = true;
+    try {
+      const resp = await fetch("/api/tts/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim(), lang: langCode, speed: 1.0 }),
+      });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        await new Promise((resolve) => {
+          const audio = new Audio(url);
+          audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+          audio.play().catch(() => { URL.revokeObjectURL(url); resolve(); });
+        });
+      }
+    } catch (_) {
+    } finally {
+      setTimeout(() => { state.ttsPlayingForLiveMute = false; }, 250);
+    }
+  }
+
+  function stopLiveInterpreter() {
+    if (state.liveSession) {
+      const s = state.liveSession;
+      state.liveSession = null;
+      s.stop(false);
+    }
+    state.isLiveActive = false;
+    state.ttsPlayingForLiveMute = false;
+    $("live-drawer").classList.add("hidden");
+    const btn = $("live-toggle-btn");
+    if (btn) btn.classList.remove("btn-recording");
+  }
+
+  async function startLiveInterpreter() {
+    if (state.isDictating) stopDictate(false);
+    const ready = await ensureOfflineSttReady();
+    if (!ready) return;
+
+    state.isLiveActive = true;
+    $("live-drawer").classList.remove("hidden");
+    $("live-toggle-btn").classList.add("btn-recording");
+    $("live-status-text").textContent = state.uiLang === "sk" ? "Počúvam 100 % offline..." : "Listening 100% offline...";
+
+    try {
+      state.liveSession = await startAudioCapture(
+        async (wavBlob) => {
+          if (!state.isLiveActive) return;
+          $("live-status-text").textContent = state.uiLang === "sk" ? "Prepisujem & prekladám..." : "Transcribing & translating...";
+          try {
+            const stt = await transcribeAudioBlob(wavBlob, $("source-lang").value);
+            const spoken = (stt.text || "").trim();
+            if (!spoken || !state.isLiveActive) {
+              $("live-status-text").textContent = state.uiLang === "sk" ? "Počúvam 100 % offline..." : "Listening 100% offline...";
+              return;
+            }
+            const uiSrc = $("source-lang").value;
+            const uiTgt = $("target-lang").value;
+            const twoWay = $("live-twoway-cb").checked;
+            const detected = (stt.detected_lang || "").split("-")[0].toLowerCase();
+            let fromLang = uiSrc === "auto" ? (detected || "auto") : uiSrc;
+            let toLang = uiTgt;
+            if (twoWay && detected && detected === uiTgt.split("-")[0].toLowerCase()) {
+              fromLang = uiTgt;
+              toLang = uiSrc === "auto" ? (uiTgt === "en" ? "sk" : "en") : uiSrc;
+            }
+
+            const turn = {
+              sourceText: spoken,
+              translatedText: "...",
+              fromLang: fromLang === "auto" ? (detected || "auto") : fromLang,
+              toLang,
+              engine: stt.engine || "Offline ASR",
+            };
+            state.liveTurns.unshift(turn);
+            if (state.liveTurns.length > 20) state.liveTurns.pop();
+            renderLiveTurns();
+
+            const trResp = await fetch("/api/translate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: spoken,
+                source_lang: fromLang,
+                target_lang: toLang,
+                model: state.selectedModel || null,
+                tone: $("tone-select").value,
+                context_note: $("context-note-input").value.trim(),
+                preserve_code: $("preserve-code-cb").checked,
+                use_saved_glossary: true,
+                use_cache: true,
+                save_history: true,
+              }),
+            });
+            const trData = await trResp.json();
+            if (!trResp.ok) throw new Error(trData.error || "Translation failed");
+
+            turn.translatedText = trData.translated_text || "";
+            if (trData.source_lang) turn.fromLang = trData.source_lang;
+            renderLiveTurns();
+
+            $("source-text").value = spoken;
+            $("target-output").textContent = turn.translatedText;
+            state.lastResult = trData;
+            updateCounts();
+
+            if ($("live-autospeak-cb").checked && turn.translatedText) {
+              $("live-status-text").textContent = state.uiLang === "sk" ? "🔊 Čítam preklad..." : "🔊 Speaking translation...";
+              await speakLiveAudio(turn.translatedText, toLang);
+            }
+            if (state.isLiveActive) {
+              $("live-status-text").textContent = state.uiLang === "sk" ? "Počúvam 100 % offline..." : "Listening 100% offline...";
+            }
+          } catch (err) {
+            if (state.isLiveActive) {
+              $("live-status-text").textContent = `Chyba: ${err.message}`;
+            }
+          }
+        },
+        (rms) => {
+          const fill = $("live-rms-fill");
+          if (fill) fill.style.width = `${Math.round(rms * 100)}%`;
+        },
+        false
+      );
+    } catch (err) {
+      stopLiveInterpreter();
+      showToast(err.message);
+    }
+  }
+
+  $("dictate-btn").addEventListener("click", toggleDictate);
+  $("live-toggle-btn").addEventListener("click", () => {
+    if (state.isLiveActive) stopLiveInterpreter();
+    else startLiveInterpreter();
+  });
+  $("live-stop-btn").addEventListener("click", stopLiveInterpreter);
+
   $("copy-btn").addEventListener("click", async () => {
     const txt = (state.lastResult && state.lastResult.translated_text) || $("target-output").textContent;
     if (!txt.trim()) return;
@@ -1526,6 +2134,39 @@
       $("swap-btn").click();
     }
   });
+
+  // Desktop auto-shutdown lifecycle heartbeat (only active when launched via desktop_launcher)
+  let lifecycleStarted = false;
+  function startDesktopLifecycleHeartbeat() {
+    if (lifecycleStarted) return;
+    lifecycleStarted = true;
+    const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const sendPing = () => {
+      fetch("/api/lifecycle/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client_id: clientId }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const sendBye = () => {
+      const payload = JSON.stringify({ client_id: clientId });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon("/api/lifecycle/bye", new Blob([payload], { type: "application/json" }));
+      } else {
+        fetch("/api/lifecycle/bye", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
+    };
+    sendPing();
+    setInterval(sendPing, 3000);
+    window.addEventListener("pagehide", sendBye);
+    window.addEventListener("beforeunload", sendBye);
+  }
 
   // Init
   applyTheme(state.theme);

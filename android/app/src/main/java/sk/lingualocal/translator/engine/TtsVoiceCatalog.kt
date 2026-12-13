@@ -130,6 +130,38 @@ object TtsVoiceCatalog {
     }
 
     /**
+     * Best neural voice pack(s) to auto-download on first launch so the user's
+     * device/app language AND English both have full offline neural TTS out of the box.
+     */
+    fun firstRunVoicePacks(appLangCode: String, isLiteDevice: Boolean = false): List<TtsVoicePack> {
+        val result = linkedMapOf<String, TtsVoicePack>()
+        val englishPack = if (isLiteDevice) {
+            byId["piper-en"] ?: byId["kokoro-multi-v1"]
+        } else {
+            byId["kokoro-multi-v1"] ?: byId["piper-en"]
+        }
+
+        val norm = appLangCode.trim()
+        val base = norm.substringBefore('-').lowercase()
+        if (norm.isNotBlank() && base != "en" && norm != "auto") {
+            // If Kokoro-82M is being downloaded anyway and natively covers this non-regional language, avoid duplicate download
+            val coveredByEnglishPack = englishPack != null &&
+                englishPack.type == TtsVoiceType.KOKORO_MULTI &&
+                !norm.contains('-') &&
+                englishPack.languages.any { it.equals(norm, ignoreCase = true) || it.equals(base, ignoreCase = true) }
+
+            if (!coveredByEnglishPack) {
+                recommendedForLanguage(norm)?.let { result[it.id] = it }
+            }
+        }
+
+        if (englishPack != null) {
+            result[englishPack.id] = englishPack
+        }
+        return result.values.toList()
+    }
+
+    /**
      * Picks the best ALREADY INSTALLED neural voice pack for a language code.
      * 1) Explicit user choice (if installed and supports this language)
      * 2) Exact regional VITS pack (e.g. es-MX, pt-BR) for regional accent authenticity

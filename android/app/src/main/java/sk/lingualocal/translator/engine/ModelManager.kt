@@ -64,6 +64,7 @@ class ModelManager(private val context: Context) {
         val low = filename.lowercase()
         return when {
             low.contains("translategemma") -> "translategemma"
+            low.contains("hy-mt") || low.contains("hymt") || low.contains("hunyuan-mt") -> "hymt3"
             low.contains("qwen3") || low.contains("qwen4") -> "qwen_nothink"
             else -> "llm"
         }

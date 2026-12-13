@@ -28,6 +28,7 @@ from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
 from .ollama_client import OfflineViolationError, OllamaClient, OllamaConnectionError
 from .storage import LocalStorage
+from .stt import OfflineSttManager
 from .tts import OfflineTtsManager
 
 
@@ -47,10 +48,11 @@ def create_app(
     engine: TranslationEngine | None = None,
     storage: LocalStorage | None = None,
     ollama: OllamaClient | None = None,
+    desktop_lifecycle: Any | None = None,
 ) -> Flask:
     static_dir = STATIC_DIR
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
-    app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB upload cap
+    app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024  # 150 MB upload cap (supports large PDFs)
     CORS(app, resources={r"/api/*": {"origins": ["http://127.0.0.1:*", "http://localhost:*"]}})
 
     @app.after_request
@@ -68,6 +70,7 @@ def create_app(
     client = ollama or (engine.ollama if engine else OllamaClient())
     eng = engine or TranslationEngine(ollama=client, storage=store)
     tts_mgr = OfflineTtsManager()
+    stt_mgr = OfflineSttManager()
 
     doc_jobs: dict[str, _DocumentJob] = {}
     doc_jobs_lock = threading.Lock()
@@ -99,6 +102,7 @@ def create_app(
                 "version": __version__,
                 "project": PROJECT_INFO,
                 "offline_enforced": True,
+                "desktop_managed": desktop_lifecycle is not None,
                 "ollama": health,
                 "default_model": default_model,
                 "models": models_list,
@@ -514,6 +518,81 @@ def create_app(
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
 
+    # ---- Offline Neural Speech-to-Text (Sherpa-ONNX Parakeet-TDT-0.6B-v3 & Whisper) ----
+
+    @app.route("/api/stt/models", methods=["GET"])
+    def stt_models() -> Response:
+        return jsonify(stt_mgr.list_models_payload())
+
+    @app.route("/api/stt/models/download", methods=["POST"])
+    def stt_download_model() -> Response:
+        body = request.get_json(silent=True) or {}
+        model_id = (body.get("model_id") or "").strip()
+        if not model_id:
+            return jsonify({"error": "model_id is required."}), 400
+
+        def generate():
+            try:
+                for ev in stt_mgr.download_model_stream(model_id):
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            except Exception as exc:
+                yield f"data: {json.dumps({'error': str(exc), 'done': True}, ensure_ascii=False)}\n\n"
+
+        return Response(
+            stream_with_context(generate()),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.route("/api/stt/models/<model_id>", methods=["DELETE"])
+    def stt_delete_model(model_id: str) -> Response:
+        try:
+            deleted = stt_mgr.delete_model(model_id)
+            return jsonify({"deleted": deleted})
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+
+    @app.route("/api/stt/transcribe", methods=["POST"])
+    def stt_transcribe() -> Response:
+        wav_bytes = b""
+        if "audio" in request.files:
+            wav_bytes = request.files["audio"].read()
+        elif "file" in request.files:
+            wav_bytes = request.files["file"].read()
+        else:
+            wav_bytes = request.get_data(cache=False) or b""
+        if not wav_bytes:
+            return jsonify({"error": "Missing audio WAV payload."}), 400
+
+        lang_hint = (request.form.get("lang") or request.args.get("lang") or "auto").strip()
+        preferred_id = (request.form.get("model_id") or request.args.get("model_id") or "").strip() or None
+        try:
+            result = stt_mgr.transcribe_wav_bytes(
+                wav_bytes,
+                lang_hint=lang_hint,
+                preferred_model_id=preferred_id,
+            )
+            return jsonify(result)
+        except RuntimeError as exc:
+            code = str(exc)
+            if code in {"NO_LOCAL_STT", "NO_STT_MODEL_INSTALLED"}:
+                return jsonify(
+                    {
+                        "fallback_browser": True,
+                        "code": code,
+                        "error": (
+                            "No offline ASR model installed yet. Download Parakeet-TDT 0.6B or Whisper in Models tab."
+                            if code == "NO_STT_MODEL_INSTALLED"
+                            else "Install optional sherpa-onnx package for 100% offline speech recognition."
+                        ),
+                    }
+                ), 503
+            return jsonify({"error": code}), 500
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": f"STT error: {exc}"}), 500
+
     # ---- Context Presets ----
 
     @app.route("/api/presets", methods=["GET"])
@@ -533,6 +612,29 @@ def create_app(
     @app.route("/api/presets/<int:preset_id>", methods=["DELETE"])
     def del_preset(preset_id: int) -> Response:
         store.delete_preset(preset_id)
+        return jsonify({"ok": True})
+
+    # ---- Desktop Lifecycle Heartbeat (auto-exit when desktop app window closes) ----
+
+    @app.route("/api/lifecycle/ping", methods=["POST"])
+    def lifecycle_ping() -> Response:
+        if desktop_lifecycle is not None:
+            body = request.get_json(silent=True) or {}
+            client_id = str(body.get("client_id") or "default")[:64]
+            desktop_lifecycle.ping(client_id)
+        return jsonify({"ok": True, "managed": desktop_lifecycle is not None})
+
+    @app.route("/api/lifecycle/bye", methods=["POST"])
+    def lifecycle_bye() -> Response:
+        if desktop_lifecycle is not None:
+            body = request.get_json(silent=True)
+            if not isinstance(body, dict):
+                try:
+                    body = json.loads(request.get_data(as_text=True) or "{}")
+                except Exception:
+                    body = {}
+            client_id = str((body or {}).get("client_id") or "default")[:64]
+            desktop_lifecycle.bye(client_id)
         return jsonify({"ok": True})
 
     return app

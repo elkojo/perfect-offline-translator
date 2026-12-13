@@ -181,27 +181,39 @@ object LanguageCatalog {
             downloadUrl = "https://huggingface.co/mradermacher/translategemma-4b-it-i1-GGUF/resolve/main/translategemma-4b-it.i1-Q4_K_M.gguf",
         ),
         RecommendedGguf(
-            id = "qwen35-2b-abliterated",
+            id = "hy-mt3-1.8b-q4",
             tier = DeviceTier.LITE,
-            title = "Qwen3.5 2B (Q4_K_M • Lightweight)",
-            filename = "Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf",
-            sizeLabel = "1.27 GB",
-            sizeBytesEstimate = 1_270_809_024L,
-            ramHint = "4–6 GB RAM (~1.6 GB RSS)",
-            profile = "qwen_nothink",
-            descriptionSk = "🪶 Úsporný režim: kompaktný, rýchly kontextový model pre staršie telefóny so 4–6 GB RAM.",
-            downloadUrl = "https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf",
+            title = "Tencent Hy-MT3 1.8B (Q4_K_M • Lightweight • 102 Languages)",
+            filename = "Hy-MT3-1.8B-Q4_K_M.gguf",
+            sizeLabel = "1.35 GB",
+            sizeBytesEstimate = 1_348_432_160L,
+            ramHint = "4–8 GB RAM (~1.6 GB RSS • 2.4× lighter & faster than Gemma)",
+            profile = "hymt3",
+            descriptionSk = "⚡ Ľahký a bleskový špecialista na preklad od Tencentu (Apache-2.0, 102 jazykov vrátane slovenčiny a češtiny). Menej než polovica RAM oproti TranslateGemma 4B.",
+            downloadUrl = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-Q4_K_M.gguf",
+        ),
+        RecommendedGguf(
+            id = "hy-mt3-1.8b-iq2",
+            tier = DeviceTier.LITE,
+            title = "Tencent Hy-MT3 1.8B Ultra-Light (IQ2_XXS • 588 MB)",
+            filename = "Hy-MT3-1.8B-IQ2_XXS.gguf",
+            sizeLabel = "588 MB",
+            sizeBytesEstimate = 587_500_000L,
+            ramHint = "3–6 GB RAM (~800 MB RSS • Extreme low-RAM mode)",
+            profile = "hymt3",
+            descriptionSk = "🪶 Extrémne úsporná 2-bit kvantizácia Hy-MT3 1.8B (588 MB, 102 jazykov vrátane SK/CZ) pre staršie telefóny alebo minimum miesta.",
+            downloadUrl = "https://huggingface.co/Xylolabs/Hy-MT3-1.8B-GGUF/resolve/main/Hy-MT3-1.8B-IQ2_XXS.gguf",
         ),
         RecommendedGguf(
             id = "qwen35-4b-abliterated",
             tier = DeviceTier.BALANCED,
-            title = "Qwen3.5 4B (Q4_K_M • Alternatives & Context)",
+            title = "Qwen3.5 4B (Q4_K_M • Uncensored & Context)",
             filename = "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
             sizeLabel = "2.71 GB",
             sizeBytesEstimate = 2_707_514_688L,
             ramHint = "8–16 GB RAM (~3.1 GB RSS)",
             profile = "qwen_nothink",
-            descriptionSk = "Voliteľný univerzálny LLM na zložité kontextové pokyny, vysvetľovanie idiómov a alternatívne formulácie.",
+            descriptionSk = "Voliteľný necenzurovaný LLM na hovorový slang, zložité kontextové pokyny, vysvetľovanie idiómov a alternatívne formulácie.",
             downloadUrl = "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
         ),
     )
@@ -210,7 +222,7 @@ object LanguageCatalog {
         return when (tier) {
             DeviceTier.FLAGSHIP -> recommendedGgufs.first { it.id == "translategemma-4b-q6" }
             DeviceTier.BALANCED -> recommendedGgufs.first { it.id == "translategemma-4b-i1" }
-            DeviceTier.LITE -> recommendedGgufs.first { it.id == "qwen35-2b-abliterated" }
+            DeviceTier.LITE -> recommendedGgufs.first { it.id == "hy-mt3-1.8b-q4" }
         }
     }
 }

@@ -10,7 +10,7 @@
 
 ## Why Context Matters (Real Examples)
 
-Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models (**Google TranslateGemma** & **Qwen3.5**) directly on your hardware:
+Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models (**Google TranslateGemma**, **Tencent Hy-MT3 1.8B**, & **Qwen3.5**) directly on your hardware:
 
 | Source Phrase | Conventional Offline Translator ❌ | Perfect Offline Translator (100% Offline) ✅ |
 |---|---|---|
@@ -23,16 +23,18 @@ Unlike conventional offline translators that translate mechanically word-by-word
 ## Highlights
 
 - **55 Production Languages** with offline auto-detection (including regional locales: `es-MX`, `fr-CA`, `pt-BR`, `ar-EG`, `zh-TW`, Slovak, Czech, German, Japanese, Korean, Arabic, etc.)
+- **100% Offline Studio Speech Recognition (ASR) & Live Voice Interpreter:**
+  - Powered by on-device **Sherpa-ONNX** (**NVIDIA Parakeet-TDT 0.6B v3** across 25 EU languages + **OpenAI Whisper Large-v3-Turbo** across 99 global languages + **Silero VAD v5**).
+  - Supports **🎤 Dictate** and continuous hands-free **🎙️ Live Translation** (2-Way Auto Conversation + echo-free Auto-Speak) across Android and Desktop.
 - **100% Offline Neural Text-to-Speech (TTS) & 1-Tap Copy:**
   - Powered by on-device **Sherpa-ONNX** (**Kokoro-82M Studio Multi-Lang** + **44 Piper/VITS neural voices** covering 47+ languages including Slovak `sk_SK-lili-medium`, Czech, German, English, Spanish, French, Japanese, and Chinese) with instant zero-download fallback to OS offline TTS.
   - Prominent 1-tap **🔊 Listen** and **📋 Copy** buttons on translations and history entries across Android, Linux GTK 4, and Desktop Web UI.
-- **Tuned TranslateGemma Accuracy:** Uses canonical Google Gemma 3 turn templates and deterministic decoding (`temperature = 0.05`, `repeat_penalty = 1.0`) for sharper idioms, word order, and inflection even on compact 4B phone models.
-- **Automatic Hardware Benchmark & Auto-Load (Android):**
-  - Evaluates RAM, CPU clock, and ARMv9 SIMD on first launch to automatically download the best memory-safe model for your phone (`TranslateGemma 4B i1-Q6_K` flagship, `4B i1-Q4_K_M` mid-range, `Qwen3.5 2B` lightweight).
+- **First-Launch Full-Language Auto-Setup & Hardware Benchmark:**
+  - Evaluates RAM, CPU clock, and ARMv9 SIMD on first launch to automatically download the best memory-safe translation model (`TranslateGemma 4B i1-Q6_K` flagship, `4B i1-Q4_K_M` mid-range, **Tencent `Hy-MT3 1.8B Q4_K_M` / `588 MB IQ2_XXS`** lightweight) PLUS the best neural TTS voice(s) and offline ASR model for your environment language and English by default.
   - Resumable lock-screen background download (`Foreground Service` + `WakeLock` + HTTP Range resume).
   - Auto-loads seamlessly when opening the app, typing, or picking a document — plus **Switch** when multiple models are installed.
-- **Offline Document Translation (`.odt`, `.docx`, `.pdf`, `.md`, `.txt`, `.srt`, `.vtt`):**
-  - Preserves styles, tables, and images 100% locally.
+- **Offline Document Translation up to 150 MB (`.pdf`, `.odt`, `.docx`, `.md`, `.txt`, `.srt`, `.vtt`):**
+  - Preserves styles, tables, and images 100% locally — now including pure-offline Android `.pdf` translation up to **150 MB**!
   - *Note on Android:* Document translation works fully offline, though longer documents may be slow depending on your phone's CPU performance.
 - **Tone, Context Notes, Glossary, Code/URL Protection & Alternatives/Nuances**
 - **Strict Privacy & Security Architecture:**
@@ -53,29 +55,35 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.2.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
-- Both `llama.cpp` and `Sherpa-ONNX` neural TTS are bundled directly inside the APK — no external backend required.
-- **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM model (and optional neural voice packs). After downloading, we strongly recommend disabling/revoking the Network permission (e.g., on GrapheneOS or Android app settings) — the translator works 100% offline.
+- Download `perfect-offline-translator-v1.3.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- `llama.cpp`, `Sherpa-ONNX` (ASR + VAD + TTS), and `pdfbox-android` are all bundled directly inside the APK — no external backend required.
+- **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, speech recognition, and neural voice packs. After downloading, we strongly recommend disabling/revoking the Network permission (e.g., on GrapheneOS or Android app settings) — the translator works 100% offline.
 
-### Linux (Native GTK 4 + Web UI + CLI)
+### Linux (Native GTK 4 + Web UI + CLI + Nix Flake)
 ```bash
-tar xzf perfect-offline-translator-v1.2.0-linux.tar.gz
-cd perfect-offline-translator-v1.2.0-linux
+tar xzf perfect-offline-translator-v1.3.0-linux.tar.gz
+cd perfect-offline-translator-v1.3.0-linux
 pip install -r requirements.txt
 ollama pull translategemma:12b
 ./linux/install-linux-app.sh
 ```
+Or run directly with **Nix Flakes**:
+```bash
+nix run github:wilderko/perfect-offline-translator          # Desktop app
+nix run github:wilderko/perfect-offline-translator#webui    # Local Web UI server
+nix run github:wilderko/perfect-offline-translator#cli      # CLI
+```
 
 ### macOS (Apple Silicon & Intel)
 ```bash
-unzip perfect-offline-translator-v1.2.0-macos.zip
-cd perfect-offline-translator-v1.2.0-macos
+unzip perfect-offline-translator-v1.3.0-macos.zip
+cd perfect-offline-translator-v1.3.0-macos
 ./macos/install-macos.sh
 ```
 Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
 
 ### Windows 10 / 11
-Unzip `perfect-offline-translator-v1.2.0-windows.zip` and run:
+Unzip `perfect-offline-translator-v1.3.0-windows.zip` and run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```

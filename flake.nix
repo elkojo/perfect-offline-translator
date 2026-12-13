@@ -76,7 +76,7 @@
 
           app = python.pkgs.buildPythonApplication {
             pname = "perfect-offline-translator";
-            version = "1.2.0";
+            version = "1.3.0";
             pyproject = true;
             src = self;
 

@@ -228,7 +228,8 @@ class OllamaClient:
         """Stream chat completion chunks from local Ollama, stripping any <think> tags."""
         self.assert_offline_model(model)
 
-        is_tg = "translategemma" in (model or "").lower()
+        low_name = (model or "").lower()
+        is_tg = "translategemma" in low_name or "hy-mt" in low_name or "hymt" in low_name or "hunyuan-mt" in low_name
         options: dict[str, Any] = {
             "temperature": min(temperature, 0.05) if is_tg else temperature,
             "top_p": 0.95 if is_tg else 0.9,
