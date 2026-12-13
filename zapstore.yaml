@@ -1,9 +1,10 @@
 repository: https://github.com/wilderko/perfect-offline-translator
 name: Perfect Offline Translator
-summary: 100% offline context-aware AI translator (55 languages, .odt/.docx, glossary, on-device GGUF)
+summary: Context-aware offline AI translator like DeepL/Google Translate — runs 100% offline (55 languages, .odt/.docx)
 description: |
-  Perfect Offline Translator is a privacy-first, 100% offline context-aware neural translator for Android and Linux.
-  Unlike word-for-word offline dictionaries, it runs modern on-device GGUF models (TranslateGemma 12B/4B, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration — understanding idioms, tone, formality, domain context, and custom glossaries completely offline, even in Airplane Mode.
+  Perfect Offline Translator understands the full context, idioms, and tone of your text — just like DeepL or Google Translate — while running 100% offline, which is its biggest advantage. Zero cloud traffic, zero tracking, works even in Airplane Mode.
+
+  Powered by on-device GGUF models (TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration.
 
   Highlights:
   - 55 production languages with offline auto-detection

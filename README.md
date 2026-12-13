@@ -1,6 +1,6 @@
 # Perfect Offline Translator
 
-**100% offline, context-aware neural translator for Android and Linux** — inspired by DeepL, powered by on-device GGUF models (`TranslateGemma 12B/4B`, `Qwen3.5`) on Android and local Ollama on Linux. Zero cloud traffic, zero tracking, works in Airplane Mode.
+**Perfect Offline Translator understands the full context, idioms, and tone of the translated text — similar to DeepL or Google Translate — while running 100% offline, which is its biggest advantage.** Powered by on-device GGUF models (`TranslateGemma`, `Qwen3.5`) on Android and local Ollama on Linux. Zero cloud traffic, zero tracking, works even in Airplane Mode.
 
 ---
 
