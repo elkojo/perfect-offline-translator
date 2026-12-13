@@ -19,6 +19,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.BufferedInputStream
@@ -316,79 +317,91 @@ class OfflineTtsEngine(private val context: Context) {
         }
 
         val tts = ensureSherpaLoadedLocked(pack, kokoroConfigLang)
-        val sampleRate = tts.sampleRate().coerceIn(8000, 48000)
+        val sid = kokoroMapping?.speakerId ?: 0
+        val sentences = splitIntoSpeechSentences(text)
+        if (sentences.isEmpty()) return@withLock
 
-        val minBuf = AudioTrack.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_FLOAT,
-        ).coerceAtLeast(sampleRate / 2 * 4)
-
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setSampleRate(sampleRate)
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(minBuf * 2)
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-
-        activeTrack = track
+        var track: AudioTrack? = null
         var totalFramesWritten = 0L
+        var trackSampleRate = tts.sampleRate().coerceIn(8000, 48000)
+
         try {
-            track.play()
-            val callback: (FloatArray) -> Int = { samples ->
-                if (stopRequested.get()) {
-                    0
-                } else {
-                    if (samples.isNotEmpty()) {
-                        var offset = 0
-                        while (offset < samples.size && !stopRequested.get()) {
-                            val written = track.write(
-                                samples,
-                                offset,
-                                samples.size - offset,
-                                AudioTrack.WRITE_BLOCKING,
-                            )
-                            if (written <= 0) break
-                            offset += written
-                            totalFramesWritten += written.toLong()
-                        }
-                    }
-                    if (stopRequested.get()) 0 else 1
+            for (sentence in sentences) {
+                if (stopRequested.get()) break
+                val audio = tts.generate(text = sentence, sid = sid, speed = speed)
+                if (stopRequested.get()) break
+                val samples = audio.samples
+                if (samples.isEmpty()) continue
+
+                val sr = audio.sampleRate.takeIf { it in 8000..48000 } ?: trackSampleRate
+                if (track == null) {
+                    trackSampleRate = sr
+                    val minBuf = AudioTrack.getMinBufferSize(
+                        sr,
+                        AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT,
+                    ).coerceAtLeast(sr / 2 * 2)
+
+                    val created = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setSampleRate(sr)
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(minBuf * 2)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build()
+
+                    track = created
+                    activeTrack = created
+                    created.play()
+                }
+
+                val pcm16 = ShortArray(samples.size)
+                var peak = 0f
+                for (i in samples.indices) {
+                    val v = samples[i].coerceIn(-1f, 1f)
+                    val av = if (v < 0f) -v else v
+                    if (av > peak) peak = av
+                    pcm16[i] = (v * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                }
+                Log.i(tag, "Sherpa TTS playing ${pcm16.size} samples @ ${sr}Hz (peak=%.3f)".format(peak))
+
+                var offset = 0
+                val chunkSize = 4096
+                while (offset < pcm16.size && !stopRequested.get()) {
+                    val toWrite = minOf(chunkSize, pcm16.size - offset)
+                    val written = track.write(
+                        pcm16,
+                        offset,
+                        toWrite,
+                        AudioTrack.WRITE_BLOCKING,
+                    )
+                    if (written <= 0) break
+                    offset += written
+                    totalFramesWritten += written.toLong()
                 }
             }
 
-            if (kokoroMapping != null) {
-                tts.generateWithCallback(
-                    text = text,
-                    sid = kokoroMapping.speakerId,
-                    speed = speed,
-                    callback = callback,
-                )
-            } else {
-                tts.generateWithCallback(text = text, sid = 0, speed = speed, callback = callback)
-            }
-
-            if (!stopRequested.get() && totalFramesWritten > 0L) {
-                val padFrames = (sampleRate * 12) / 100
+            val tr = track
+            if (tr != null && !stopRequested.get() && totalFramesWritten > 0L) {
+                val padFrames = (trackSampleRate * 15) / 100
                 if (padFrames > 0) {
-                    val silence = FloatArray(padFrames)
-                    val written = track.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
+                    val silence = ShortArray(padFrames)
+                    val written = tr.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
                     if (written > 0) totalFramesWritten += written.toLong()
                 }
                 val drainStart = System.currentTimeMillis()
-                while (!stopRequested.get() && System.currentTimeMillis() - drainStart < 4000L) {
-                    val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                while (!stopRequested.get() && System.currentTimeMillis() - drainStart < 6000L) {
+                    val played = tr.playbackHeadPosition.toLong() and 0xFFFFFFFFL
                     if (played >= totalFramesWritten) break
                     try {
                         Thread.sleep(25)
@@ -397,17 +410,46 @@ class OfflineTtsEngine(private val context: Context) {
                     }
                 }
                 try {
-                    track.stop()
+                    tr.stop()
                 } catch (_: Throwable) {
                 }
             }
         } finally {
             activeTrack = null
             try {
-                track.release()
+                track?.release()
             } catch (_: Throwable) {
             }
         }
+    }
+
+    private fun splitIntoSpeechSentences(text: String): List<String> {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return emptyList()
+        if (cleaned.length <= 220) return listOf(cleaned)
+
+        val parts = mutableListOf<String>()
+        val current = StringBuilder()
+        for (paragraph in cleaned.split(Regex("\\n+"))) {
+            val trimmedPara = paragraph.trim()
+            if (trimmedPara.isEmpty()) continue
+            val rawSentences = trimmedPara.split(Regex("(?<=[.!?。！？;])\\s+"))
+            for (s in rawSentences) {
+                val piece = s.trim()
+                if (piece.isEmpty()) continue
+                if (current.isNotEmpty() && current.length + piece.length + 1 > 220) {
+                    parts.add(current.toString().trim())
+                    current.clear()
+                }
+                if (current.isNotEmpty()) current.append(' ')
+                current.append(piece)
+            }
+            if (current.isNotEmpty()) {
+                parts.add(current.toString().trim())
+                current.clear()
+            }
+        }
+        return if (parts.isEmpty()) listOf(cleaned) else parts
     }
 
     private fun ensureSherpaLoadedLocked(pack: TtsVoicePack, kokoroLang: String): OfflineTts {
@@ -423,6 +465,7 @@ class OfflineTtsEngine(private val context: Context) {
         if (!tokensFile.isFile) error("Chýba tokens.txt pre hlas ${pack.id}.")
         val espeakDir = File(dir, "espeak-ng-data").takeIf { it.isDirectory }?.absolutePath ?: ""
 
+        val ttsThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
         val modelCfg = when (pack.type) {
             TtsVoiceType.KOKORO_MULTI -> {
                 val voicesBin = File(dir, "voices.bin")
@@ -442,7 +485,7 @@ class OfflineTtsEngine(private val context: Context) {
                         lang = kokoroLang,
                         dictDir = dictDir,
                     ),
-                    numThreads = 2,
+                    numThreads = ttsThreads,
                     debug = false,
                     provider = "cpu",
                 )
@@ -456,7 +499,7 @@ class OfflineTtsEngine(private val context: Context) {
                         tokens = tokensFile.absolutePath,
                         dataDir = espeakDir,
                     ),
-                    numThreads = 2,
+                    numThreads = ttsThreads,
                     debug = false,
                     provider = "cpu",
                 )
@@ -492,15 +535,17 @@ class OfflineTtsEngine(private val context: Context) {
 
     private suspend fun ensureSystemTtsReady(): TextToSpeech? {
         if (systemTts != null && systemTtsReady.get()) return systemTts
-        return suspendCancellableCoroutine { cont ->
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(context.applicationContext) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    systemTts = engine
-                    systemTtsReady.set(true)
-                    if (cont.isActive) cont.resume(engine)
-                } else {
-                    if (cont.isActive) cont.resume(null)
+        return withTimeoutOrNull(4500L) {
+            suspendCancellableCoroutine { cont ->
+                var engine: TextToSpeech? = null
+                engine = TextToSpeech(context.applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        systemTts = engine
+                        systemTtsReady.set(true)
+                        if (cont.isActive) cont.resume(engine)
+                    } else {
+                        if (cont.isActive) cont.resume(null)
+                    }
                 }
             }
         }
@@ -555,7 +600,10 @@ class OfflineTtsEngine(private val context: Context) {
             val params = Bundle().apply {
                 putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, "false")
             }
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+            val res = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
+            if (res == TextToSpeech.ERROR && cont.isActive) {
+                cont.resume(Unit)
+            }
             cont.invokeOnCancellation {
                 try { tts.stop() } catch (_: Throwable) {}
             }
