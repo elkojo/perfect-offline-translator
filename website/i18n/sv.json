@@ -12,7 +12,7 @@
   "hero_h1_grad": "hela sammanhanget som DeepL",
   "hero_h1_post": " — helt offline.",
   "hero_lead": "Till skillnad från vanliga offlineöversättare som översätter mekaniskt ord för ord kör Perfect Offline Translator dedikerade neurala översättningsmodeller med öppna vikter direkt på din telefon eller dator. Idiom, ton, facktermer och hela .odt/.docx-dokument — även i flygplansläge.",
-  "cta_download": "Ladda ner gratis (v1.1.1)",
+  "cta_download": "Ladda ner gratis (v1.2.0)",
   "cta_examples": "Se exempel på sammanhang",
   "cta_github": "Källkod på GitHub",
   "stat1_val": "0 byte",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopierat till urklipp ✓",
   "foot_note": "MIT öppen källkod • 100 % offline kontextmedveten AI-översättare",
   "foot_releases": "Releaser",
-  "foot_donate": "⚡ Donera"
+  "foot_donate": "⚡ Donera",
+  "v12_badge": "NYTT I v1.2.0",
+  "v12_title": "🔊 100 % offline neural talsyntes (TTS) + skarpare översättningar",
+  "v12_desc": "Lyssna på valfri översättning uppläst med naturlig neural röst direkt på mobilen eller datorn — noll molnljud, noll API-anrop. Drivs av lokal Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS för 47+ språk) med direkt offline-systemröst som reserv.",
+  "v12_b1": "🎙️ 45 nedladdningsbara neurala röster (Kokoro-82M 132 MB flerspråkig + ~21 MB Piper-röster inkl. svenska, slovakiska, tjeckiska, tyska, spanska, franska, japanska & kinesiska)",
+  "v12_b2": "📋 1-klicksknappar för Kopiera & 🔊 Lyssna direkt på varje översättningskort och i historiken på Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Finjusterade TranslateGemma-mallar och deterministisk avkodning för märkbart bättre idiom, ordföljd och böjning även på kompakta 4B-mobilmodeller",
+  "cmp_r6_f": "Offline neural talsyntes (uppläsning)",
+  "cmp_r6_pot": "✓ Ja (Kokoro-82M & Piper, 47+ språk)",
+  "cmp_r6_cloud": "~ Endast molnljud",
+  "cmp_r6_leg": "✗ Robotisk / saknas",
+  "android_li6": "🔊 100 % offline neural TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-trycks Kopiera & Lyssna"
 }

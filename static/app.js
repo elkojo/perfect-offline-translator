@@ -22,7 +22,11 @@
       output_placeholder: "Tu sa zobrazí kontextový preklad v reálnom čase...",
       ready_status: "Pripravený (100% lokálne)",
       alternatives_btn: "Alternatívy a nuansy",
+      speak_btn: "Prečítať",
+      stop_audio: "Zastaviť",
       copy: "Kopírovať",
+      tts_voices_title: "🔊 Offline neurónové hlasy (Text-to-Speech)",
+      tts_voices_sub: "Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) beží 100 % offline. Stiahnite si hlasy pre jazyky, ktoré chcete počúvať.",
       alt_title: "Alternatívne formulácie a kontextové nuansy",
       alt_sub: "Kliknutím na alternatívu ju prevezmete ako hlavný preklad.",
       alt_loading: "Analyzujem kontext, idiómy a alternatívy lokálne...",
@@ -98,7 +102,11 @@
       output_placeholder: "Context-aware translation will stream here in real time...",
       ready_status: "Ready (100% local)",
       alternatives_btn: "Alternatives & nuances",
+      speak_btn: "Listen",
+      stop_audio: "Stop",
       copy: "Copy",
+      tts_voices_title: "🔊 Offline Neural Voices (Text-to-Speech)",
+      tts_voices_sub: "Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) runs 100% offline. Download neural voices for the languages you want read aloud.",
       alt_title: "Alternative Phrasings & Contextual Nuances",
       alt_sub: "Click any alternative to adopt it as the main translation.",
       alt_loading: "Analyzing context, idioms, and alternatives locally...",
@@ -170,6 +178,12 @@
     abortCtrl: null,
     selectedDocFile: null,
     detectTimer: null,
+    ttsVoices: [],
+    ttsSherpaAvailable: false,
+    ttsOsFallback: null,
+    activeAudio: null,
+    activeAudioUrl: null,
+    speakingBtnId: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -993,7 +1007,10 @@
     });
     if (tabName === "history") loadHistory();
     if (tabName === "glossary") loadGlossary();
-    if (tabName === "models") renderModels();
+    if (tabName === "models") {
+      renderModels();
+      loadTtsVoices();
+    }
     if (tabName === "documents") updateDocSummary();
   }
 
@@ -1116,6 +1133,226 @@
       showToast("Povoľte prístup ku schránke alebo použite Ctrl+V");
     }
   });
+
+  // ---- Offline Neural TTS (Sherpa-ONNX + OS Offline + Browser Fallback) ----
+
+  function stopTtsPlayback() {
+    if (state.activeAudio) {
+      try { state.activeAudio.pause(); } catch (_) {}
+      state.activeAudio = null;
+    }
+    if (state.activeAudioUrl) {
+      try { URL.revokeObjectURL(state.activeAudioUrl); } catch (_) {}
+      state.activeAudioUrl = null;
+    }
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    state.speakingBtnId = null;
+    const tgtBtn = $("speak-target-btn");
+    if (tgtBtn) {
+      tgtBtn.textContent = `🔊 ${t("speak_btn")}`;
+    }
+    const srcBtn = $("speak-source-btn");
+    if (srcBtn) {
+      srcBtn.textContent = "🔊";
+    }
+  }
+
+  async function speakText(text, langCode, btnId) {
+    const cleaned = (text || "").trim();
+    if (!cleaned) return;
+    if (state.speakingBtnId === btnId) {
+      stopTtsPlayback();
+      return;
+    }
+    stopTtsPlayback();
+    state.speakingBtnId = btnId;
+    const btn = $(btnId);
+    if (btn) btn.textContent = btnId === "speak-target-btn" ? `⏹ ${t("stop_audio")}` : "⏹";
+
+    const effLang = langCode === "auto" ? (state.detectedLang || "en") : langCode;
+    try {
+      const resp = await fetch("/api/tts/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleaned, lang: effLang, speed: 1.0 }),
+      });
+      if (resp.ok) {
+        const eng = resp.headers.get("X-TTS-Engine") || "Offline TTS";
+        const blob = await resp.blob();
+        if (state.speakingBtnId !== btnId) return;
+        const url = URL.createObjectURL(blob);
+        state.activeAudioUrl = url;
+        const audio = new Audio(url);
+        state.activeAudio = audio;
+        showToast(`🔊 ${eng}`);
+        audio.addEventListener("ended", stopTtsPlayback);
+        audio.addEventListener("error", stopTtsPlayback);
+        await audio.play();
+        return;
+      }
+      const errData = await resp.json().catch(() => ({}));
+      if (errData.fallback_browser && "speechSynthesis" in window) {
+        const utt = new SpeechSynthesisUtterance(cleaned);
+        const langObj = state.languages.find((l) => l.code === effLang);
+        utt.lang = langObj ? langObj.bcp47 : effLang;
+        utt.onend = stopTtsPlayback;
+        utt.onerror = stopTtsPlayback;
+        window.speechSynthesis.speak(utt);
+        return;
+      }
+      throw new Error(errData.error || `HTTP ${resp.status}`);
+    } catch (err) {
+      stopTtsPlayback();
+      showToast(`TTS: ${err.message}`);
+    }
+  }
+
+  async function loadTtsVoices() {
+    try {
+      const r = await fetch("/api/tts/voices");
+      if (!r.ok) return;
+      const d = await r.json();
+      state.ttsVoices = d.voices || [];
+      state.ttsSherpaAvailable = !!d.sherpa_available;
+      state.ttsOsFallback = d.os_fallback || null;
+      const note = $("tts-runtime-note");
+      if (note) {
+        if (state.ttsSherpaAvailable) {
+          note.textContent = state.uiLang === "sk"
+            ? "Sherpa-ONNX aktívny ✓ (Kokoro-82M + Piper VITS + Coqui/MMS). Stiahnuté hlasy fungujú 100 % offline."
+            : "Sherpa-ONNX active ✓ (Kokoro-82M + Piper VITS + Coqui/MMS). Downloaded voices run 100% offline.";
+        } else {
+          const fb = state.ttsOsFallback ? ` (${state.ttsOsFallback})` : "";
+          note.textContent = state.uiLang === "sk"
+            ? `Aktívny lokálny OS offline hlas${fb}. Pre štúdiové neurónové hlasy Kokoro-82M / Piper nainštalujte: pip install "sherpa-onnx<2.0"`
+            : `Using local OS offline speech${fb}. For studio Kokoro-82M / Piper neural voices install: pip install "sherpa-onnx<2.0"`;
+        }
+      }
+      renderTtsVoices();
+    } catch (_) {}
+  }
+
+  function renderTtsVoices() {
+    const grid = $("tts-voices-grid");
+    if (!grid) return;
+    const q = (($("tts-voice-search") && $("tts-voice-search").value) || "").trim().toLowerCase();
+    grid.textContent = "";
+    const list = state.ttsVoices
+      .filter((v) => !q || v.title.toLowerCase().includes(q) || v.engine_badge.toLowerCase().includes(q) || v.languages.some((l) => l.toLowerCase().includes(q)))
+      .slice(0, q ? 50 : 12);
+
+    list.forEach((v) => {
+      const card = document.createElement("div");
+      card.className = "model-card";
+      const h = document.createElement("div");
+      h.className = "model-card-head";
+      const title = document.createElement("strong");
+      title.textContent = v.title;
+      const size = document.createElement("span");
+      size.className = "muted small";
+      size.textContent = v.size_label;
+      h.appendChild(title);
+      h.appendChild(size);
+
+      const meta = document.createElement("div");
+      meta.className = "muted small";
+      meta.textContent = `${v.engine_badge} • ${v.languages.join(", ")}`;
+
+      const actions = document.createElement("div");
+      actions.className = "row-actions";
+      actions.style.marginTop = "0.5rem";
+
+      if (v.installed) {
+        const badge = document.createElement("span");
+        badge.className = "info-chip";
+        badge.textContent = `✓ ${t("installed")}`;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-ghost btn-xs";
+        delBtn.textContent = t("clear");
+        delBtn.addEventListener("click", async () => {
+          await fetch(`/api/tts/voices/${encodeURIComponent(v.id)}`, { method: "DELETE" });
+          await loadTtsVoices();
+        });
+        actions.appendChild(badge);
+        actions.appendChild(delBtn);
+      } else {
+        const dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "btn btn-secondary btn-xs";
+        dlBtn.textContent = `⬇ ${v.size_label}`;
+        dlBtn.addEventListener("click", () => downloadTtsVoice(v.id));
+        actions.appendChild(dlBtn);
+      }
+
+      card.appendChild(h);
+      card.appendChild(meta);
+      card.appendChild(actions);
+      grid.appendChild(card);
+    });
+  }
+
+  async function downloadTtsVoice(voiceId) {
+    const box = $("tts-pull-progress-box");
+    const msg = $("tts-pull-progress-msg");
+    const pct = $("tts-pull-progress-pct");
+    const bar = $("tts-pull-progress-bar");
+    box.classList.remove("hidden");
+    msg.textContent = `Downloading ${voiceId}...`;
+    pct.textContent = "0%";
+    bar.style.width = "2%";
+    try {
+      const resp = await fetch("/api/tts/voices/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voice_id: voiceId }),
+      });
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+        for (const p of parts) {
+          const line = p.split("\n").find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.error) throw new Error(ev.error);
+          if (ev.status) msg.textContent = ev.status;
+          if (ev.percent != null) {
+            pct.textContent = `${ev.percent}%`;
+            bar.style.width = `${ev.percent}%`;
+          }
+          if (ev.done) {
+            showToast(`🔊 ${voiceId} ready offline!`);
+            box.classList.add("hidden");
+            await loadTtsVoices();
+          }
+        }
+      }
+    } catch (err) {
+      box.classList.add("hidden");
+      showToast(`TTS download failed: ${err.message}`);
+    }
+  }
+
+  $("speak-source-btn").addEventListener("click", () => {
+    speakText($("source-text").value, $("source-lang").value, "speak-source-btn");
+  });
+
+  $("speak-target-btn").addEventListener("click", () => {
+    const txt = (state.lastResult && state.lastResult.translated_text) || $("target-output").textContent;
+    speakText(txt, $("target-lang").value, "speak-target-btn");
+  });
+
+  if ($("tts-voice-search")) {
+    $("tts-voice-search").addEventListener("input", renderTtsVoices);
+  }
 
   $("copy-btn").addEventListener("click", async () => {
     const txt = (state.lastResult && state.lastResult.translated_text) || $("target-output").textContent;

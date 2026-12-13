@@ -12,7 +12,7 @@
   "hero_h1_grad": "hele konteksten som DeepL",
   "hero_h1_post": " — helt offline.",
   "hero_lead": "I modsætning til traditionelle offline-oversættere, der oversætter mekanisk ord for ord, kører Perfect Offline Translator dedikerede open-weight neurale oversættelsesmodeller direkte på din telefon eller computer. Idiomer, tone, fagsprog og hele .odt/.docx-dokumenter — selv i flytilstand.",
-  "cta_download": "Hent gratis (v1.1.1)",
+  "cta_download": "Hent gratis (v1.2.0)",
   "cta_examples": "Se konteksteksempler",
   "cta_github": "Kildekode på GitHub",
   "stat1_val": "0 bytes",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopieret til udklipsholder ✓",
   "foot_note": "MIT Open Source • 100 % offline kontekstbevidst AI-oversætter",
   "foot_releases": "Udgivelser",
-  "foot_donate": "⚡ Donér"
+  "foot_donate": "⚡ Donér",
+  "v12_badge": "NYT I v1.2.0",
+  "v12_title": "🔊 100 % offline neural tekst-til-tale (TTS) + skarpere oversættelser",
+  "v12_desc": "Hør enhver oversættelse læst højt med naturlig neural stemme direkte på telefonen eller computeren — nul cloud-lyd, nul API-kald. Drevet af lokal Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS til 47+ sprog) med øjeblikkelig offline systemstemme som backup.",
+  "v12_b1": "🎙️ 45 downloadbare neurale stemmer (Kokoro-82M 132 MB flersproget + ~21 MB Piper-stemmer inkl. dansk, slovakisk, tjekkisk, tysk, spansk, fransk, japansk & kinesisk)",
+  "v12_b2": "📋 1-tryks Kopiér- og 🔊 Lyt-knapper direkte på hvert oversættelseskort og i historikken på Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Optimerede TranslateGemma-skabeloner og deterministisk afkodning for mærkbart bedre idiomer, ordstilling og grammatik selv på kompakte 4B-mobilmodeller",
+  "cmp_r6_f": "Offline neural tekst-til-tale (oplæsning)",
+  "cmp_r6_pot": "✓ Ja (Kokoro-82M & Piper, 47+ sprog)",
+  "cmp_r6_cloud": "~ Kun cloud-lyd",
+  "cmp_r6_leg": "✗ Robotagtig / mangler",
+  "android_li6": "🔊 100 % offline neural TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-tryks Kopiér & Lyt"
 }

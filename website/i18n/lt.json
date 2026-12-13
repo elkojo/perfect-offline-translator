@@ -12,7 +12,7 @@
   "hero_h1_grad": "visą kontekstą kaip DeepL",
   "hero_h1_post": " — visiškai be interneto.",
   "hero_lead": "Skirtingai nuo įprastų vertėjų be interneto, kurie verčia mechaniškai pažodžiui, Perfect Offline Translator paleidžia specialius atvirųjų svorių neuroninio vertimo modelius tiesiai jūsų telefone ar kompiuteryje. Idiomos, tonas, techninė terminija ir ištisi .odt/.docx dokumentai — net ir įjungus lėktuvo režimą.",
-  "cta_download": "Atsisiųsti nemokamai (v1.1.1)",
+  "cta_download": "Atsisiųsti nemokamai (v1.2.0)",
   "cta_examples": "Žiūrėti konteksto pavyzdžius",
   "cta_github": "Pirminis kodas GitHub",
   "stat1_val": "0 baitų",
@@ -147,5 +147,16 @@
   "copied_toast": "Nukopijuota į iškarpinę ✓",
   "foot_note": "MIT atvirasis kodas • 100 % neprisijungęs kontekstą suprantantis DI vertėjas",
   "foot_releases": "Leidimai",
-  "foot_donate": "⚡ Paremti"
+  "foot_donate": "⚡ Paremti",
+  "v12_badge": "NAUJIENA v1.2.0",
+  "v12_title": "🔊 100 % neprisijungus veikiantis neuroninis skaitymas (TTS) + tikslesni vertimai",
+  "v12_desc": "Klausykitės bet kurio vertimo natūraliu neuroniniu balsu tiesiai telefone ar kompiuteryje — jokio garso debesyje, jokių API užklausų. Veikia su vietiniu Sherpa-ONNX (Kokoro-82M Studio Multi-Lang ir Piper VITS 47+ kalboms) bei akimirksniu pasiekiamu sistemos neprisijungus balsu.",
+  "v12_b1": "🎙️ 45 atsisiunčiami neuroniniai balsai (Kokoro-82M 132 MB daugiakalbis + ~21 MB Piper balsai, įskaitant lietuvių, slovakų, čekų, vokiečių, ispanų, prancūzų, japonų ir kinų)",
+  "v12_b2": "📋 Vieno paspaudimo Kopijuoti ir 🔊 Klausytis mygtukai kiekvienoje vertimo kortelėje ir istorijoje Android, Linux GTK 4, macOS ir Windows",
+  "v12_b3": "🎯 Suderinti TranslateGemma šablonai ir deterministinis dekodavimas užtikrina pastebimai tikslesnes idiomas, žodžių tvarką ir linksniavimą net su kompaktiškais 4B modeliais",
+  "cmp_r6_f": "Neprisijungus veikiantis neuroninis TTS",
+  "cmp_r6_pot": "✓ Taip (Kokoro-82M ir Piper, 47+ kalbos)",
+  "cmp_r6_cloud": "~ Tik garsas iš debesies",
+  "cmp_r6_leg": "✗ Robotiškas / nėra",
+  "android_li6": "🔊 100 % offline neuroninis TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1 paspaudimo Kopijuoti ir Klausytis"
 }

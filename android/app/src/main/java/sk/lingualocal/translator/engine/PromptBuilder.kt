@@ -50,9 +50,12 @@ object PromptBuilder {
         return out
     }
 
+    private val endTokenRegex = Regex("""(?:<end_of_turn>|<eos>|<\|im_end\|>|<\|endoftext\|>)+$""")
+
     fun cleanOutput(raw: String): String {
         val noThink = thinkBlockRegex.replace(raw, "")
-        return preambleRegex.replace(noThink.trim(), "").trim()
+        val noEnd = endTokenRegex.replace(noThink.trim(), "").trim()
+        return preambleRegex.replace(noEnd, "").trim()
     }
 
     fun relevantGlossary(text: String, glossary: Map<String, String>): Map<String, String> {
@@ -71,7 +74,24 @@ object PromptBuilder {
         }
     }
 
+    private fun translateGemmaLangName(lang: LanguageInfo): String {
+        // Canonical base language names from Google's official TranslateGemma chat_template.jinja
+        return lang.nameEn.substringBefore(" (").trim()
+    }
+
+    private fun translateGemmaLangCode(lang: LanguageInfo): String {
+        return when (lang.code) {
+            "zh" -> "zh-Hans"
+            "zh-TW" -> "zh-Hant"
+            else -> lang.bcp47
+        }
+    }
+
     private fun buildTranslateGemmaPrompt(req: PromptRequest): String {
+        val srcName = translateGemmaLangName(req.sourceLang)
+        val srcCode = translateGemmaLangCode(req.sourceLang)
+        val tgtName = translateGemmaLangName(req.targetLang)
+        val tgtCode = translateGemmaLangCode(req.targetLang)
         val extra = buildList {
             if (req.tone.id != "neutral") {
                 add("Style/register requirement: ${req.tone.promptInstruction}")
@@ -90,16 +110,20 @@ object PromptBuilder {
                 add("Maintain consistency with preceding context (Original: \"${req.previousSource}\" | Translation: \"${req.previousTranslation}\"). Do NOT re-translate it.")
             }
         }
-        val extraBlock = if (extra.isEmpty()) "" else "\n" + extra.joinToString("\n")
+        val extraBlock = if (extra.isEmpty()) "" else " " + extra.joinToString(" ")
+        // Exact character-for-character Gemma 3 / TranslateGemma instruct turn format:
+        // llama_chat_apply_template cannot evaluate TranslateGemma's custom JSON Jinja template,
+        // so we emit the canonical <start_of_turn>user ... <end_of_turn>\n<start_of_turn>model\n wrapper directly.
         return buildString {
-            append("You are a professional ${req.sourceLang.nameEn} (${req.sourceLang.bcp47}) to ")
-            append("${req.targetLang.nameEn} (${req.targetLang.bcp47}) translator. ")
-            append("Your goal is to accurately convey the meaning and nuances of the original ${req.sourceLang.nameEn} text ")
-            append("while adhering to ${req.targetLang.nameEn} grammar, vocabulary, and cultural sensitivities. ")
-            append("Produce only the ${req.targetLang.nameEn} translation, without any additional explanations or commentary.")
+            append("<start_of_turn>user\n")
+            append("You are a professional $srcName ($srcCode) to $tgtName ($tgtCode) translator. ")
+            append("Your goal is to accurately convey the meaning and nuances of the original $srcName text ")
+            append("while adhering to $tgtName grammar, vocabulary, and cultural sensitivities.\n")
+            append("Produce only the $tgtName translation, without any additional explanations or commentary.")
             append(extraBlock)
-            append("\n\nPlease translate the following ${req.sourceLang.nameEn} text into ${req.targetLang.nameEn}:\n\n\n")
-            append(req.text)
+            append(" Please translate the following $srcName text into $tgtName:\n\n\n")
+            append(req.text.trim())
+            append("<end_of_turn>\n<start_of_turn>model\n")
         }
     }
 

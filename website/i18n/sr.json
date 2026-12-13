@@ -12,7 +12,7 @@
   "hero_h1_grad": "pun kontekst kao DeepL",
   "hero_h1_post": " — potpuno oflajn.",
   "hero_lead": "Za razliku od uobičajenih oflajn prevodilaca koji prevode mehanički reč po reč, Perfect Offline Translator pokreće namenske neuronske modele za prevođenje otvorenih težina direktno na vašem telefonu ili računaru. Idiomi, ton, stručna terminologija i čitavi .odt/.docx dokumenti — čak i u režimu rada u avionu.",
-  "cta_download": "Preuzmite besplatno (v1.1.1)",
+  "cta_download": "Preuzmite besplatno (v1.2.0)",
   "cta_examples": "Pogledajte primere konteksta",
   "cta_github": "Izvorni kod na GitHub-u",
   "stat1_val": "0 bajtova",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopirano u privremenu memoriju ✓",
   "foot_note": "MIT otvoreni kod • 100% oflajn AI prevodilac svestan konteksta",
   "foot_releases": "Izdanja",
-  "foot_donate": "⚡ Donirajte"
+  "foot_donate": "⚡ Donirajte",
+  "v12_badge": "НОВО У v1.2.0",
+  "v12_title": "🔊 100% офлајн неуронско читање текста (TTS) + прецизнији преводи",
+  "v12_desc": "Слушајте било који превод наглас у природном неуронском квалитету директно на телефону или рачунару — без звука из облака и без интернета. Покреће га локални Sherpa-ONNX (Kokoro-82M Studio Multi-Lang и Piper VITS за 47+ језика) са тренутним резервним офлајн гласом система.",
+  "v12_b1": "🎙️ 45 неуронских гласова за преузимање (Kokoro-82M 132 MB вишејезични + ~21 MB Piper гласови укључујући српски, словачки, чешки, немачки, шпански, француски, јапански и кинески)",
+  "v12_b2": "📋 Дугмад Копирај и 🔊 Слушај једним додиром на свакој картици превода и у историји за Android, Linux GTK 4, macOS и Windows",
+  "v12_b3": "🎯 Подешени TranslateGemma шаблони и детерминистичко декодирање за знатно чистије идиоме, ред речи и падеже чак и на компактним 4B мобилним моделима",
+  "cmp_r6_f": "Офлајн неуронско читање текста (Text-to-Speech)",
+  "cmp_r6_pot": "✓ Да (Kokoro-82M и Piper, 47+ језика)",
+  "cmp_r6_cloud": "~ Само звук из облака",
+  "cmp_r6_leg": "✗ Роботски / недостаје",
+  "android_li6": "🔊 100% офлајн неуронски TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + дугмад Копирај и Слушај једним додиром"
 }

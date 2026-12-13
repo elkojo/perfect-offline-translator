@@ -12,7 +12,7 @@
   "hero_h1_grad": "kogu konteksti nagu DeepL",
   "hero_h1_post": " — täiesti võrguühenduseta.",
   "hero_lead": "Erinevalt tavalistest võrguühenduseta tõlkijatest, mis tõlgivad mehaaniliselt sõna-sõnalt, käitab Perfect Offline Translator spetsiaalseid avatud kaaludega närvivõrgu tõlkemudeleid otse sinu telefonis või arvutis. Idioomid, kõnestiil, erialaterminid ja terved .odt/.docx dokumendid — isegi lennurežiimis.",
-  "cta_download": "Laadi alla tasuta (v1.1.1)",
+  "cta_download": "Laadi alla tasuta (v1.2.0)",
   "cta_examples": "Vaata kontekstinäiteid",
   "cta_github": "Lähtekood GitHub keskkonnas",
   "stat1_val": "0 baiti",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopeeritud lõikelauale ✓",
   "foot_note": "MIT avatud lähtekood • 100% võrguühenduseta kontekstitundlik AI-tõlkija",
   "foot_releases": "Väljalasked",
-  "foot_donate": "⚡ Toeta"
+  "foot_donate": "⚡ Toeta",
+  "v12_badge": "UUS VERSIOONIS v1.2.0",
+  "v12_title": "🔊 100% võrguühenduseta neuraalne kõnesüntees (TTS) + täpsemad tõlked",
+  "v12_desc": "Kuula mis tahes tõlget loomuliku neuraalhäälega otse telefonis või arvutis — ei mingit pilveheli ega API-päringuid. Töötab lokaalse Sherpa-ONNX-iga (Kokoro-82M Studio Multi-Lang ja Piper VITS 47+ keelele) koos kohese süsteemi offline-hääle varuga.",
+  "v12_b1": "🎙️ 45 allalaaditavat neuraalhäält (Kokoro-82M 132 MB mitmekeelne + ~21 MB Piperi hääled sh eesti, slovaki, tšehhi, saksa, hispaania, prantsuse, jaapani ja hiina)",
+  "v12_b2": "📋 Ühe puudutuse Kopeeri ja 🔊 Kuula nupud igal tõlkekaardil ja ajaloos Androidis, Linux GTK 4-s, macOS-is ja Windowsis",
+  "v12_b3": "🎯 Täiustatud TranslateGemma mallid ja deterministlik dekodeerimine märgatavalt paremate idioomide, sõnajärje ja käänamise jaoks ka 4B mobiilimudelitel",
+  "cmp_r6_f": "Võrguühenduseta neuraalne kõnesüntees (TTS)",
+  "cmp_r6_pot": "✓ Jah (Kokoro-82M ja Piper, 47+ keelt)",
+  "cmp_r6_cloud": "~ Ainult pilveheli",
+  "cmp_r6_leg": "✗ Robootiline / puudub",
+  "android_li6": "🔊 100% offline neuraalne TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-puudutuse Kopeeri ja Kuula"
 }

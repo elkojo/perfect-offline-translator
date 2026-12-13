@@ -12,7 +12,7 @@
   "hero_h1_grad": "puni kontekst kao DeepL",
   "hero_h1_post": " — potpuno izvan mreže.",
   "hero_lead": "Za razliku od uobičajenih izvanmrežnih prevoditelja koji mehanički prevode riječ po riječ, Perfect Offline Translator pokreće namjenske neuronske modele otvorenih težina izravno na vašem telefonu ili računalu. Idiomi, ton, stručna terminologija te cijeli .odt/.docx dokumenti — čak i u zrakoplovnom načinu rada.",
-  "cta_download": "Preuzmi besplatno (v1.1.1)",
+  "cta_download": "Preuzmi besplatno (v1.2.0)",
   "cta_examples": "Pogledaj primjere konteksta",
   "cta_github": "Izvorni kod na GitHubu",
   "stat1_val": "0 bajtova",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopirano u međuspremnik ✓",
   "foot_note": "MIT otvoreni kod • 100% izvanmrežni kontekstualni AI prevoditelj",
   "foot_releases": "Izdanja",
-  "foot_donate": "⚡ Doniraj"
+  "foot_donate": "⚡ Doniraj",
+  "v12_badge": "NOVO U v1.2.0",
+  "v12_title": "🔊 100% offline neuronsko čitanje teksta (TTS) + precizniji prijevodi",
+  "v12_desc": "Poslušajte bilo koji prijevod naglas u prirodnoj neuronskoj kvaliteti izravno na mobitelu ili računalu — bez zvuka iz oblaka i bez interneta. Pokreće ga lokalni Sherpa-ONNX (Kokoro-82M Studio Multi-Lang i Piper VITS za 47+ jezika) s trenutnim zamjenskim offline glasom sustava.",
+  "v12_b1": "🎙️ 45 neuronskih glasova za preuzimanje (Kokoro-82M 132 MB višejezični + ~21 MB Piper glasovi uključujući slovački, češki, njemački, španjolski, francuski, japanski i kineski)",
+  "v12_b2": "📋 Gumbi Kopiraj i 🔊 Slušaj jednim dodirom na svakoj kartici prijevoda i u povijesti za Android, Linux GTK 4, macOS i Windows",
+  "v12_b3": "🎯 Doradeni TranslateGemma predlošci i determinističko dekodiranje za znatno čistije idiome, red riječi i padeže čak i na kompaktnim 4B mobilnim modelima",
+  "cmp_r6_f": "Offline neuronsko čitanje teksta (Text-to-Speech)",
+  "cmp_r6_pot": "✓ Da (Kokoro-82M i Piper, 47+ jezika)",
+  "cmp_r6_cloud": "~ Samo zvuk iz oblaka",
+  "cmp_r6_leg": "✗ Robotski / nedostaje",
+  "android_li6": "🔊 100% offline neuronski TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + gumbi Kopiraj i Slušaj jednim dodirom"
 }

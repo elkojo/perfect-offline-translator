@@ -12,7 +12,7 @@
   "hero_h1_grad": "DeepL並みの文脈理解",
   "hero_h1_post": "を、完全オフラインで。",
   "hero_lead": "単語を機械的に置き換える従来のオフライン翻訳ツールとは異なり、Perfect Offline Translator は専用のオープンウェイト型ニューラル翻訳モデルをスマートフォンやPC上で直接実行します。慣用句やトーン、専門用語、さらには .odt/.docx 文書全体まで、機内モードでも自然に翻訳できます。",
-  "cta_download": "無料ダウンロード (v1.1.1)",
+  "cta_download": "無料ダウンロード (v1.2.0)",
   "cta_examples": "文脈翻訳の例を見る",
   "cta_github": "GitHub でソースを見る",
   "stat1_val": "0 バイト",
@@ -147,5 +147,16 @@
   "copied_toast": "クリップボードにコピーしました ✓",
   "foot_note": "MIT オープンソース • 100%オフラインの文脈理解AI翻訳",
   "foot_releases": "リリース一覧",
-  "foot_donate": "⚡ 寄付"
+  "foot_donate": "⚡ 寄付",
+  "v12_badge": "v1.2.0 の新機能",
+  "v12_title": "🔊 100% オフライン・ニューラル音声読み上げ (TTS) + 翻訳精度向上",
+  "v12_desc": "翻訳結果を自然な人間らしいニューラル音声でスマホやPCから直接再生 — クラウド音声ゼロ、API通信ゼロ。内蔵 Sherpa-ONNX（47言語以上対応の Kokoro-82M Studio Multi-Lang & Piper VITS）とOS内蔵オフライン音声の即時フォールバックを搭載。",
+  "v12_b1": "🎙️ 45種類のダウンロード可能なニューラル音声（Kokoro-82M 132MB 多言語 + 日本語・中国語・スロバキア語・チェコ語・ドイツ語・スペイン語・フランス語など約21MBのPiper音声）",
+  "v12_b2": "📋 Android・Linux GTK 4・macOS・Windows のすべての翻訳カードと履歴にワンタップのコピー＆🔊 再生ボタンを追加",
+  "v12_b3": "🎯 TranslateGemma 専用の正規テンプレートと決定的デコーディングにより、軽量な4Bモバイルモデルでも慣用句・語順・文法が大幅に向上",
+  "cmp_r6_f": "オフライン・ニューラル音声読み上げ (TTS)",
+  "cmp_r6_pot": "✓ 対応（Kokoro-82M & Piper、47言語以上）",
+  "cmp_r6_cloud": "~ クラウド音声のみ",
+  "cmp_r6_leg": "✗ 機械的 / 非対応",
+  "android_li6": "🔊 100%オフライン・ニューラルTTS（Sherpa-ONNX Kokoro-82M + Piper VITS）+ ワンタップコピー＆再生"
 }

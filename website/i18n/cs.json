@@ -12,7 +12,7 @@
   "hero_h1_grad": "celému kontextu jako DeepL",
   "hero_h1_post": " — zcela offline.",
   "hero_lead": "Na rozdíl od běžných offline překladačů, které překládají mechanicky slovo po slovu, spouští Perfect Offline Translator specializované neuronové překladové modely s otevřenými váhami přímo ve vašem telefonu nebo počítači. Idiomy, tón, odborná terminologie i celé dokumenty .odt/.docx — dokonce i v režimu Letadlo.",
-  "cta_download": "Stáhnout zdarma (v1.1.1)",
+  "cta_download": "Stáhnout zdarma (v1.2.0)",
   "cta_examples": "Ukázky kontextu",
   "cta_github": "Zdrojový kód na GitHub",
   "stat1_val": "0 bajtů",
@@ -147,5 +147,16 @@
   "copied_toast": "Zkopírováno do schránky ✓",
   "foot_note": "MIT Open Source • 100% offline kontextový AI překladač",
   "foot_releases": "Vydání",
-  "foot_donate": "⚡ Podpořit"
+  "foot_donate": "⚡ Podpořit",
+  "v12_badge": "NOVINKA VE v1.2.0",
+  "v12_title": "🔊 100% offline neuronové čtení textu (TTS) + přesnější překlady",
+  "v12_desc": "Poslechněte si jakýkoli překlad nahlas v přirozené neuronové kvalitě přímo v telefonu nebo počítači — bez cloudového audia a bez internetu. Poháněno on-device Sherpa-ONNX (Kokoro-82M Studio Multi-Lang a Piper VITS pro 47+ jazyků) s okamžitou zálohou vestavěného offline hlasu.",
+  "v12_b1": "🎙️ 45 stažitelných neuronových hlasů (Kokoro-82M 132 MB studiový vícejazyčný + ~21 MB Piper hlasy včetně češtiny, slovenštiny, němčiny, španělštiny, francouzštiny, japonštiny a čínštiny)",
+  "v12_b2": "📋 Tlačítka Kopírovat a 🔊 Přehrát jedním klepnutím přímo u každého překladu i v historii (Android, Linux GTK 4, macOS i Windows)",
+  "v12_b3": "🎯 Vyladěné šablony TranslateGemma a deterministické dekódování pro znatelně lepší idiomy, slovosled a skloňování i na kompaktních 4B mobilních modelech",
+  "cmp_r6_f": "Offline neuronové čtení textu (Text-to-Speech)",
+  "cmp_r6_pot": "✓ Ano (Kokoro-82M a Piper, 47+ jazyků)",
+  "cmp_r6_cloud": "~ Pouze cloudové audio",
+  "cmp_r6_leg": "✗ Robotický / chybí",
+  "android_li6": "🔊 100% offline neuronové TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + tlačítka Kopírovat a Přehrát jedním kliknutím"
 }

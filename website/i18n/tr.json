@@ -12,7 +12,7 @@
   "hero_h1_grad": "DeepL gibi tüm bağlamı anlar",
   "hero_h1_post": " — tamamen çevrimdışı.",
   "hero_lead": "Mekanik olarak kelime kelime çeviren geleneksel çevrimdışı araçların aksine Perfect Offline Translator, özel açık ağırlıklı nöral çeviri modellerini doğrudan telefonunuzda veya bilgisayarınızda çalıştırır. Deyimler, ton, teknik terimler ve tüm .odt/.docx belgeler — Uçak Modu'nda bile.",
-  "cta_download": "Ücretsiz İndir (v1.1.1)",
+  "cta_download": "Ücretsiz İndir (v1.2.0)",
   "cta_examples": "Bağlam Örneklerini Gör",
   "cta_github": "GitHub'da Kaynak Kod",
   "stat1_val": "0 bayt",
@@ -147,5 +147,16 @@
   "copied_toast": "Panoya kopyalandı ✓",
   "foot_note": "MIT Açık Kaynak • %100 Çevrimdışı Bağlam Duyarlı Yapay Zekâ Çevirmeni",
   "foot_releases": "Sürümler",
-  "foot_donate": "⚡ Bağış Yap"
+  "foot_donate": "⚡ Bağış Yap",
+  "v12_badge": "v1.2.0 YENİLİKLERİ",
+  "v12_title": "🔊 %100 Çevrimdışı Nöral Metinden Sese (TTS) + Daha Keskin Çeviriler",
+  "v12_desc": "Herhangi bir çeviriyi doğal, insan benzeri nöral kalitede doğrudan telefonunuzda veya bilgisayarınızda dinleyin — bulut sesi yok, API çağrısı yok. Yerel Sherpa-ONNX (47+ dilde Kokoro-82M Studio Multi-Lang ve Piper VITS) ve anında çevrimdışı sistem sesi yedeğiyle güçlendirildi.",
+  "v12_b1": "🎙️ 45 indirilebilir nöral ses (Kokoro-82M 132 MB çok dilli + Türkçe, Slovakça, Çekçe, Almanca, İspanyolca, Fransızca, Japonca ve Çince dahil ~21 MB Piper sesleri)",
+  "v12_b2": "📋 Android, Linux GTK 4, macOS ve Windows genelinde her çeviri kartında ve geçmiş kaydında tek dokunuşla Kopyala ve 🔊 Dinle düğmeleri",
+  "v12_b3": "🎯 Kompakt 4B mobil modellerde bile belirgin şekilde daha temiz deyimler, söz dizimi ve çekimler için ayarlanmış TranslateGemma şablonları ve deterministik çözümleme",
+  "cmp_r6_f": "Çevrimdışı nöral Metinden Sese (sesli okuma)",
+  "cmp_r6_pot": "✓ Evet (Kokoro-82M ve Piper, 47+ dil)",
+  "cmp_r6_cloud": "~ Yalnızca bulut sesi",
+  "cmp_r6_leg": "✗ Robotik / Yok",
+  "android_li6": "🔊 %100 Çevrimdışı Nöral TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + tek dokunuşla Kopyala ve Dinle"
 }

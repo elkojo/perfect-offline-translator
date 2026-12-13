@@ -12,7 +12,7 @@
   "hero_h1_grad": "konteks penuh layaknya DeepL",
   "hero_h1_post": " — sepenuhnya offline.",
   "hero_lead": "Berbeda dengan penerjemah offline biasa yang menerjemahkan secara kaku kata per kata, Perfect Offline Translator menjalankan model terjemahan neural open-weight khusus langsung di ponsel atau komputer Anda. Idiom, gaya bahasa, istilah teknis, hingga dokumen .odt/.docx utuh — bahkan dalam Mode Pesawat.",
-  "cta_download": "Unduh Gratis (v1.1.1)",
+  "cta_download": "Unduh Gratis (v1.2.0)",
   "cta_examples": "Lihat Contoh Konteks",
   "cta_github": "Kode Sumber di GitHub",
   "stat1_val": "0 byte",
@@ -147,5 +147,16 @@
   "copied_toast": "Disalin ke papan klip ✓",
   "foot_note": "MIT Open Source • Penerjemah AI Sadar-Konteks 100% Offline",
   "foot_releases": "Rilis",
-  "foot_donate": "⚡ Donasi"
+  "foot_donate": "⚡ Donasi",
+  "v12_badge": "BARU DI v1.2.0",
+  "v12_title": "🔊 Text-to-Speech Neural 100% Offline + Terjemahan Lebih Tajam",
+  "v12_desc": "Dengarkan terjemahan apa pun dengan suara neural alami langsung di ponsel atau komputer Anda — tanpa audio cloud, tanpa panggilan API. Ditenagai Sherpa-ONNX lokal (Kokoro-82M Studio Multi-Lang & Piper VITS di 47+ bahasa) dengan cadangan suara offline OS secara instan.",
+  "v12_b1": "🎙️ 45 paket suara neural yang dapat diunduh (Kokoro-82M 132 MB multibahasa + suara Piper ~21 MB termasuk Indonesia, Slovakia, Ceko, Jerman, Spanyol, Prancis, Jepang & Mandarin)",
+  "v12_b2": "📋 Tombol Salin & 🔊 Dengarkan 1-ketuk langsung di setiap kartu terjemahan dan riwayat pada Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Templat TranslateGemma yang disempurnakan dan dekode deterministik untuk idiom, tata kalimat, dan tata bahasa yang jauh lebih rapi bahkan pada model ponsel 4B",
+  "cmp_r6_f": "Text-to-Speech neural offline (baca nyaring)",
+  "cmp_r6_pot": "✓ Ya (Kokoro-82M & Piper, 47+ bahasa)",
+  "cmp_r6_cloud": "~ Hanya audio cloud",
+  "cmp_r6_leg": "✗ Robotik / Tidak ada",
+  "android_li6": "🔊 Neural TTS 100% Offline (Sherpa-ONNX Kokoro-82M + Piper VITS) + tombol Salin & Dengarkan 1-ketuk"
 }

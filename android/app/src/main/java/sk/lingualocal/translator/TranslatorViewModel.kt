@@ -30,10 +30,12 @@ import sk.lingualocal.translator.engine.LocalGgufFile
 import sk.lingualocal.translator.engine.LocalInferenceEngine
 import sk.lingualocal.translator.engine.ModelDownloadService
 import sk.lingualocal.translator.engine.ModelManager
+import sk.lingualocal.translator.engine.OfflineTtsEngine
 import sk.lingualocal.translator.engine.PromptBuilder
 import sk.lingualocal.translator.engine.PromptRequest
 import sk.lingualocal.translator.engine.RecommendedGguf
 import sk.lingualocal.translator.engine.StreamEvent
+import sk.lingualocal.translator.engine.TtsVoicePack
 
 data class AlternativeItem(val style: String, val translation: String)
 data class NuanceItem(val sourcePhrase: String, val explanation: String)
@@ -80,6 +82,14 @@ data class TranslatorUiState(
     val docProgressLabel: String = "",
     val docResult: AndroidDocResult? = null,
     val docError: String? = null,
+    // Offline Neural TTS
+    val isSpeaking: Boolean = false,
+    val speakingTag: String? = null,
+    val speakingEngineLabel: String = "",
+    val installedVoiceIds: Set<String> = emptySet(),
+    val downloadingVoiceId: String? = null,
+    val voiceDownloadProgress: Float = 0f,
+    val voiceDownloadLabel: String = "",
     // Data tabs
     val glossary: List<GlossaryItem> = emptyList(),
     val history: List<HistoryItem> = emptyList(),
@@ -93,6 +103,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val modelManager = ModelManager(app)
     private val docTranslator = DocumentTranslator(app)
     private val engine = LocalInferenceEngine()
+    private val ttsEngine = OfflineTtsEngine(app)
 
     private val _ui = MutableStateFlow(
         TranslatorUiState(
@@ -114,6 +125,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private var translateJob: Job? = null
     private var docJob: Job? = null
     private var downloadJob: Job? = null
+    private var ttsJob: Job? = null
+    private var voiceDownloadJob: Job? = null
 
     init {
         val report = DeviceProfiler.evaluate(app, modelManager.modelsDir)
@@ -126,6 +139,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         refreshInstalledModels()
+        refreshInstalledVoices()
         refreshGlossary()
         refreshHistory()
         observeDownloadService()
@@ -410,6 +424,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearEditor() {
         cancelTranslation()
+        stopSpeaking()
         _ui.update {
             it.copy(
                 sourceText = "",
@@ -886,6 +901,137 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Offline Neural Text-to-Speech (Sherpa-ONNX Kokoro / Piper / MMS + System Offline Fallback) ----
+
+    fun refreshInstalledVoices() {
+        _ui.update { it.copy(installedVoiceIds = ttsEngine.listInstalledVoiceIds()) }
+    }
+
+    fun speakText(text: String, langCode: String, tag: String) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return
+
+        // Toggle off if tapping the currently playing button
+        if (_ui.value.isSpeaking && _ui.value.speakingTag == tag) {
+            stopSpeaking()
+            return
+        }
+
+        stopSpeaking()
+        val effLang = if (langCode == "auto") {
+            _ui.value.detectedLang ?: LanguageDetector.detect(cleaned).code
+        } else {
+            langCode
+        }
+
+        _ui.update {
+            it.copy(
+                isSpeaking = true,
+                speakingTag = tag,
+                speakingEngineLabel = "...",
+                errorMessage = null,
+            )
+        }
+
+        ttsJob = viewModelScope.launch {
+            try {
+                val outcome = ttsEngine.speak(
+                    text = cleaned,
+                    langCode = effLang,
+                    speed = 1.0f,
+                    onEngineResolved = { info ->
+                        _ui.update { cur ->
+                            cur.copy(
+                                speakingEngineLabel = info.engineLabel,
+                                statusLine = "🔊 ${info.engineLabel} (${effLang.uppercase()})",
+                            )
+                        }
+                    },
+                )
+                _ui.update { cur ->
+                    if (cur.speakingTag == tag) {
+                        cur.copy(
+                            isSpeaking = false,
+                            speakingTag = null,
+                            speakingEngineLabel = outcome.engineLabel,
+                        )
+                    } else cur
+                }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update { cur ->
+                    cur.copy(
+                        isSpeaking = false,
+                        speakingTag = null,
+                        errorMessage = if (cancelled) cur.errorMessage else (t.message ?: "Chyba TTS syntézy."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun stopSpeaking() {
+        ttsJob?.cancel()
+        ttsJob = null
+        ttsEngine.stop()
+        _ui.update { it.copy(isSpeaking = false, speakingTag = null) }
+    }
+
+    fun downloadVoicePack(pack: TtsVoicePack) {
+        if (_ui.value.downloadingVoiceId != null) return
+        voiceDownloadJob?.cancel()
+        _ui.update {
+            it.copy(
+                downloadingVoiceId = pack.id,
+                voiceDownloadProgress = 0.02f,
+                voiceDownloadLabel = "Sťahujem ${pack.title}...",
+                errorMessage = null,
+            )
+        }
+        voiceDownloadJob = viewModelScope.launch {
+            try {
+                ttsEngine.downloadVoice(pack) { progress, label ->
+                    _ui.update {
+                        it.copy(
+                            voiceDownloadProgress = progress,
+                            voiceDownloadLabel = label,
+                        )
+                    }
+                }
+                refreshInstalledVoices()
+                _ui.update {
+                    it.copy(
+                        downloadingVoiceId = null,
+                        voiceDownloadProgress = 1f,
+                        voiceDownloadLabel = "",
+                        statusLine = "🔊 Hlas pripravený (100% offline • ${pack.title})",
+                    )
+                }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        downloadingVoiceId = null,
+                        voiceDownloadProgress = 0f,
+                        voiceDownloadLabel = "",
+                        errorMessage = if (cancelled) null else (t.message ?: "Sťahovanie hlasu zlyhalo."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelVoiceDownload() {
+        voiceDownloadJob?.cancel()
+        voiceDownloadJob = null
+        _ui.update { it.copy(downloadingVoiceId = null, voiceDownloadProgress = 0f, voiceDownloadLabel = "") }
+    }
+
+    fun deleteVoicePack(voiceId: String) {
+        ttsEngine.deleteVoice(voiceId)
+        refreshInstalledVoices()
+    }
+
     // ---- Glossary & History ----
 
     fun refreshGlossary() {
@@ -956,6 +1102,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         super.onCleared()
+        ttsEngine.release()
         engine.unloadModel()
     }
 }

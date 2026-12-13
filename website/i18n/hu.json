@@ -12,7 +12,7 @@
   "hero_h1_grad": "teljes szövegkörnyezetet, akár a DeepL",
   "hero_h1_post": " — teljesen offline.",
   "hero_lead": "A hagyományos, szóról szóra mechanikusan fordító offline programokkal ellentétben a Perfect Offline Translator dedikált, nyílt súlyozású neurális fordítómodelleket futtat közvetlenül a telefonodon vagy számítógépeden. Szólások, hangnem, szakzsargon és teljes .odt/.docx dokumentumok — akár repülőgép üzemmódban is.",
-  "cta_download": "Ingyenes letöltés (v1.1.1)",
+  "cta_download": "Ingyenes letöltés (v1.2.0)",
   "cta_examples": "Szövegkörnyezeti példák",
   "cta_github": "Forráskód a GitHub-on",
   "stat1_val": "0 bájt",
@@ -147,5 +147,16 @@
   "copied_toast": "Vágólapra másolva ✓",
   "foot_note": "MIT nyílt forráskód • 100% offline kontextusérzékeny AI-fordító",
   "foot_releases": "Kiadások",
-  "foot_donate": "⚡ Támogatás"
+  "foot_donate": "⚡ Támogatás",
+  "v12_badge": "ÚJDONSÁG A v1.2.0-BAN",
+  "v12_title": "🔊 100%-ban offline neurális felolvasás (TTS) + pontosabb fordítások",
+  "v12_desc": "Hallgass meg bármely fordítást természetes, emberi minőségű neurális hangon közvetlenül telefonon vagy számítógépen — felhőhang és internet nélkül. A helyi Sherpa-ONNX motor hajtja (Kokoro-82M Studio Multi-Lang és Piper VITS 47+ nyelven), azonnali offline rendszerhang-tartalékkal.",
+  "v12_b1": "🎙️ 45 letölthető neurális hang (Kokoro-82M 132 MB többnyelvű + ~21 MB Piper hangok, köztük magyar, szlovák, cseh, német, spanyol, francia, japán és kínai)",
+  "v12_b2": "📋 Egyérintéses Másolás és 🔊 Felolvasás gombok minden fordításkártyán és az előzményekben Androidon, Linux GTK 4-en, macOS-en és Windowson",
+  "v12_b3": "🎯 Finomhangolt TranslateGemma sablonok és determinisztikus dekódolás a tisztább idiómákért, szórendért és ragozásért még kompakt 4B mobil modelleken is",
+  "cmp_r6_f": "Offline neurális felolvasás (Text-to-Speech)",
+  "cmp_r6_pot": "✓ Igen (Kokoro-82M és Piper, 47+ nyelv)",
+  "cmp_r6_cloud": "~ Csak felhőalapú hang",
+  "cmp_r6_leg": "✗ Robotikus / hiányzik",
+  "android_li6": "🔊 100% offline neurális TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1 koppintásos Másolás és Felolvasás"
 }

@@ -12,7 +12,7 @@
   "hero_h1_grad": "de volledige context zoals DeepL",
   "hero_h1_post": " — helemaal offline.",
   "hero_lead": "In tegenstelling tot klassieke offline vertalers die mechanisch woord voor woord vertalen, draait Perfect Offline Translator speciale open-weight neurale vertaalmodellen rechtstreeks op je telefoon of computer. Uitdrukkingen, toon, vakjargon en complete .odt-/.docx-documenten — zelfs in vliegtuigmodus.",
-  "cta_download": "Gratis downloaden (v1.1.1)",
+  "cta_download": "Gratis downloaden (v1.2.0)",
   "cta_examples": "Bekijk contextvoorbeelden",
   "cta_github": "Broncode op GitHub",
   "stat1_val": "0 bytes",
@@ -147,5 +147,16 @@
   "copied_toast": "Gekopieerd naar klembord ✓",
   "foot_note": "MIT Open Source • 100% Offline contextbewuste AI-vertaler",
   "foot_releases": "Releases",
-  "foot_donate": "⚡ Doneren"
+  "foot_donate": "⚡ Doneren",
+  "v12_badge": "NIEUW IN v1.2.0",
+  "v12_title": "🔊 100% offline neurale spraaksynthese (TTS) + scherpere vertalingen",
+  "v12_desc": "Luister naar elke vertaling in natuurlijke neurale kwaliteit rechtstreeks op je telefoon of computer — nul cloud-audio, nul API-aanroepen. Aangedreven door lokale Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS voor 47+ talen) met directe offline systeemstem als back-up.",
+  "v12_b1": "🎙️ 45 downloadbare neurale stemmen (Kokoro-82M 132 MB meertalig + ~21 MB Piper-stemmen o.a. Nederlands, Slowaaks, Tsjechisch, Duits, Spaans, Frans, Japans & Chinees)",
+  "v12_b2": "📋 1-tik knoppen Kopiëren & 🔊 Voorlezen op elke vertaalkaart en in de geschiedenis op Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Geoptimaliseerde TranslateGemma-sjablonen en deterministische decodering voor merkbaar betere idiomen, zinsbouw en grammatica zelfs op compacte 4B-modellen",
+  "cmp_r6_f": "Offline neurale spraaksynthese (voorlezen)",
+  "cmp_r6_pot": "✓ Ja (Kokoro-82M & Piper, 47+ talen)",
+  "cmp_r6_cloud": "~ Alleen cloud-audio",
+  "cmp_r6_leg": "✗ Robotachtig / ontbreekt",
+  "android_li6": "🔊 100% offline neurale TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-tik Kopiëren & Voorlezen"
 }

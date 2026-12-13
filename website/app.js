@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.1.1";
+  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.2.0";
 
   const EXAMPLE_SOURCES = [
     "Break a leg at your presentation tomorrow! Don't get cold feet, you've got this.",
@@ -87,7 +87,7 @@
   // Inline English fallback so initial paint is instant and works offline
   const EN_FALLBACK = {
     page_title: "Perfect Offline Translator — Context-Aware AI Translator, 100% Offline",
-    page_desc: "Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows.",
+    page_desc: "Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, .odt/.docx documents, and neural Text-to-Speech across 55 languages on Android, Linux, macOS, and Windows.",
     lang_select_label: "Website language",
     nav_context: "Why Context Matters",
     nav_features: "Features",
@@ -99,7 +99,7 @@
     hero_h1_grad: "full context like DeepL",
     hero_h1_post: " — completely offline.",
     hero_lead: "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-    cta_download: "Download Free (v1.1.1)",
+    cta_download: "Download Free (v1.2.0)",
     cta_examples: "See Context Examples",
     cta_github: "Source on GitHub",
     stat1_val: "0 bytes",
@@ -140,7 +140,13 @@
     ex4_good_why: "Built-in inline token protection guarantees code snippets, URLs, emails, and placeholders remain 100% untouched.",
     feat_kicker: "BUILT FOR REAL WORK",
     feat_title: "Everything you expect from DeepL — owned by you",
-    feat_sub: "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp on Android, and local Ollama on desktop.",
+    feat_sub: "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp & Sherpa-ONNX neural TTS on Android, and local Ollama on desktop.",
+    v12_badge: "NEW IN v1.2.0",
+    v12_title: "🔊 100% Offline Neural Text-to-Speech + Sharper Translations",
+    v12_desc: "Hear any translation spoken aloud in natural, human-like quality directly on your phone or computer — zero cloud audio, zero API calls. Powered by on-device Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS across 47+ languages) with instant offline OS voice fallback.",
+    v12_b1: "🎙️ 45 downloadable neural voices (Kokoro-82M 132 MB studio multi-lang + ~21 MB Piper voices including Slovak, Czech, German, Spanish, French, Japanese & Chinese)",
+    v12_b2: "📋 1-Tap Copy & 🔊 Listen buttons directly on every translation card and history entry across Android, Linux GTK 4, macOS & Windows",
+    v12_b3: "🎯 Tuned TranslateGemma prompt templates & deterministic decoding for noticeably cleaner idioms, word order, and inflection even on compact 4B mobile models",
     f1_t: "Smart Hardware Auto-Benchmark",
     f1_p: "On first launch, Android benchmarks RAM, CPU frequency, and ARMv9 SIMD to automatically download the highest-precision memory-safe model for your device — and auto-loads it seamlessly with zero manual setup.",
     f2_t: "Offline .odt & .docx Documents",
@@ -177,6 +183,10 @@
     cmp_r5_pot: "✓ 100% Open Source",
     cmp_r5_cloud: "✗ Proprietary",
     cmp_r5_leg: "~ Mixed",
+    cmp_r6_f: "Offline neural Text-to-Speech (read aloud)",
+    cmp_r6_pot: "✓ Yes (Kokoro-82M & Piper, 47+ langs)",
+    cmp_r6_cloud: "~ Cloud audio only",
+    cmp_r6_leg: "✗ Robotic / Missing",
     dl_kicker: "ALL PLATFORMS",
     dl_title: "Download Perfect Offline Translator",
     dl_sub: "Free, audited open-source builds for Android, Linux, macOS, and Windows — linked directly to verifiable GitHub Releases and source code.",
@@ -185,7 +195,8 @@
     android_li2: "3-tier auto-benchmark: TranslateGemma 4B i1-Q6_K (Flagship), i1-Q4_K_M (Mid), Qwen3.5 2B (Lite)",
     android_li3: "Auto-loads on launch/typing; Switch button when multiple models installed",
     android_li4: "Offline .odt / .docx translation (works offline; speed depends on phone CPU)",
-    android_li5: "🔒 Privacy tip: Network permission is ONLY needed once to download the LLM model — we recommend turning Network permission OFF afterwards!",
+    android_li5: "🔒 Privacy tip: Network permission is ONLY needed once to download the LLM model (and optional TTS voices) — we recommend turning Network permission OFF afterwards!",
+    android_li6: "🔊 100% Offline Neural TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + prominent 1-tap Copy & Listen buttons",
     dl_apk_arm: "Download APK (ARM64 — Recommended)",
     dl_apk_uni: "Universal APK",
     dl_zapstore: "Zapstore Listing",
@@ -382,7 +393,7 @@
 
     if (!BUNDLES[matched]) {
       try {
-        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json`);
+        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=120`);
         if (resp.ok) {
           const parsed = await resp.json();
           if (parsed && typeof parsed === "object") {
@@ -553,14 +564,14 @@
   });
 
   // Set exact download links
-  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-arm64-v8a.apk`;
-  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-universal.apk`;
+  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.2.0-arm64-v8a.apk`;
+  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.2.0-universal.apk`;
   $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
-  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-linux.tar.gz`;
+  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.2.0-linux.tar.gz`;
   $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
-  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-macos.zip`;
+  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.2.0-macos.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
-  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-windows.zip`;
+  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.2.0-windows.zip`;
 
   // React live if the user changes browser language (when no manual override is saved)
   window.addEventListener("languagechange", () => {

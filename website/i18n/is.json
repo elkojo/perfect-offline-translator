@@ -12,7 +12,7 @@
   "hero_h1_grad": "allt samhengi eins og DeepL",
   "hero_h1_post": " — algjörlega án nettengingar.",
   "hero_lead": "Ólíkt hefðbundnum þýðingartólum án nettengingar sem þýða vélrænt orð fyrir orð keyrir Perfect Offline Translator sérhæfð tauganetsþýðingarlíkön með opnum vigtum beint á símanum þínum eða tölvunni. Orðatiltæki, tónn, fagheiti og heil .odt/.docx skjöl — jafnvel í flugstillingu.",
-  "cta_download": "Sækja ókeypis (v1.1.1)",
+  "cta_download": "Sækja ókeypis (v1.2.0)",
   "cta_examples": "Sjá samhengisdæmi",
   "cta_github": "Kóði á GitHub",
   "stat1_val": "0 bæti",
@@ -147,5 +147,16 @@
   "copied_toast": "Afritað á klippiborð ✓",
   "foot_note": "MIT opinn hugbúnaður • 100% samhengisvakinn gervigreindarþýðandi án nettengingar",
   "foot_releases": "Útgáfur",
-  "foot_donate": "⚡ Styrkja"
+  "foot_donate": "⚡ Styrkja",
+  "v12_badge": "NÝTT Í v1.2.0",
+  "v12_title": "🔊 100% ótengdur tauganets-talgervill (TTS) + nákvæmari þýðingar",
+  "v12_desc": "Hlustaðu á hvaða þýðingu sem er lesna upp með náttúrulegri tauganetsrödd beint í símanum eða tölvunni — ekkert skýjahljóð, engin API-köll. Keyrt á staðbundnu Sherpa-ONNX (Kokoro-82M Studio Multi-Lang og Piper VITS fyrir 47+ tungumál) með tafarlausri ótengdri kerfisrödd til vara.",
+  "v12_b1": "🎙️ 45 niðurhalanlegar tauganetsraddir (Kokoro-82M 132 MB fjöltungumála + ~21 MB Piper-raddir m.a. íslenska, slóvakíska, tékkneska, þýska, spænska, franska, japanska og kínverska)",
+  "v12_b2": "📋 Eins-smells Afrita og 🔊 Hlusta hnappar beint á hverju þýðingarkorti og í ferli á Android, Linux GTK 4, macOS og Windows",
+  "v12_b3": "🎯 Fínstillt TranslateGemma sniðmát og ákveðin afkóðun fyrir greinilega betri orðatiltæki, orðaröð og beygingar jafnvel á léttum 4B símalíkönum",
+  "cmp_r6_f": "Ótengdur tauganets-talgervill (upplestur)",
+  "cmp_r6_pot": "✓ Já (Kokoro-82M og Piper, 47+ mál)",
+  "cmp_r6_cloud": "~ Aðeins skýjahljóð",
+  "cmp_r6_leg": "✗ Vélræn / vantar",
+  "android_li6": "🔊 100% ótengdur tauganets-TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-smells Afrita & Hlusta"
 }

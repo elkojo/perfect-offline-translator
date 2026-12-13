@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -15,8 +18,8 @@ android {
         applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     splits {
@@ -75,8 +78,52 @@ dependencies {
     // On-device offline llama.cpp GGUF inference engine (ARM64 + x86_64)
     implementation("com.llamatik:core:2.6.0")
 
+    // On-device offline neural TTS runtime (Sherpa-ONNX v1.13.8: Kokoro-82M + Piper VITS + MMS + espeak-ng)
+    implementation(files("libs/sherpa-onnx-static-1.13.8.aar"))
+
+    // Pure-Java tar.bz2 extraction for on-demand offline neural voice packs
+    implementation("org.apache.commons:commons-compress:1.27.1")
+
     // Pure-Java offline QR code matrix encoder for Donate modal (zero network)
     implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+val sherpaAarFile = layout.projectDirectory.file("libs/sherpa-onnx-static-1.13.8.aar").asFile
+val sherpaAarUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-static-link-onnxruntime-1.13.8.aar"
+val sherpaAarSha256 = "b22c3fc1b6a45666d28892bb2f7694beeb77a8362d7ebd77c1a5431ec9435471"
+
+val ensureSherpaOnnxAar by tasks.registering {
+    outputs.file(sherpaAarFile)
+    doLast {
+        fun sha256(f: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { inp ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (sherpaAarFile.exists() && sha256(sherpaAarFile) == sherpaAarSha256) return@doLast
+        sherpaAarFile.parentFile.mkdirs()
+        val tmp = File(sherpaAarFile.parentFile, "${sherpaAarFile.name}.tmp")
+        URI(sherpaAarUrl).toURL().openStream().use { inp ->
+            tmp.outputStream().use { out -> inp.copyTo(out) }
+        }
+        val actual = sha256(tmp)
+        if (actual != sherpaAarSha256) {
+            tmp.delete()
+            error("Sherpa-ONNX AAR SHA-256 mismatch: expected $sherpaAarSha256, got $actual")
+        }
+        tmp.renameTo(sherpaAarFile)
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(ensureSherpaOnnxAar)
 }

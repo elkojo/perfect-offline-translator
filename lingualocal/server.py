@@ -28,6 +28,7 @@ from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
 from .ollama_client import OfflineViolationError, OllamaClient, OllamaConnectionError
 from .storage import LocalStorage
+from .tts import OfflineTtsManager
 
 
 @dataclass
@@ -59,13 +60,14 @@ def create_app(
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         )
         return resp
 
     store = storage or (engine.storage if engine else LocalStorage())
     client = ollama or (engine.ollama if engine else OllamaClient())
     eng = engine or TranslationEngine(ollama=client, storage=store)
+    tts_mgr = OfflineTtsManager()
 
     doc_jobs: dict[str, _DocumentJob] = {}
     doc_jobs_lock = threading.Lock()
@@ -447,6 +449,70 @@ def create_app(
     def clear_cache() -> Response:
         deleted = store.tm_clear()
         return jsonify({"deleted": deleted})
+
+    # ---- Offline Neural TTS (Sherpa-ONNX Kokoro + Piper + OS Offline Fallback) ----
+
+    @app.route("/api/tts/voices", methods=["GET"])
+    def tts_voices() -> Response:
+        return jsonify(tts_mgr.list_voices_payload())
+
+    @app.route("/api/tts/speak", methods=["POST"])
+    def tts_speak() -> Response:
+        body = request.get_json(silent=True) or {}
+        text = (body.get("text") or "").strip()
+        lang_code = (body.get("lang") or "en").strip()
+        try:
+            speed = float(body.get("speed", 1.0))
+        except (TypeError, ValueError):
+            speed = 1.0
+        if not text:
+            return jsonify({"error": "Text is required."}), 400
+        try:
+            wav_bytes, engine_label = tts_mgr.synthesize_wav(text, lang_code, speed=speed)
+            return Response(
+                wav_bytes,
+                mimetype="audio/wav",
+                headers={
+                    "X-TTS-Engine": engine_label,
+                    "Cache-Control": "no-store",
+                },
+            )
+        except RuntimeError as exc:
+            if str(exc) == "NO_LOCAL_TTS":
+                return jsonify({"fallback_browser": True, "error": "No backend offline TTS engine available."}), 503
+            return jsonify({"error": str(exc)}), 500
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": f"TTS error: {exc}"}), 500
+
+    @app.route("/api/tts/voices/download", methods=["POST"])
+    def tts_download_voice() -> Response:
+        body = request.get_json(silent=True) or {}
+        voice_id = (body.get("voice_id") or "").strip()
+        if not voice_id:
+            return jsonify({"error": "voice_id is required."}), 400
+
+        def generate():
+            try:
+                for ev in tts_mgr.download_voice_stream(voice_id):
+                    yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+            except Exception as exc:
+                yield f"data: {json.dumps({'error': str(exc), 'done': True}, ensure_ascii=False)}\n\n"
+
+        return Response(
+            stream_with_context(generate()),
+            mimetype="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.route("/api/tts/voices/<voice_id>", methods=["DELETE"])
+    def tts_delete_voice(voice_id: str) -> Response:
+        try:
+            deleted = tts_mgr.delete_voice(voice_id)
+            return jsonify({"deleted": deleted})
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
 
     # ---- Context Presets ----
 

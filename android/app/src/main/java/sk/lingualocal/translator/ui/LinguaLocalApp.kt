@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +58,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +94,7 @@ import sk.lingualocal.translator.TranslatorViewModel
 import sk.lingualocal.translator.engine.DeviceTier
 import sk.lingualocal.translator.engine.EngineMode
 import sk.lingualocal.translator.engine.LanguageCatalog
+import sk.lingualocal.translator.engine.TtsVoiceCatalog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -492,8 +495,18 @@ private fun SourceEditorCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.sourceText.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (state.sourceText.isNotBlank()) {
+                        val speakingSource = state.isSpeaking && state.speakingTag == "source"
+                        IconButton(
+                            onClick = { vm.speakText(state.sourceText, state.sourceLang, "source") },
+                        ) {
+                            Icon(
+                                if (speakingSource) Icons.Default.Stop else Icons.Default.VolumeUp,
+                                contentDescription = if (speakingSource) s.stopAudioBtn else s.speakBtn,
+                                tint = if (speakingSource) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            )
+                        }
                         IconButton(onClick = vm::clearEditor) {
                             Icon(Icons.Default.Clear, contentDescription = s.clearDesc)
                         }
@@ -548,22 +561,48 @@ private fun TargetOutputCard(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    state.statusLine.ifBlank { s.readyOffline },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Row {
+            if (state.translatedText.isNotBlank()) {
+                val speakingTarget = state.isSpeaking && state.speakingTag == "target"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = { vm.speakText(state.translatedText, state.targetLang, "target") },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = if (speakingTarget) {
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        } else {
+                            ButtonDefaults.filledTonalButtonColors()
+                        },
+                    ) {
+                        Icon(
+                            if (speakingTarget) Icons.Default.Stop else Icons.Default.VolumeUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (speakingTarget) s.stopAudioBtn else s.speakBtn)
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("Perfect Offline Translator", state.translatedText))
+                            Toast.makeText(context, s.copiedToast, Toast.LENGTH_SHORT).show()
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.copyBtnLabel)
+                    }
+                    Spacer(Modifier.weight(1f))
                     if (state.lastHistoryId != null) {
-                        IconButton(onClick = vm::toggleCurrentFavorite) {
+                        IconButton(onClick = vm::toggleCurrentFavorite, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 if (state.lastIsFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                                 contentDescription = s.favoriteDesc,
@@ -571,23 +610,26 @@ private fun TargetOutputCard(
                             )
                         }
                     }
-                    if (state.translatedText.isNotBlank() && state.engineMode == EngineMode.ON_DEVICE_GGUF) {
-                        IconButton(onClick = vm::analyzeAlternatives, enabled = !state.isLoadingAlternatives) {
+                    if (state.engineMode == EngineMode.ON_DEVICE_GGUF) {
+                        IconButton(
+                            onClick = vm::analyzeAlternatives,
+                            enabled = !state.isLoadingAlternatives,
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = s.alternativesDesc)
                         }
                     }
-                    IconButton(
-                        enabled = state.translatedText.isNotBlank(),
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Perfect Offline Translator", state.translatedText))
-                            Toast.makeText(context, s.copiedToast, Toast.LENGTH_SHORT).show()
-                        },
-                    ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = s.copyDesc)
-                    }
                 }
+                Spacer(Modifier.height(6.dp))
             }
+            Text(
+                state.statusLine.ifBlank { s.readyOffline },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -850,6 +892,7 @@ private fun GlossaryTab(state: TranslatorUiState, s: UiStrings, vm: TranslatorVi
     var srcTerm by remember { mutableStateOf("") }
     var tgtTerm by remember { mutableStateOf("") }
 
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(s.glossaryTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
@@ -916,6 +959,7 @@ private fun HistoryTab(
     vm: TranslatorViewModel,
     onOpenTranslate: () -> Unit,
 ) {
+    val context = LocalContext.current
     Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -957,14 +1001,41 @@ private fun HistoryTab(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row {
-                                IconButton(onClick = { vm.toggleHistoryFavorite(item.id) }, modifier = Modifier.size(28.dp)) {
+                                val histTag = "hist_${item.id}"
+                                val speakingHist = state.isSpeaking && state.speakingTag == histTag
+                                IconButton(
+                                    onClick = { vm.speakText(item.translatedText, item.targetLang, histTag) },
+                                    modifier = Modifier.size(30.dp),
+                                ) {
+                                    Icon(
+                                        if (speakingHist) Icons.Default.Stop else Icons.Default.VolumeUp,
+                                        contentDescription = s.speakBtn,
+                                        tint = if (speakingHist) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Perfect Offline Translator", item.translatedText))
+                                        Toast.makeText(context, s.copiedToast, Toast.LENGTH_SHORT).show()
+                                    },
+                                    modifier = Modifier.size(30.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Default.ContentCopy,
+                                        contentDescription = s.copyDesc,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
+                                IconButton(onClick = { vm.toggleHistoryFavorite(item.id) }, modifier = Modifier.size(30.dp)) {
                                     Icon(
                                         if (item.favorite) Icons.Default.Star else Icons.Default.StarBorder,
                                         contentDescription = null,
                                         tint = if (item.favorite) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { vm.deleteHistoryItem(item.id) }, modifier = Modifier.size(28.dp)) {
+                                IconButton(onClick = { vm.deleteHistoryItem(item.id) }, modifier = Modifier.size(30.dp)) {
                                     Icon(Icons.Default.Delete, contentDescription = null)
                                 }
                             }
@@ -1202,6 +1273,108 @@ private fun ModelsTab(
             }
         }
 
+        // ---- Offline Neural Voices (TTS • Sherpa-ONNX Kokoro + Piper + Coqui/MMS) ----
+        var voiceQuery by remember { mutableStateOf("") }
+        Text(s.ttsVoicesTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            s.ttsVoicesSubtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        if (state.downloadingVoiceId != null) {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(state.voiceDownloadLabel, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(progress = { state.voiceDownloadProgress }, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = vm::cancelVoiceDownload) { Text(s.stopBtn) }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = voiceQuery,
+            onValueChange = { voiceQuery = it },
+            placeholder = { Text(s.ttsSearchPlaceholder) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+
+        val activeLangSet = buildSet {
+            add(state.targetLang)
+            if (state.sourceLang != "auto") add(state.sourceLang)
+            state.detectedLang?.let { add(it) }
+            add("sk")
+        }
+        val filteredVoices = remember(voiceQuery, state.installedVoiceIds, state.targetLang, state.sourceLang) {
+            val q = voiceQuery.trim().lowercase()
+            val all = TtsVoiceCatalog.voices.filter { v ->
+                q.isEmpty() ||
+                    v.title.lowercase().contains(q) ||
+                    v.engineBadge.lowercase().contains(q) ||
+                    v.languages.any { it.lowercase().contains(q) }
+            }
+            all.sortedWith(
+                compareByDescending<sk.lingualocal.translator.engine.TtsVoicePack> { it.id in state.installedVoiceIds }
+                    .thenByDescending { it.id == "kokoro-multi-v1" }
+                    .thenByDescending { it.languages.any { l -> l in activeLangSet } }
+                    .thenByDescending { it.featured }
+            )
+        }
+        val shownVoices = if (voiceQuery.isBlank()) filteredVoices.take(8) else filteredVoices
+        shownVoices.forEach { pack ->
+            val isInstalled = pack.id in state.installedVoiceIds
+            val isForActive = pack.languages.any { it in activeLangSet }
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = when {
+                        isInstalled -> MaterialTheme.colorScheme.primaryContainer
+                        pack.id == "kokoro-multi-v1" || isForActive -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surface
+                    }
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(pack.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "${pack.engineBadge} • ${pack.sizeLabel}" +
+                                when {
+                                    isInstalled -> " • ${s.ttsInstalledBadge}"
+                                    isForActive -> " • ${s.ttsSuggestedBadge}"
+                                    else -> ""
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (isInstalled) {
+                        IconButton(onClick = { vm.deleteVoicePack(pack.id) }) {
+                            Icon(Icons.Default.Delete, contentDescription = null)
+                        }
+                    } else {
+                        Button(
+                            onClick = { vm.downloadVoicePack(pack) },
+                            enabled = state.downloadingVoiceId == null,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(pack.sizeLabel)
+                        }
+                    }
+                }
+            }
+        }
+
         // Website, Open-Source & Donate Card
         Card(
             shape = RoundedCornerShape(12.dp),
@@ -1211,7 +1384,7 @@ private fun ModelsTab(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Perfect Offline Translator v1.1.1", fontWeight = FontWeight.Bold)
+                Text("Perfect Offline Translator v1.2.0", fontWeight = FontWeight.Bold)
                 Text(
                     ProjectLinks.WEBSITE_URL,
                     style = MaterialTheme.typography.bodySmall,

@@ -12,7 +12,7 @@
   "hero_h1_grad": "trọn ngữ cảnh như DeepL",
   "hero_h1_post": " — hoàn toàn ngoại tuyến.",
   "hero_lead": "Khác với các trình dịch ngoại tuyến thông thường vốn dịch máy móc từng từ một, Perfect Offline Translator chạy các mô hình dịch thuật nơ-ron trọng số mở chuyên dụng ngay trên điện thoại hoặc máy tính của bạn. Thành ngữ, sắc thái, thuật ngữ chuyên ngành và toàn bộ tài liệu .odt/.docx — hoạt động ngay cả ở Chế độ máy bay.",
-  "cta_download": "Tải miễn phí (v1.1.1)",
+  "cta_download": "Tải miễn phí (v1.2.0)",
   "cta_examples": "Xem ví dụ ngữ cảnh",
   "cta_github": "Mã nguồn trên GitHub",
   "stat1_val": "0 byte",
@@ -147,5 +147,16 @@
   "copied_toast": "Đã sao chép vào khay nhớ tạm ✓",
   "foot_note": "Mã nguồn mở MIT • Trình dịch AI hiểu ngữ cảnh 100% ngoại tuyến",
   "foot_releases": "Các bản phát hành",
-  "foot_donate": "⚡ Ủng hộ"
+  "foot_donate": "⚡ Ủng hộ",
+  "v12_badge": "MỚI TRONG v1.2.0",
+  "v12_title": "🔊 Đọc văn bản bằng giọng nói thần kinh 100% ngoại tuyến (TTS) + Dịch chuẩn xác hơn",
+  "v12_desc": "Nghe mọi bản dịch bằng giọng nói thần kinh tự nhiên ngay trên điện thoại hoặc máy tính — không âm thanh đám mây, không gọi API. Chạy bằng Sherpa-ONNX cục bộ (Kokoro-82M Studio Multi-Lang & Piper VITS cho hơn 47 ngôn ngữ) kèm dự phòng giọng ngoại tuyến của hệ thống.",
+  "v12_b1": "🎙️ 45 gói giọng thần kinh có thể tải về (Kokoro-82M 132 MB đa ngôn ngữ + giọng Piper ~21 MB gồm tiếng Việt, Slovak, Séc, Đức, Tây Ban Nha, Pháp, Nhật & Trung)",
+  "v12_b2": "📋 Nút Sao chép và 🔊 Nghe chỉ với 1 chạm ngay trên mỗi thẻ bản dịch và mục lịch sử trên Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Tinh chỉnh mẫu nhắc TranslateGemma và giải mã xác định giúp thành ngữ, trật tự từ và ngữ pháp mượt mà rõ rệt ngay cả trên mô hình 4B di động",
+  "cmp_r6_f": "Đọc văn bản bằng giọng thần kinh ngoại tuyến (TTS)",
+  "cmp_r6_pot": "✓ Có (Kokoro-82M & Piper, 47+ ngôn ngữ)",
+  "cmp_r6_cloud": "~ Chỉ âm thanh đám mây",
+  "cmp_r6_leg": "✗ Giọng máy / Thiếu",
+  "android_li6": "🔊 TTS thần kinh 100% ngoại tuyến (Sherpa-ONNX Kokoro-82M + Piper VITS) + nút Sao chép & Nghe 1 chạm"
 }

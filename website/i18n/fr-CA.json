@@ -12,7 +12,7 @@
   "hero_h1_grad": "tout le contexte comme DeepL",
   "hero_h1_post": " — 100 % hors ligne.",
   "hero_lead": "Contrairement aux traducteurs hors ligne classiques qui traduisent mécaniquement mot à mot, Perfect Offline Translator exécute des modèles de traduction neuronale ouverts dédiés directement sur votre cellulaire ou votre ordinateur. Expressions, ton, jargon technique et documents .odt/.docx complets — même en mode Avion.",
-  "cta_download": "Télécharger gratuitement (v1.1.1)",
+  "cta_download": "Télécharger gratuitement (v1.2.0)",
   "cta_examples": "Voir les exemples de contexte",
   "cta_github": "Code source sur GitHub",
   "stat1_val": "0 octet",
@@ -147,5 +147,16 @@
   "copied_toast": "Copié dans le presse-papiers ✓",
   "foot_note": "Open Source MIT • Traducteur IA contextuel 100 % hors ligne",
   "foot_releases": "Versions",
-  "foot_donate": "⚡ Faire un don"
+  "foot_donate": "⚡ Faire un don",
+  "v12_badge": "NOUVEAU DANS v1.2.0",
+  "v12_title": "🔊 Synthèse vocale neuronale 100 % hors ligne (TTS) + traductions plus précises",
+  "v12_desc": "Écoutez n'importe quelle traduction à voix haute avec une qualité neuronale naturelle directement sur votre téléphone ou ordinateur — zéro audio infonuagique, zéro appel API. Propulsé par Sherpa-ONNX local (Kokoro-82M Studio Multi-Lang et Piper VITS pour 47+ langues) avec bascule instantanée vers la voix hors ligne du système.",
+  "v12_b1": "🎙️ 45 voix neuronales téléchargeables (Kokoro-82M 132 Mo multilingue + voix Piper ~21 Mo incluant français, slovaque, tchèque, allemand, espagnol, japonais et chinois)",
+  "v12_b2": "📋 Boutons Copier et 🔊 Écouter en un tap directement sur chaque traduction et dans l'historique sur Android, Linux GTK 4, macOS et Windows",
+  "v12_b3": "🎯 Gabarits TranslateGemma ajustés et décodage déterministe pour des expressions idiomatiques et une grammaire nettement plus propres, même avec les modèles mobiles 4B",
+  "cmp_r6_f": "Synthèse vocale neuronale hors ligne (TTS)",
+  "cmp_r6_pot": "✓ Oui (Kokoro-82M et Piper, 47+ langues)",
+  "cmp_r6_cloud": "~ Audio infonuagique seulement",
+  "cmp_r6_leg": "✗ Robotique / absent",
+  "android_li6": "🔊 TTS neuronal 100 % hors ligne (Sherpa-ONNX Kokoro-82M + Piper VITS) + boutons Copier et Écouter en un tap"
 }

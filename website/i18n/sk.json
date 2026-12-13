@@ -12,7 +12,7 @@
   "hero_h1_grad": "kontextu ako DeepL",
   "hero_h1_post": " — ale beží 100 % offline.",
   "hero_lead": "Na rozdiel od bežných offline prekladačov, ktoré mechanicky prekladajú len slovíčka, Perfect Offline Translator používa dedikované offline open-weight neurónové modely priamo vo vašom mobile či počítači. Idiómy, vykanie/tykanie, odborná terminológia aj celé .odt/.docx dokumenty — aj v režime Lietadlo.",
-  "cta_download": "Stiahnuť zadarmo (v1.1.1)",
+  "cta_download": "Stiahnuť zadarmo (v1.2.0)",
   "cta_examples": "Pozrieť príklady fráz",
   "cta_github": "Zdrojový kód na GitHube",
   "stat1_val": "0 bajtov",
@@ -147,5 +147,16 @@
   "copied_toast": "Skopírované do schránky ✓",
   "foot_note": "MIT Open Source • 100% Offline kontextový AI prekladač",
   "foot_releases": "Vydania",
-  "foot_donate": "⚡ Podporiť"
+  "foot_donate": "⚡ Podporiť",
+  "v12_badge": "NOVINKA VO v1.2.0",
+  "v12_title": "🔊 100% offline neurálne čítanie textu (TTS) + presnejšie preklady",
+  "v12_desc": "Vypočujte si ľubovoľný preklad nahlas v prirodzenej neurónovej kvalite priamo v mobile alebo počítači — bez cloudového audia a bez internetu. Poháňané on-device Sherpa-ONNX (Kokoro-82M Studio Multi-Lang a Piper VITS pre 47+ jazykov) s okamžitou zálohou vstavaného offline hlasu.",
+  "v12_b1": "🎙️ 45 stiahnuteľných neurónových hlasov (Kokoro-82M 132 MB štúdiový viacjazyčný + ~21 MB Piper hlasy vrátane slovenčiny, češtiny, nemčiny, španielčiny, francúzštiny, japončiny a čínštiny)",
+  "v12_b2": "📋 Tlačidlá Kopírovať a 🔊 Prečítať jedným klikom priamo na každom preklade aj v histórii (Android, Linux GTK 4, macOS aj Windows)",
+  "v12_b3": "🎯 Vyladené šablóny TranslateGemma a deterministické dekódovanie pre citeľne lepšie idiómy, slovosled a skloňovanie aj pri úsporných 4B mobilných modeloch",
+  "cmp_r6_f": "Offline neurálne čítanie textu (Text-to-Speech)",
+  "cmp_r6_pot": "✓ Áno (Kokoro-82M a Piper, 47+ jazykov)",
+  "cmp_r6_cloud": "~ Iba cloudové audio",
+  "cmp_r6_leg": "✗ Robotický / chýba",
+  "android_li6": "🔊 100 % offline neurálne TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + tlačidlá Kopírovať a Prečítať jedným klikom"
 }

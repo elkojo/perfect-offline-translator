@@ -12,7 +12,7 @@
   "hero_h1_grad": "todo o contexto como o DeepL",
   "hero_h1_post": " — completamente offline.",
   "hero_lead": "Ao contrário dos tradutores offline convencionais que traduzem mecanicamente palavra a palavra, o Perfect Offline Translator executa modelos neurais de tradução de pesos abertos diretamente no seu telemóvel ou computador. Expressões idiomáticas, tom, jargão técnico e documentos .odt/.docx inteiros — mesmo em Modo de Avião.",
-  "cta_download": "Transferir Grátis (v1.1.1)",
+  "cta_download": "Transferir Grátis (v1.2.0)",
   "cta_examples": "Ver Exemplos de Contexto",
   "cta_github": "Código no GitHub",
   "stat1_val": "0 bytes",
@@ -147,5 +147,16 @@
   "copied_toast": "Copiado para a área de transferência ✓",
   "foot_note": "Código Aberto MIT • Tradutor de IA com Contexto 100% Offline",
   "foot_releases": "Versões",
-  "foot_donate": "⚡ Doar"
+  "foot_donate": "⚡ Doar",
+  "v12_badge": "NOVIDADE NA v1.2.0",
+  "v12_title": "🔊 Texto-para-voz neuronal 100% offline (TTS) + traduções mais precisas",
+  "v12_desc": "Ouça qualquer tradução em voz alta com qualidade neuronal natural diretamente no telemóvel ou computador — zero áudio na nuvem, zero chamadas API. Com Sherpa-ONNX local (Kokoro-82M Studio Multi-Lang e Piper VITS em 47+ idiomas) e recurso imediato à voz offline do sistema.",
+  "v12_b1": "🎙️ 45 vozes neuronais transferíveis (Kokoro-82M 132 MB multilingue + vozes Piper ~21 MB incluindo português, eslovaco, checo, alemão, espanhol, francês, japonês e chinês)",
+  "v12_b2": "📋 Botões Copiar e 🔊 Ouvir com um toque em cada cartão de tradução e no histórico para Android, Linux GTK 4, macOS e Windows",
+  "v12_b3": "🎯 Modelos TranslateGemma afinados e descodificação determinista para expressões idiomáticas e gramática visivelmente mais naturais mesmo em modelos móveis 4B",
+  "cmp_r6_f": "Texto-para-voz neuronal offline (ler em voz alta)",
+  "cmp_r6_pot": "✓ Sim (Kokoro-82M e Piper, 47+ idiomas)",
+  "cmp_r6_cloud": "~ Apenas áudio na nuvem",
+  "cmp_r6_leg": "✗ Robótico / em falta",
+  "android_li6": "🔊 TTS neuronal 100% offline (Sherpa-ONNX Kokoro-82M + Piper VITS) + botões Copiar e Ouvir com 1 toque"
 }

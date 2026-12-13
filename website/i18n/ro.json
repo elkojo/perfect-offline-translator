@@ -12,7 +12,7 @@
   "hero_h1_grad": "contextul complet ca DeepL",
   "hero_h1_post": " — complet offline.",
   "hero_lead": "Spre deosebire de traducătoarele offline clasice care traduc mecanic, cuvânt cu cuvânt, Perfect Offline Translator rulează modele neurale de traducere open-weight dedicate direct pe telefonul sau computerul tău. Expresii idiomatice, ton, jargon tehnic și documente întregi .odt/.docx — chiar și în Mod Avion.",
-  "cta_download": "Descarcă gratuit (v1.1.1)",
+  "cta_download": "Descarcă gratuit (v1.2.0)",
   "cta_examples": "Vezi exemple de context",
   "cta_github": "Cod sursă pe GitHub",
   "stat1_val": "0 octeți",
@@ -147,5 +147,16 @@
   "copied_toast": "Copiat în clipboard ✓",
   "foot_note": "MIT Open Source • Traducător AI 100% offline, conștient de context",
   "foot_releases": "Lansări",
-  "foot_donate": "⚡ Donează"
+  "foot_donate": "⚡ Donează",
+  "v12_badge": "NOU ÎN v1.2.0",
+  "v12_title": "🔊 Sinteză vocală neurală 100% offline (TTS) + traduceri mai precise",
+  "v12_desc": "Ascultă orice traducere citită cu voce naturală direct pe telefon sau computer — zero audio în cloud, zero apeluri API. Bazat pe Sherpa-ONNX local (Kokoro-82M Studio Multi-Lang și Piper VITS pentru 47+ limbi) cu rezervă instantanee la vocea offline a sistemului.",
+  "v12_b1": "🎙️ 45 de voci neurale descărcabile (Kokoro-82M 132 MB multilingv + ~21 MB voci Piper inclusiv română, slovacă, cehă, germană, spaniolă, franceză, japoneză și chineză)",
+  "v12_b2": "📋 Butoane Copiază și 🔊 Ascultă dintr-o atingere pe fiecare traducere și în istoric pe Android, Linux GTK 4, macOS și Windows",
+  "v12_b3": "🎯 Șabloane TranslateGemma optimizate și decodare deterministă pentru expresii idiomatice, topică și gramatică vizibil mai curate chiar și pe modelele mobile 4B",
+  "cmp_r6_f": "Sinteză vocală neurală offline (citire cu voce tare)",
+  "cmp_r6_pot": "✓ Da (Kokoro-82M & Piper, 47+ limbi)",
+  "cmp_r6_cloud": "~ Doar audio din cloud",
+  "cmp_r6_leg": "✗ Robotic / lipsește",
+  "android_li6": "🔊 TTS neural 100% offline (Sherpa-ONNX Kokoro-82M + Piper VITS) + butoane Copiază și Ascultă dintr-o atingere"
 }

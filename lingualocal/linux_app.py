@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import shutil
+import subprocess
+import tempfile
 import threading
 import webbrowser
 from pathlib import Path
@@ -20,6 +24,7 @@ from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
 from .ollama_client import OllamaClient, OllamaConnectionError
 from .storage import LocalStorage
+from .tts import OfflineTtsManager
 
 _CSS = """
 .ll-toolbar {
@@ -85,6 +90,9 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.ollama = OllamaClient()
         self.storage = LocalStorage()
         self.engine = TranslationEngine(ollama=self.ollama, storage=self.storage)
+        self.tts = OfflineTtsManager()
+        self._tts_proc: subprocess.Popen | None = None
+        self._tts_playing = False
 
         self._usable_models: list[str] = []
         self._cancel_event = threading.Event()
@@ -300,6 +308,10 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.alt_btn.connect("clicked", lambda _: self._load_alternatives())
         right_footer.append(self.alt_btn)
 
+        self.speak_btn = Gtk.Button(label="🔊 Prečítať")
+        self.speak_btn.connect("clicked", lambda _: self._toggle_speak_translation())
+        right_footer.append(self.speak_btn)
+
         copy_btn = Gtk.Button(label="Kopírovať")
         copy_btn.connect("clicked", lambda _: self._copy_translation())
         right_footer.append(copy_btn)
@@ -476,6 +488,57 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         clipboard = self.get_clipboard()
         clipboard.set(txt)
         self.telemetry_lbl.set_label("Preklad skopírovaný do schránky ✓")
+
+    def _stop_tts(self) -> None:
+        proc = self._tts_proc
+        self._tts_proc = None
+        self._tts_playing = False
+        if proc is not None:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+        self.speak_btn.set_label("🔊 Prečítať")
+
+    def _toggle_speak_translation(self) -> None:
+        if self._tts_playing:
+            self._stop_tts()
+            return
+        txt = self._get_target_text().strip()
+        if not txt:
+            return
+        lang = self._lang_codes_tgt[self.tgt_dropdown.get_selected()]
+        self._tts_playing = True
+        self.speak_btn.set_label("⏹ Zastaviť")
+        self.telemetry_lbl.set_label("🔊 Syntetizujem offline reč...")
+
+        def _worker():
+            wav_path: str | None = None
+            try:
+                wav_bytes, engine_label = self.tts.synthesize_wav(txt, lang)
+                if not self._tts_playing:
+                    return
+                fd, wav_path = tempfile.mkstemp(prefix="pot_tts_", suffix=".wav")
+                os.write(fd, wav_bytes)
+                os.close(fd)
+                player = shutil.which("pw-play") or shutil.which("paplay") or shutil.which("aplay")
+                if not player:
+                    raise RuntimeError("Nenašiel sa systémový audio prehrávač (pw-play/paplay/aplay).")
+                GLib.idle_add(self.telemetry_lbl.set_label, f"🔊 Prehrávam ({engine_label})")
+                proc = subprocess.Popen([player, wav_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self._tts_proc = proc
+                proc.wait()
+            except Exception as exc:
+                GLib.idle_add(self.telemetry_lbl.set_label, f"TTS chyba: {exc}")
+            finally:
+                if wav_path:
+                    try:
+                        os.unlink(wav_path)
+                    except OSError:
+                        pass
+                GLib.idle_add(self._stop_tts)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     # ---- Translation Streaming ----
 

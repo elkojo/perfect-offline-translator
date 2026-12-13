@@ -149,6 +149,7 @@
                 <span id="applied-glossary-pill" class="info-chip hidden"></span>
               </div>
               <div class="pane-actions">
+                <button id="speak-source-btn" class="btn btn-ghost btn-sm" type="button" title="Prečítať zdrojový text (100% offline)">🔊</button>
                 <button id="paste-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="paste">Vložiť</button>
                 <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
                 <button id="stop-btn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="stop">Zastaviť</button>
@@ -174,6 +175,7 @@
               <div class="pane-actions">
                 <button id="fav-btn" class="icon-btn hidden" title="Pridať do obľúbených" aria-label="Favorite">☆</button>
                 <button id="alternatives-btn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="alternatives_btn">Alternatívy a nuansy</button>
+                <button id="speak-target-btn" class="btn btn-secondary btn-sm" type="button" title="Prečítať preklad nahlas (100% offline)">🔊 <span data-i18n="speak_btn">Prečítať</span></button>
                 <button id="copy-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="copy">Kopírovať</button>
               </div>
             </div>
@@ -353,6 +355,20 @@
             </div>
             <div class="progress-track"><div id="pull-progress-bar" class="progress-fill"></div></div>
           </div>
+
+          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="tts_voices_title">🔊 Offline neurónové hlasy (Text-to-Speech)</h3>
+          <p class="muted small" id="tts-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="tts_voices_sub">Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) beží 100 % offline. Stiahnite si hlasy pre jazyky, ktoré chcete počúvať.</p>
+          <div style="margin-bottom: 0.75rem;">
+            <input type="search" id="tts-voice-search" class="text-input search-input" placeholder="Filtrovať hlasy (Slovenčina, Deutsch, Kokoro)..." />
+          </div>
+          <div id="tts-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
+            <div class="progress-top">
+              <span id="tts-pull-progress-msg">Sťahujem hlas...</span>
+              <strong id="tts-pull-progress-pct"></strong>
+            </div>
+            <div class="progress-track"><div id="tts-pull-progress-bar" class="progress-fill"></div></div>
+          </div>
+          <div id="tts-voices-grid" class="models-grid"></div>
         </div>
       </section>
     </main>

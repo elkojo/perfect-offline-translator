@@ -8,6 +8,7 @@ import sk.lingualocal.translator.engine.LanguageCatalog
 import sk.lingualocal.translator.engine.LocalInferenceEngine
 import sk.lingualocal.translator.engine.PromptBuilder
 import sk.lingualocal.translator.engine.PromptRequest
+import sk.lingualocal.translator.engine.TtsVoiceCatalog
 import sk.lingualocal.translator.ui.ProjectLinks
 
 class LanguageCatalogAndSecurityTest {
@@ -31,7 +32,7 @@ class LanguageCatalogAndSecurityTest {
     }
 
     @Test
-    fun promptBuilderHandlesRegionalLocales() {
+    fun promptBuilderHandlesRegionalLocalesAndGemmaTurnTags() {
         val req = PromptRequest(
             text = "Hello friend",
             sourceLang = LanguageCatalog.find("en"),
@@ -39,8 +40,37 @@ class LanguageCatalogAndSecurityTest {
             tone = LanguageCatalog.findTone("neutral"),
         )
         val prompt = PromptBuilder.buildOnDevicePrompt(req, "translategemma")
-        assertTrue(prompt.contains("Spanish (Mexico)"))
-        assertTrue(prompt.contains("es-MX"))
+        assertTrue(prompt.startsWith("<start_of_turn>user\n"))
+        assertTrue(prompt.contains("Spanish (es-MX)"))
+        assertTrue(prompt.endsWith("<end_of_turn>\n<start_of_turn>model\n"))
+        assertEquals("Mohol som ťa milovať.", PromptBuilder.cleanOutput("Mohol som ťa milovať.<end_of_turn>"))
+    }
+
+    @Test
+    fun ttsVoiceCatalogCoversKeyLanguagesAndSelectionOrder() {
+        assertTrue(TtsVoiceCatalog.voices.size >= 45)
+        assertEquals("piper-sk", TtsVoiceCatalog.recommendedForLanguage("sk")?.id)
+        assertEquals("piper-de", TtsVoiceCatalog.recommendedForLanguage("de")?.id)
+        assertEquals("kokoro-multi-v1", TtsVoiceCatalog.recommendedForLanguage("ja")?.id)
+        // Prefers Kokoro studio voice for English when installed alongside Piper
+        assertEquals(
+            "kokoro-multi-v1",
+            TtsVoiceCatalog.pickInstalledForLanguage("en", setOf("kokoro-multi-v1", "piper-en"))?.id
+        )
+        // Prefers exact regional Mexican Spanish Piper voice when explicitly installed
+        assertEquals(
+            "piper-es-mx",
+            TtsVoiceCatalog.pickInstalledForLanguage("es-MX", setOf("kokoro-multi-v1", "piper-es-mx"))?.id
+        )
+        // Falls back to Kokoro for Mexican Spanish if only Kokoro is installed
+        assertEquals(
+            "kokoro-multi-v1",
+            TtsVoiceCatalog.pickInstalledForLanguage("es-MX", setOf("kokoro-multi-v1"))?.id
+        )
+        // All voice pack URLs must be HTTPS from official Sherpa-ONNX tts-models
+        for (v in TtsVoiceCatalog.voices) {
+            assertTrue(v.downloadUrl.startsWith("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"))
+        }
     }
 
     @Test

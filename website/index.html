@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Perfect Offline Translator — Context-Aware AI Translator, 100% Offline</title>
-  <meta id="meta-desc" name="description" content="Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, and .odt/.docx documents across 55 languages on Android, Linux, macOS, and Windows." />
+  <meta id="meta-desc" name="description" content="Comparable to DeepL and Google Translate, running 100% offline. Understands full context, idioms, tone, .odt/.docx documents, and neural Text-to-Speech across 55 languages on Android, Linux, macOS, and Windows." />
   <link rel="canonical" href="https://offlinetranslator.app/" />
   <meta name="theme-color" content="#070b14" />
 
@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="Perfect Offline Translator" />
   <meta property="og:url" content="https://offlinetranslator.app/" />
   <meta property="og:title" content="Perfect Offline Translator — Context-Aware AI Like DeepL, 100% Offline" />
-  <meta property="og:description" content="55 languages, idioms, tone &amp; full .odt/.docx/.pdf/.srt document translation powered by dedicated on-device AI models. Zero cloud, zero telemetry, MIT Open Source for Android, Linux, macOS &amp; Windows." />
+  <meta property="og:description" content="55 languages, idioms, tone, offline neural Text-to-Speech (Kokoro-82M + Piper), &amp; .odt/.docx/.pdf/.srt translation powered by dedicated on-device AI. Zero cloud, zero telemetry, MIT Open Source for Android, Linux, macOS &amp; Windows." />
   <meta property="og:image" content="https://offlinetranslator.app/assets/og-preview.png?v=2" />
   <meta property="og:image:secure_url" content="https://offlinetranslator.app/assets/og-preview.png?v=2" />
   <meta property="og:image:type" content="image/png" />
@@ -25,13 +25,13 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://offlinetranslator.app/" />
   <meta name="twitter:title" content="Perfect Offline Translator — Context-Aware AI Like DeepL, 100% Offline" />
-  <meta name="twitter:description" content="55 languages, idioms, tone &amp; .odt/.docx/.pdf/.srt files — powered by open-weight on-device AI. Zero cloud, free &amp; MIT Open Source." />
+  <meta name="twitter:description" content="55 languages, idioms, tone, offline neural Text-to-Speech &amp; .odt/.docx/.pdf/.srt files — powered by open-weight on-device AI. Zero cloud, free &amp; MIT Open Source." />
   <meta name="twitter:image" content="https://offlinetranslator.app/assets/og-preview.png?v=2" />
   <meta name="twitter:image:alt" content="Perfect Offline Translator — Context-aware offline AI translator across 55 languages" />
 
   <link rel="icon" type="image/png" href="/assets/icon.png" />
   <link rel="apple-touch-icon" href="/assets/icon.png" />
-  <link rel="stylesheet" href="/styles.css?v=55" />
+  <link rel="stylesheet" href="/styles.css?v=120" />
 </head>
 <body>
   <header class="site-header">
@@ -69,7 +69,7 @@
           Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.
         </p>
         <div class="hero-cta">
-          <a href="#downloads" class="btn btn-primary" data-i18n="cta_download">Download Free (v1.1.1)</a>
+          <a href="#downloads" class="btn btn-primary" data-i18n="cta_download">Download Free (v1.2.0)</a>
           <a href="#context" class="btn btn-secondary" data-i18n="cta_examples">See Context Examples</a>
           <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="cta_github">Source on GitHub</a>
         </div>
@@ -133,6 +133,16 @@
           <span class="section-kicker" data-i18n="feat_kicker">BUILT FOR REAL WORK</span>
           <h2 data-i18n="feat_title">Everything you expect from DeepL — owned by you</h2>
           <p data-i18n="feat_sub">Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp on Android, and local Ollama on desktop.</p>
+        </div>
+        <div class="whats-new-card">
+          <div class="whats-new-badge" data-i18n="v12_badge">NEW IN v1.2.0</div>
+          <h3 data-i18n="v12_title">🔊 100% Offline Neural Text-to-Speech + Sharper Translations</h3>
+          <p class="whats-new-desc" data-i18n="v12_desc"></p>
+          <ul class="whats-new-list">
+            <li data-i18n="v12_b1"></li>
+            <li data-i18n="v12_b2"></li>
+            <li data-i18n="v12_b3"></li>
+          </ul>
         </div>
         <div class="grid-3">
           <div class="feature-card">
@@ -217,6 +227,12 @@
                 <td class="no" data-i18n="cmp_r5_cloud">✗ Proprietary</td>
                 <td class="mid" data-i18n="cmp_r5_leg">~ Mixed</td>
               </tr>
+              <tr>
+                <td data-i18n="cmp_r6_f">Offline neural Text-to-Speech (read aloud)</td>
+                <td class="ok" data-i18n="cmp_r6_pot">✓ Yes (Kokoro-82M &amp; Piper, 47+ langs)</td>
+                <td class="mid" data-i18n="cmp_r6_cloud">~ Cloud audio only</td>
+                <td class="no" data-i18n="cmp_r6_leg">✗ Robotic / Missing</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -246,6 +262,7 @@
                 <li data-i18n="android_li3"></li>
                 <li data-i18n="android_li4"></li>
                 <li data-i18n="android_li5"></li>
+                <li data-i18n="android_li6"></li>
               </ul>
             </div>
             <div class="platform-actions">
@@ -268,7 +285,7 @@
                 <li data-i18n="linux_li2"></li>
                 <li data-i18n="linux_li3"></li>
               </ul>
-              <code class="code-cmd">tar xzf perfect-offline-translator-v1.1.1-linux.tar.gz &amp;&amp; ./linux/install-linux-app.sh</code>
+              <code class="code-cmd">tar xzf perfect-offline-translator-v1.2.0-linux.tar.gz &amp;&amp; ./linux/install-linux-app.sh</code>
             </div>
             <div class="platform-actions">
               <a id="dl-linux-bin" class="btn btn-primary btn-sm" href="#" data-i18n="dl_linux_bin">Linux x64 Binary</a>
@@ -289,7 +306,7 @@
                 <li data-i18n="macos_li2"></li>
                 <li data-i18n="macos_li3"></li>
               </ul>
-              <code class="code-cmd">unzip perfect-offline-translator-v1.1.1-macos.zip &amp;&amp; ./macos/install-macos.sh</code>
+              <code class="code-cmd">unzip perfect-offline-translator-v1.2.0-macos.zip &amp;&amp; ./macos/install-macos.sh</code>
             </div>
             <div class="platform-actions">
               <a id="dl-macos-bin" class="btn btn-primary btn-sm" href="#" data-i18n="dl_macos_bin">macOS Apple Silicon Binary</a>
@@ -423,6 +440,6 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/app.js?v=55"></script>
+  <script src="/app.js?v=120"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
   "hero_h1_grad": "muktadha kamili kama DeepL",
   "hero_h1_post": " — bila mtandao kabisa.",
   "hero_lead": "Tofauti na watafsiri wa kawaida wasio na mtandao ambao hutafsiri neno kwa neno kiufundi, Perfect Offline Translator huendesha miundo maalum ya neva ya tafsiri ya uzito huria moja kwa moja kwenye simu au kompyuta yako. Nahau, mtindo wa lugha, istilahi za kitaalamu, na hati nzima za .odt/.docx — hata ukiwa kwenye Hali ya Ndege.",
-  "cta_download": "Pakua Bure (v1.1.1)",
+  "cta_download": "Pakua Bure (v1.2.0)",
   "cta_examples": "Tazama Mifano ya Muktadha",
   "cta_github": "Msimbo kwenye GitHub",
   "stat1_val": "Baiti 0",
@@ -147,5 +147,16 @@
   "copied_toast": "Imenakiliwa kwenye ubao wa kunakili ✓",
   "foot_note": "Chanzo Huria cha MIT • Mtafsiri wa AI Anayeelewa Muktadha 100% Bila Mtandao",
   "foot_releases": "Matoleo",
-  "foot_donate": "⚡ Changia"
+  "foot_donate": "⚡ Changia",
+  "v12_badge": "MPYA KATIKA v1.2.0",
+  "v12_title": "🔊 Usomaji wa Sauti wa Neva 100% Nje ya Mtandao (TTS) + Tafsiri Sahihi Zaidi",
+  "v12_desc": "Sikiliza tafsiri yoyote kwa sauti ya asili ya neva moja kwa moja kwenye simu au kompyuta yako — hakuna sauti ya wingu, hakuna maombi ya API. Inaendeshwa na Sherpa-ONNX ya ndani (Kokoro-82M Studio Multi-Lang na Piper VITS kwa lugha 47+) pamoja na sauti ya mfumo ya nje ya mtandao.",
+  "v12_b1": "🎙️ Sauti 45 za neva zinazopakuliwa (Kokoro-82M 132 MB lugha nyingi + sauti ~21 MB za Piper zikiwemo Kiswahili, Kislovakia, Kicheki, Kijerumani, Kihispania, Kifaransa, Kijapani na Kichina)",
+  "v12_b2": "📋 Vitufe vya Nakili na 🔊 Sikiliza kwa mguso mmoja kwenye kila kadi ya tafsiri na historia katika Android, Linux GTK 4, macOS na Windows",
+  "v12_b3": "🎯 Violezo vilivyoboreshwa vya TranslateGemma na uchakataji thabiti kwa nahau, mpangilio wa maneno na sarufi safi zaidi hata kwenye modeli ndogo za 4B za simu",
+  "cmp_r6_f": "Usomaji wa sauti wa neva nje ya mtandao (TTS)",
+  "cmp_r6_pot": "✓ Ndiyo (Kokoro-82M na Piper, lugha 47+)",
+  "cmp_r6_cloud": "~ Sauti ya wingu pekee",
+  "cmp_r6_leg": "✗ Ya kimashine / Haipo",
+  "android_li6": "🔊 TTS ya Neva 100% Nje ya Mtandao (Sherpa-ONNX Kokoro-82M + Piper VITS) + vitufe vya Nakili na Sikiliza kwa mguso 1"
 }

@@ -12,7 +12,7 @@
   "hero_h1_grad": "pilnu kontekstu kā DeepL",
   "hero_h1_post": " — pilnībā bezsaistē.",
   "hero_lead": "Atšķirībā no parastajiem bezsaistes tulkotājiem, kas mehāniski tulko vārdu pa vārdam, Perfect Offline Translator darbina specializētus atvērtā svara neironu tulkošanas modeļus tieši jūsu tālrunī vai datorā. Idiomas, tonis, tehniskā terminoloģija un veseli .odt/.docx dokumenti — pat lidmašīnas režīmā.",
-  "cta_download": "Lejupielādēt bez maksas (v1.1.1)",
+  "cta_download": "Lejupielādēt bez maksas (v1.2.0)",
   "cta_examples": "Skatīt konteksta piemērus",
   "cta_github": "Pirmkods vietnē GitHub",
   "stat1_val": "0 baiti",
@@ -147,5 +147,16 @@
   "copied_toast": "Nokopēts starpliktuvē ✓",
   "foot_note": "MIT atvērtais pirmkods • 100% bezsaistes kontekstu saprotošs MI tulkotājs",
   "foot_releases": "Laidieni",
-  "foot_donate": "⚡ Ziedot"
+  "foot_donate": "⚡ Ziedot",
+  "v12_badge": "JAUNUMS v1.2.0",
+  "v12_title": "🔊 100% bezsaistes neironu teksta lasīšana (TTS) + precīzāki tulkojumi",
+  "v12_desc": "Klausieties jebkuru tulkojumu dabiskā neironu balsī tieši tālrunī vai datorā — bez mākoņa audio un bez API pieprasījumiem. Darbojas ar lokālu Sherpa-ONNX (Kokoro-82M Studio Multi-Lang un Piper VITS 47+ valodām) un tūlītēju sistēmas bezsaistes balss rezervi.",
+  "v12_b1": "🎙️ 45 lejupielādējamas neironu balsis (Kokoro-82M 132 MB daudzvalodu + ~21 MB Piper balsis, tostarp latviešu, slovāku, čehu, vācu, spāņu, franču, japāņu un ķīniešu)",
+  "v12_b2": "📋 Viena pieskāriena Kopēt un 🔊 Klausīties pogas katrā tulkojuma kartītē un vēsturē Android, Linux GTK 4, macOS un Windows",
+  "v12_b3": "🎯 Pielāgotas TranslateGemma veidnes un deterministiska dekodēšana manāmi tīrākām idiomām, vārdu kārtībai un locījumiem pat kompaktos 4B mobilajos modeļos",
+  "cmp_r6_f": "Bezsaistes neironu teksta lasīšana (TTS)",
+  "cmp_r6_pot": "✓ Jā (Kokoro-82M un Piper, 47+ valodas)",
+  "cmp_r6_cloud": "~ Tikai mākoņa audio",
+  "cmp_r6_leg": "✗ Robotiska / nav",
+  "android_li6": "🔊 100% bezsaistes neironu TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1 pieskāriena Kopēt un Klausīties"
 }

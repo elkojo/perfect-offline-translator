@@ -12,7 +12,7 @@
   "hero_h1_grad": "full context like DeepL",
   "hero_h1_post": " — completely offline.",
   "hero_lead": "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-  "cta_download": "Download Free (v1.1.1)",
+  "cta_download": "Download Free (v1.2.0)",
   "cta_examples": "See Context Examples",
   "cta_github": "Source on GitHub",
   "stat1_val": "0 bytes",
@@ -147,5 +147,16 @@
   "copied_toast": "Copied to clipboard ✓",
   "foot_note": "MIT Open Source • 100% Offline Context-Aware AI Translator",
   "foot_releases": "Releases",
-  "foot_donate": "⚡ Donate"
+  "foot_donate": "⚡ Donate",
+  "v12_badge": "NEW IN v1.2.0",
+  "v12_title": "🔊 100% Offline Neural Text-to-Speech + Sharper Translations",
+  "v12_desc": "Hear any translation spoken aloud in natural, human-like quality directly on your phone or computer — zero cloud audio, zero API calls. Powered by on-device Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS across 47+ languages) with instant offline OS voice fallback.",
+  "v12_b1": "🎙️ 45 downloadable neural voices (Kokoro-82M 132 MB studio multi-lang + ~21 MB Piper voices including Slovak, Czech, German, Spanish, French, Japanese & Chinese)",
+  "v12_b2": "📋 1-Tap Copy & 🔊 Listen buttons directly on every translation card and history entry across Android, Linux GTK 4, macOS & Windows",
+  "v12_b3": "🎯 Tuned TranslateGemma prompt templates & deterministic decoding for noticeably cleaner idioms, word order, and inflection even on compact 4B mobile models",
+  "cmp_r6_f": "Offline neural Text-to-Speech (read aloud)",
+  "cmp_r6_pot": "✓ Yes (Kokoro-82M & Piper, 47+ langs)",
+  "cmp_r6_cloud": "~ Cloud audio only",
+  "cmp_r6_leg": "✗ Robotic / Missing",
+  "android_li6": "🔊 100% Offline Neural TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + prominent 1-tap Copy & Listen buttons"
 }

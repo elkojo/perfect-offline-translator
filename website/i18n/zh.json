@@ -12,7 +12,7 @@
   "hero_h1_grad": "像 DeepL 一样理解完整语境",
   "hero_h1_post": " — 彻底离线运行。",
   "hero_lead": "不同于逐字生硬翻译的传统离线工具，Perfect Offline Translator 直接在您的手机或电脑上运行专用开放权重神经网络翻译模型。无论是习语、语气、专业术语，还是整份 .odt/.docx 文档，即使在飞行模式下也能精准应对。",
-  "cta_download": "免费下载 (v1.1.1)",
+  "cta_download": "免费下载 (v1.2.0)",
   "cta_examples": "查看语境对比示例",
   "cta_github": "GitHub 源码",
   "stat1_val": "0 字节",
@@ -147,5 +147,16 @@
   "copied_toast": "已复制到剪贴板 ✓",
   "foot_note": "MIT 开源协议 • 100% 离线语境感知 AI 翻译器",
   "foot_releases": "发行版本",
-  "foot_donate": "⚡ 捐赠支持"
+  "foot_donate": "⚡ 捐赠支持",
+  "v12_badge": "v1.2.0 新功能",
+  "v12_title": "🔊 100% 离线神经语音朗读 (TTS) + 更精准的翻译质量",
+  "v12_desc": "直接在手机或电脑上用自然拟真的神经语音朗读任意译文 — 零云端音频、零联网请求。内置本地 Sherpa-ONNX 引擎（Kokoro-82M Studio 多语言与覆盖 47+ 语言的 Piper VITS），并支持系统离线语音即时回退。",
+  "v12_b1": "🎙️ 45 款可下载神经语音包（Kokoro-82M 132 MB 演播室多语种 + 约 21 MB Piper 语音，涵盖中文、斯洛伐克语、捷克语、德语、西班牙语、法语、日语等）",
+  "v12_b2": "📋 每条译文卡片和历史记录均配备一键复制与 🔊 朗读按钮，覆盖 Android、Linux GTK 4、macOS 与 Windows",
+  "v12_b3": "🎯 优化 TranslateGemma 原生对话模板与确定性解码参数，即使在轻量级 4B 手机模型上也能输出更自然的习语与语法",
+  "cmp_r6_f": "离线神经语音朗读 (Text-to-Speech)",
+  "cmp_r6_pot": "✓ 支持（Kokoro-82M 与 Piper，47+ 语言）",
+  "cmp_r6_cloud": "~ 仅支持云端语音",
+  "cmp_r6_leg": "✗ 机械音 / 缺失",
+  "android_li6": "🔊 100% 离线神经 TTS（Sherpa-ONNX Kokoro-82M + Piper VITS）+ 一键复制与朗读按钮"
 }

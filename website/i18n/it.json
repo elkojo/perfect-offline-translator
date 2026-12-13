@@ -12,7 +12,7 @@
   "hero_h1_grad": "l'intero contesto come DeepL",
   "hero_h1_post": " — completamente offline.",
   "hero_lead": "A differenza dei tradizionali traduttori offline che traducono meccanicamente parola per parola, Perfect Offline Translator esegue modelli neurali dedicati a pesi aperti direttamente sul tuo telefono o computer. Modi di dire, tono, gergo tecnico e interi documenti .odt/.docx — anche in modalità aereo.",
-  "cta_download": "Scarica gratis (v1.1.1)",
+  "cta_download": "Scarica gratis (v1.2.0)",
   "cta_examples": "Vedi esempi di contesto",
   "cta_github": "Codice su GitHub",
   "stat1_val": "0 byte",
@@ -147,5 +147,16 @@
   "copied_toast": "Copiato negli appunti ✓",
   "foot_note": "Open Source MIT • Traduttore AI sensibile al contesto 100% offline",
   "foot_releases": "Release",
-  "foot_donate": "⚡ Dona"
+  "foot_donate": "⚡ Dona",
+  "v12_badge": "NOVITÀ IN v1.2.0",
+  "v12_title": "🔊 Sintesi vocale neurale 100% offline (TTS) + traduzioni più precise",
+  "v12_desc": "Ascolta qualsiasi traduzione ad alta voce con qualità neurale naturale direttamente sul telefono o sul computer — zero audio cloud, zero chiamate API. Basato su Sherpa-ONNX locale (Kokoro-82M Studio Multi-Lang e Piper VITS in 47+ lingue) con fallback istantaneo alla voce offline di sistema.",
+  "v12_b1": "🎙️ 45 voci neurali scaricabili (Kokoro-82M 132 MB multilingua + voci Piper ~21 MB tra cui italiano, slovacco, ceco, tedesco, spagnolo, francese, giapponese e cinese)",
+  "v12_b2": "📋 Pulsanti Copia e 🔊 Ascolta con un tocco su ogni scheda di traduzione e nella cronologia su Android, Linux GTK 4, macOS e Windows",
+  "v12_b3": "🎯 Template TranslateGemma ottimizzati e decodifica deterministica per modi di dire, sintassi e grammatica sensibilmente più puliti anche sui modelli mobili 4B",
+  "cmp_r6_f": "Sintesi vocale neurale offline (lettura ad alta voce)",
+  "cmp_r6_pot": "✓ Sì (Kokoro-82M e Piper, 47+ lingue)",
+  "cmp_r6_cloud": "~ Solo audio cloud",
+  "cmp_r6_leg": "✗ Robotico / assente",
+  "android_li6": "🔊 TTS neurale 100% offline (Sherpa-ONNX Kokoro-82M + Piper VITS) + pulsanti Copia e Ascolta in 1 tocco"
 }

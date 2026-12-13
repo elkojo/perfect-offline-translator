@@ -12,7 +12,7 @@
   "hero_h1_grad": "full kontekst som DeepL",
   "hero_h1_post": " – helt offline.",
   "hero_lead": "I motsetning til tradisjonelle offline-oversettere som oversetter mekanisk ord for ord, kjører Perfect Offline Translator dedikerte nevrale oversettelsesmodeller med åpne vekter direkte på telefonen eller datamaskinen din. Idiomer, tone, fagspråk og hele .odt/.docx-dokumenter – selv i flymodus.",
-  "cta_download": "Last ned gratis (v1.1.1)",
+  "cta_download": "Last ned gratis (v1.2.0)",
   "cta_examples": "Se konteksteksempler",
   "cta_github": "Kildekode på GitHub",
   "stat1_val": "0 byte",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopiert til utklippstavlen ✓",
   "foot_note": "MIT Åpen Kildekode • 100 % Offline Kontekstbevisst AI-oversetter",
   "foot_releases": "Utgivelser",
-  "foot_donate": "⚡ Doner"
+  "foot_donate": "⚡ Doner",
+  "v12_badge": "NYTT I v1.2.0",
+  "v12_title": "🔊 100 % offline nevral talesyntese (TTS) + skarpere oversettelser",
+  "v12_desc": "Hør enhver oversettelse lest opp med naturlig nevral stemme direkte på mobilen eller datamaskinen — null skyljud, null API-kall. Drevet av lokal Sherpa-ONNX (Kokoro-82M Studio Multi-Lang & Piper VITS for 47+ språk) med umiddelbar offline systemstemme som reserve.",
+  "v12_b1": "🎙️ 45 nedlastbare nevrale stemmer (Kokoro-82M 132 MB flerspråklig + ~21 MB Piper-stemmer inkl. norsk, slovakisk, tsjekkisk, tysk, spansk, fransk, japansk og kinesisk)",
+  "v12_b2": "📋 1-trykks Kopier- og 🔊 Lytt-knapper direkte på hvert oversettelseskort og i historikken på Android, Linux GTK 4, macOS og Windows",
+  "v12_b3": "🎯 Finjusterte TranslateGemma-maler og deterministisk dekoding for merkbart renere idiomer, ordstilling og bøyning selv på kompakte 4B-mobilmodeller",
+  "cmp_r6_f": "Offline nevral talesyntese (opplesning)",
+  "cmp_r6_pot": "✓ Ja (Kokoro-82M & Piper, 47+ språk)",
+  "cmp_r6_cloud": "~ Kun skylyd",
+  "cmp_r6_leg": "✗ Robotaktig / mangler",
+  "android_li6": "🔊 100 % offline nevral TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-trykks Kopier & Lytt"
 }

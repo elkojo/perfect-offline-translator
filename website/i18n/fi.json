@@ -12,7 +12,7 @@
   "hero_h1_grad": "koko asiayhteyden kuin DeepL",
   "hero_h1_post": " — täysin ilman verkkoyhteyttä.",
   "hero_lead": "Toisin kuin perinteiset offline-kääntäjät, jotka kääntävät mekaanisesti sana sanalta, Perfect Offline Translator ajaa erillisiä avoimien painoarvojen neurokäännösmalleja suoraan puhelimellasi tai tietokoneellasi. Idiomit, sävy, ammattisanasto ja kokonaiset .odt/.docx-asiakirjat — jopa lentokonetilassa.",
-  "cta_download": "Lataa maksutta (v1.1.1)",
+  "cta_download": "Lataa maksutta (v1.2.0)",
   "cta_examples": "Katso esimerkit",
   "cta_github": "Lähdekoodi GitHubissa",
   "stat1_val": "0 tavua",
@@ -147,5 +147,16 @@
   "copied_toast": "Kopioitu leikepöydälle ✓",
   "foot_note": "MIT-avoin lähdekoodi • 100 % offline asiayhteyden ymmärtävä tekoälykääntäjä",
   "foot_releases": "Julkaisut",
-  "foot_donate": "⚡ Lahjoita"
+  "foot_donate": "⚡ Lahjoita",
+  "v12_badge": "UUTTA VERSIOSSA v1.2.0",
+  "v12_title": "🔊 100 % offline-neuraalipuhesynteesi (TTS) + tarkemmat käännökset",
+  "v12_desc": "Kuuntele mikä tahansa käännös luonnollisella neuraaliäänellä suoraan puhelimella tai tietokoneella — ei pilviääntä, ei API-kutsuja. Toimii paikallisella Sherpa-ONNX:llä (Kokoro-82M Studio Multi-Lang & Piper VITS yli 47 kielelle) ja järjestelmän offline-äänivaralla.",
+  "v12_b1": "🎙️ 45 ladattavaa neuraaliääntä (Kokoro-82M 132 Mt monikielinen + ~21 Mt Piper-äänet mm. suomi, slovakki, tšekki, saksa, espanja, ranska, japani ja kiina)",
+  "v12_b2": "📋 Yhden napautuksen Kopioi- ja 🔊 Kuuntele-painikkeet jokaisessa käännöskortissa ja historiassa Androidilla, Linux GTK 4:llä, macOS:llä ja Windowsilla",
+  "v12_b3": "🎯 Hiottu TranslateGemma-kehotemuoto ja deterministinen dekoodaus tuottavat selvästi parempia idiomeja, sanajärjestystä ja taivutuksia myös kevyillä 4B-mobiilimalleilla",
+  "cmp_r6_f": "Offline-neuraalipuhesynteesi (ääneenluku)",
+  "cmp_r6_pot": "✓ Kyllä (Kokoro-82M & Piper, 47+ kieltä)",
+  "cmp_r6_cloud": "~ Vain pilviääni",
+  "cmp_r6_leg": "✗ Robottimainen / puuttuu",
+  "android_li6": "🔊 100 % offline-neuraali-TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-napautuksen Kopioi & Kuuntele"
 }

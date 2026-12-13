@@ -55,12 +55,14 @@ class LocalInferenceEngine {
                 val cores = Runtime.getRuntime().availableProcessors()
                 val perfThreads = (cores - 2).coerceIn(4, 6)
                 try {
+                    // Official TranslateGemma / Gemma 3 decoding: near-greedy temperature, no repeat penalty
+                    // (repeatPenalty > 1.0 distorts Slavic/German inflection and short phrases).
                     LlamaBridge.updateGenerateParams(
-                        0.15f,  // temperature
+                        0.05f,  // temperature
                         768,    // maxTokens
-                        0.9f,   // topP
-                        40,     // topK
-                        1.05f,  // repeatPenalty
+                        0.95f,  // topP
+                        64,     // topK
+                        1.0f,   // repeatPenalty
                         2048,   // contextLength (lean KV cache for Android)
                         perfThreads,
                         true,   // useMmap
@@ -245,13 +247,8 @@ class LocalInferenceEngine {
 
     private fun buildBestPrompt(req: PromptRequest, profile: String): String {
         if (profile == "translategemma") {
-            val rawPrompt = PromptBuilder.buildOnDevicePrompt(req, "translategemma")
-            return try {
-                val templated = LlamaBridge.applyChatTemplate(listOf("user" to rawPrompt), true)
-                if (!templated.isNullOrBlank()) templated else rawPrompt
-            } catch (_: Throwable) {
-                rawPrompt
-            }
+            // Already wrapped in canonical <start_of_turn>user ... <end_of_turn>\n<start_of_turn>model\n
+            return PromptBuilder.buildOnDevicePrompt(req, "translategemma")
         }
         return try {
             val sys = buildString {

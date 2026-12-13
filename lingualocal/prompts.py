@@ -57,16 +57,20 @@ def _build_translategemma_messages(
             "Do NOT re-translate the preceding context."
         )
 
-    extra = ("\n" + "\n".join(guidance_parts)) if guidance_parts else ""
+    src_name = src.name_en.split(" (")[0].strip()
+    tgt_name = tgt.name_en.split(" (")[0].strip()
+    src_code = "zh-Hans" if src.code == "zh" else ("zh-Hant" if src.code == "zh-TW" else src.bcp47)
+    tgt_code = "zh-Hans" if tgt.code == "zh" else ("zh-Hant" if tgt.code == "zh-TW" else tgt.bcp47)
+
+    extra = (" " + " ".join(guidance_parts)) if guidance_parts else ""
 
     prompt = (
-        f"You are a professional {src.name_en} ({src.bcp47}) to {tgt.name_en} ({tgt.bcp47}) translator. "
-        f"Your goal is to accurately convey the meaning and nuances of the original {src.name_en} text "
-        f"while adhering to {tgt.name_en} grammar, vocabulary, and cultural sensitivities. "
-        f"Produce only the {tgt.name_en} translation, without any additional explanations or commentary."
-        f"{extra}\n\n"
-        f"Please translate the following {src.name_en} text into {tgt.name_en}:\n\n\n"
-        f"{text}"
+        f"You are a professional {src_name} ({src_code}) to {tgt_name} ({tgt_code}) translator. "
+        f"Your goal is to accurately convey the meaning and nuances of the original {src_name} text "
+        f"while adhering to {tgt_name} grammar, vocabulary, and cultural sensitivities.\n"
+        f"Produce only the {tgt_name} translation, without any additional explanations or commentary."
+        f"{extra} Please translate the following {src_name} text into {tgt_name}:\n\n\n"
+        f"{text.strip()}"
     )
     return [{"role": "user", "content": prompt}]
 

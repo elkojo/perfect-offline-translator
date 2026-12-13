@@ -12,7 +12,7 @@
   "hero_h1_grad": "buong konteksto tulad ng DeepL",
   "hero_h1_post": " — ganap na offline.",
   "hero_lead": "Hindi tulad ng mga karaniwang offline translator na mekanikal na nagsasalin bawat salita, pinatatakbo ng Perfect Offline Translator ang mga nakalaang open-weight neural translation model nang direkta sa iyong telepono o computer. Mga idyoma, tono, teknikal na jargon, at buong mga dokumentong .odt/.docx — kahit naka-Airplane Mode.",
-  "cta_download": "I-download nang Libre (v1.1.1)",
+  "cta_download": "I-download nang Libre (v1.2.0)",
   "cta_examples": "Tingnan ang mga Halimbawa ng Konteksto",
   "cta_github": "Source Code sa GitHub",
   "stat1_val": "0 bytes",
@@ -147,5 +147,16 @@
   "copied_toast": "Nakopya sa clipboard ✓",
   "foot_note": "MIT Open Source • 100% Offline na AI Translator na Nakauunawa ng Konteksto",
   "foot_releases": "Mga Release",
-  "foot_donate": "⚡ Mag-donate"
+  "foot_donate": "⚡ Mag-donate",
+  "v12_badge": "BAGO SA v1.2.0",
+  "v12_title": "🔊 100% Offline Neural Text-to-Speech + Mas Tumpak na Pagsasalin",
+  "v12_desc": "Pakinggan ang anumang salin nang malakas gamit ang natural na boses na neural direkta sa iyong telepono o computer — walang cloud audio, walang API calls. Pinapagana ng lokal na Sherpa-ONNX (Kokoro-82M Studio Multi-Lang at Piper VITS sa 47+ wika) na may agarang offline na boses ng OS.",
+  "v12_b1": "🎙️ 45 mada-download na neural voices (Kokoro-82M 132 MB multi-lang + ~21 MB Piper voices kabilang ang Slovak, Czech, German, Spanish, French, Japanese at Chinese)",
+  "v12_b2": "📋 1-Tap Copy at 🔊 Listen buttons direkta sa bawat translation card at history sa Android, Linux GTK 4, macOS at Windows",
+  "v12_b3": "🎯 Pinahusay na TranslateGemma prompt templates at deterministic decoding para sa mas malinaw na idyoma, ayos ng salita, at gramatika kahit sa 4B mobile models",
+  "cmp_r6_f": "Offline neural Text-to-Speech (basahin nang malakas)",
+  "cmp_r6_pot": "✓ Oo (Kokoro-82M at Piper, 47+ wika)",
+  "cmp_r6_cloud": "~ Cloud audio lamang",
+  "cmp_r6_leg": "✗ Robotiko / Wala",
+  "android_li6": "🔊 100% Offline Neural TTS (Sherpa-ONNX Kokoro-82M + Piper VITS) + 1-tap Copy at Listen buttons"
 }

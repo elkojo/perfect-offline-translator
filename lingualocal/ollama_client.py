@@ -228,10 +228,12 @@ class OllamaClient:
         """Stream chat completion chunks from local Ollama, stripping any <think> tags."""
         self.assert_offline_model(model)
 
+        is_tg = "translategemma" in (model or "").lower()
         options: dict[str, Any] = {
-            "temperature": temperature,
-            "top_p": 0.9,
-            "repeat_penalty": 1.05,
+            "temperature": min(temperature, 0.05) if is_tg else temperature,
+            "top_p": 0.95 if is_tg else 0.9,
+            "top_k": 64 if is_tg else 40,
+            "repeat_penalty": 1.0 if is_tg else 1.05,
         }
         if num_predict is not None:
             options["num_predict"] = num_predict
