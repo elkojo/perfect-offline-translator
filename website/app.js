@@ -262,6 +262,25 @@
     return null;
   }
 
+  function detectBrowserLang() {
+    const candidates = [];
+    if (Array.isArray(navigator.languages) && navigator.languages.length) {
+      candidates.push(...navigator.languages);
+    }
+    if (navigator.language) candidates.push(navigator.language);
+    if (navigator.userLanguage) candidates.push(navigator.userLanguage);
+    try {
+      const intlLoc = Intl.DateTimeFormat().resolvedOptions().locale;
+      if (intlLoc) candidates.push(intlLoc);
+    } catch (_) {}
+
+    for (const candidate of candidates) {
+      const matched = matchLocaleTag(candidate);
+      if (matched) return matched;
+    }
+    return "en";
+  }
+
   function detectInitialLang() {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -274,14 +293,7 @@
       if (saved) return saved;
     } catch (_) {}
 
-    const navList = Array.isArray(navigator.languages) && navigator.languages.length
-      ? navigator.languages
-      : [navigator.language || "en"];
-    for (const candidate of navList) {
-      const matched = matchLocaleTag(candidate);
-      if (matched) return matched;
-    }
-    return "en";
+    return detectBrowserLang();
   }
 
   function tr(key) {
@@ -550,7 +562,17 @@
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
   $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-windows.zip`;
 
-  // Initialize language (URL ?lang= > localStorage > navigator.languages > en)
+  // React live if the user changes browser language (when no manual override is saved)
+  window.addEventListener("languagechange", () => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (matchLocaleTag(params.get("lang"))) return;
+      if (matchLocaleTag(localStorage.getItem("pot_site_lang"))) return;
+    } catch (_) {}
+    setLanguage(detectBrowserLang(), { persist: false, updateUrl: false });
+  });
+
+  // Initialize language (URL ?lang= > localStorage > browser navigator.languages > en)
   const initialLang = detectInitialLang();
   applyLang();
   if (initialLang !== "en") {
