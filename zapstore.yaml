@@ -30,3 +30,4 @@ tags:
   - productivity
 match: '.*arm64-v8a.*\.apk$'
 release_notes: ./CHANGELOG.md
+metadata_sources: [github]

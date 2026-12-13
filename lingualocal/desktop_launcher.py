@@ -12,10 +12,10 @@ import threading
 import time
 import webbrowser
 
-from . import __app_name__, __version__
-from .config import DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
-from .ollama_client import OllamaClient
-from .server import create_app
+from lingualocal import __app_name__, __version__
+from lingualocal.config import DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
+from lingualocal.ollama_client import OllamaClient
+from lingualocal.server import create_app
 
 
 def _find_free_port(preferred: int = DEFAULT_SERVER_PORT) -> int:
@@ -102,7 +102,16 @@ def _open_app_window(url: str) -> None:
     webbrowser.open(url)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if "--smoke-test" in args:
+        app = create_app()
+        client = app.test_client()
+        resp = client.get("/")
+        assert resp.status_code == 200, f"Unexpected status {resp.status_code}"
+        print(f"SMOKE_OK {__app_name__} v{__version__}")
+        return 0
+
     _ensure_ollama_running()
     port = _find_free_port(DEFAULT_SERVER_PORT)
     url = f"http://{DEFAULT_SERVER_HOST}:{port}"
