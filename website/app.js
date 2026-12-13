@@ -174,18 +174,21 @@
       linux_li1: "Native GTK 4 desktop app + DeepL-style local Web UI + CLI (`lingualocal`)",
       linux_li2: "Default local model: TranslateGemma 12B (~8.1 GB) via local Ollama",
       linux_li3: "1-command desktop integration (`linux/install-linux-app.sh`)",
-      dl_linux: "Download Linux (.tar.gz)",
+      dl_linux_bin: "Download Linux x64",
+      dl_linux: "GTK 4 Installer (.tar.gz)",
       dl_releases: "All Binaries (GitHub Releases)",
       macos_tag: "Apple Silicon & Intel",
       macos_li1: "Native `Perfect Offline Translator.app` bundle + 1-click installer script",
       macos_li2: "Runs TranslateGemma 12B / 4B natively on Apple Silicon GPU via Ollama",
       macos_li3: "Full document translation (.odt, .docx, .pdf, .srt), glossary & history",
-      dl_macos: "Download macOS (.zip)",
+      dl_macos_bin: "Download macOS (Apple Silicon)",
+      dl_macos: "App Bundle (.zip)",
       win_tag: "Windows 10 / 11",
       win_li1: "1-click PowerShell setup (`install-windows.ps1`) + Desktop shortcut",
       win_li2: "Standalone desktop app window backed by 100% local Ollama",
       win_li3: "Supports GPU acceleration (NVIDIA/AMD) and CPU-only machines",
-      dl_win: "Download Windows (.zip)",
+      dl_win_exe: "Download Windows (.exe)",
+      dl_win: "Installer (.zip)",
       src_btn: "Inspect Source Code",
       cmp_kicker: "HOW IT COMPARES",
       cmp_title: "Cloud quality without surrendering your data",
@@ -265,18 +268,21 @@
       linux_li1: "Natívna GTK 4 desktop aplikácia + Web UI v štýle DeepL + CLI (`lingualocal`)",
       linux_li2: "Predvolený lokálny model: TranslateGemma 12B (~8.1 GB) cez lokálnu Ollamu",
       linux_li3: "Inštalácia do menu aplikácií 1 príkazom (`linux/install-linux-app.sh`)",
-      dl_linux: "Stiahnuť pre Linux (.tar.gz)",
+      dl_linux_bin: "Stiahnuť Linux x64",
+      dl_linux: "GTK 4 inštalátor (.tar.gz)",
       dl_releases: "Všetky balíky (GitHub Releases)",
       macos_tag: "Apple Silicon aj Intel",
       macos_li1: "Natívny balík `Perfect Offline Translator.app` + 1-klik inštalátor",
       macos_li2: "Využíva Apple Silicon GPU cez lokálnu Ollamu (TranslateGemma 12B / 4B)",
       macos_li3: "Preklad dokumentov (.odt, .docx, .pdf, .srt), glosár a lokálna história",
-      dl_macos: "Stiahnuť pre macOS (.zip)",
+      dl_macos_bin: "Stiahnuť macOS (Apple Silicon)",
+      dl_macos: "App balík (.zip)",
       win_tag: "Windows 10 / 11",
       win_li1: "PowerShell 1-klik inštalátor (`install-windows.ps1`) + ikona na Ploche",
       win_li2: "Samostatné okno aplikácie napojené výhradne na lokálnu Ollamu",
       win_li3: "Podpora GPU akcelerácie (NVIDIA/AMD) aj bežných CPU notebookov",
-      dl_win: "Stiahnuť pre Windows (.zip)",
+      dl_win_exe: "Stiahnuť Windows (.exe)",
+      dl_win: "Inštalátor (.zip)",
       src_btn: "Zdrojový kód",
       cmp_kicker: "POROVNANIE",
       cmp_title: "Kvalita ako DeepL bez odosielania dát do cloudu",
@@ -446,8 +452,11 @@
   // Set exact download links
   $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-arm64-v8a.apk`;
   $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-universal.apk`;
+  $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
   $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-linux.tar.gz`;
+  $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
   $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-macos.zip`;
+  $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
   $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-windows.zip`;
 
   applyLang();
