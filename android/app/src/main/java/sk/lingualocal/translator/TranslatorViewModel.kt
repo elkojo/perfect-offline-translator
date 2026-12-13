@@ -157,7 +157,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             installed.firstOrNull { it.path == explicitPath }?.let { return it }
         }
 
-        val availRam = modelManager.getAvailableRamBytes()
+        val totalRam = modelManager.getDeviceTotalRamBytes()
+        val maxSafeModelBytes = (totalRam * 0.42).toLong()
         fun qualityRank(file: LocalGgufFile): Int {
             val low = file.name.lowercase()
             return when {
@@ -176,10 +177,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             compareByDescending<LocalGgufFile> { qualityRank(it) }
                 .thenByDescending { it.sizeBytes }
         )
-        // Prefer the best model that safely fits in currently available RAM
-        val ramSafe = sorted.firstOrNull { f ->
-            ((f.sizeBytes * 1.15).toLong() + 500_000_000L) <= availRam
-        }
+        // Prefer the best model that safely fits within the device's total RAM budget (useMmap=true lets Android evict cached background apps)
+        val ramSafe = sorted.firstOrNull { f -> f.sizeBytes <= maxSafeModelBytes }
         return ramSafe ?: sorted.first()
     }
 
@@ -217,15 +216,18 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             return@withLock true
         }
 
-        val availRam = modelManager.getAvailableRamBytes()
-        val estimatedNeeded = (file.sizeBytes * 1.15).toLong() + 500_000_000L
-        if (estimatedNeeded > availRam) {
-            val availGb = availRam / (1024.0 * 1024.0 * 1024.0)
+        // On Android, MemAvailable excludes gigabytes of cached background apps that the OS immediately
+        // reclaims when a foreground app maps a GGUF file (useMmap=true). Guard against truly oversized
+        // models using total device RAM (~42% max GGUF size, e.g. ~6.0 GB on 16 GB phones, ~3.2 GB on 8 GB phones).
+        val totalRam = modelManager.getDeviceTotalRamBytes()
+        val maxSafeModelBytes = (totalRam * 0.42).toLong()
+        if (file.sizeBytes > maxSafeModelBytes) {
+            val totalGb = totalRam / (1024.0 * 1024.0 * 1024.0)
             val sizeGb = file.sizeBytes / (1024.0 * 1024.0 * 1024.0)
             _ui.update {
                 it.copy(
                     isLoadingModel = false,
-                    errorMessage = "Model ${file.name} (%.1f GB) exceeds currently free RAM (%.1f GB) and Android would kill the app. Please use TranslateGemma 4B (i1-Q6_K or i1-Q4_K_M).".format(sizeGb, availGb),
+                    errorMessage = "Model ${file.name} (%.1f GB) is too large for this device's RAM (%.1f GB total) and Android lmkd would kill the app. Please choose a smaller model in Models.".format(sizeGb, totalGb),
                 )
             }
             return@withLock false

@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.1 (2026-12-13)
+
+### Fixed
+- **False "exceeds currently free RAM" error on Android**: Fixed overly strict `MemAvailable` pre-load check in `TranslatorViewModel`. On Android, `MemAvailable` excludes gigabytes of cached background apps that the OS immediately reclaims when a foreground `mmap`-ed GGUF model loads. The guard now evaluates against total device RAM budget (`42%` of total RAM), so `TranslateGemma 4B i1-Q6_K` (3.0 GB) loads reliably on 12–16 GB phones even with background apps open.
+
 ## v1.1.0 (2026-12-13)
 
 ### Fixed

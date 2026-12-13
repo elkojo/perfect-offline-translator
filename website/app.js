@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.1.0";
+  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.1.1";
 
   const EXAMPLES = [
     {
@@ -129,7 +129,7 @@
       hero_h1_post: " — completely offline.",
       hero_lead:
         "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-      cta_download: "Download Free (v1.1.0)",
+      cta_download: "Download Free (v1.1.1)",
       cta_examples: "See Context Examples",
       cta_github: "Source on GitHub",
       stat1_lbl: "Cloud traffic & tracking",
@@ -227,7 +227,7 @@
       hero_h1_post: " — ale beží 100 % offline.",
       hero_lead:
         "Na rozdiel od bežných offline prekladačov, ktoré mechanicky prekladajú len slovíčka, Perfect Offline Translator používa dedikované offline open-weight neurónové modely priamo vo vašom mobile či počítači. Idiómy, vykanie/tykanie, odborná terminológia aj celé .odt/.docx dokumenty — aj v režime Lietadlo.",
-      cta_download: "Stiahnuť zadarmo (v1.1.0)",
+      cta_download: "Stiahnuť zadarmo (v1.1.1)",
       cta_examples: "Pozrieť príklady fráz",
       cta_github: "Zdrojový kód na GitHube",
       stat1_lbl: "Cloudovej komunikácie",
@@ -472,14 +472,14 @@
   });
 
   // Set exact download links
-  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-arm64-v8a.apk`;
-  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-universal.apk`;
+  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-arm64-v8a.apk`;
+  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-universal.apk`;
   $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
-  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-linux.tar.gz`;
+  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-linux.tar.gz`;
   $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
-  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-macos.zip`;
+  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-macos.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
-  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.0-windows.zip`;
+  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.1.1-windows.zip`;
 
   applyLang();
 })();

@@ -1211,7 +1211,7 @@ private fun ModelsTab(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Perfect Offline Translator v1.1.0", fontWeight = FontWeight.Bold)
+                Text("Perfect Offline Translator v1.1.1", fontWeight = FontWeight.Bold)
                 Text(
                     ProjectLinks.WEBSITE_URL,
                     style = MaterialTheme.typography.bodySmall,
