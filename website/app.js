@@ -199,9 +199,12 @@
       don_kicker: "SUPPORT INDEPENDENT OPEN SOURCE",
       don_title: "⚡ Donate — Keep Privacy-First AI Free",
       don_sub: "Perfect Offline Translator has no ads, no subscriptions, no investors, and zero telemetry. Support continued development privately with Bitcoin Lightning (directly to our self-hosted AlbyHub), Monero, or Shielded Zcash.",
-      ln_title: "⚡ Bitcoin Lightning (AlbyHub)",
-      ln_desc: "Instant live BOLT11 invoice directly from our AlbyHub node, or scan/send to our Lightning Address:",
+      ln_title: "⚡ Bitcoin Lightning",
+      ln_desc: "Enter or select an amount in sats to generate a live BOLT11 Lightning invoice directly from our AlbyHub node:",
+      ln_prompt_box: "Select a preset or enter an amount in sats above and click Generate Invoice to display the Lightning QR code.",
+      ln_sats_ph: "Amount in sats (e.g. 5000)",
       ln_gen: "Generate Invoice",
+      ln_copy_inv: "Copy Invoice",
       ln_open: "Open Wallet",
       xmr_title: "Monero (XMR)",
       xmr_desc: "Private, untraceable open-source support via Monero:",
@@ -293,9 +296,12 @@
       don_kicker: "PODPORTE NEZÁVISLÝ OPEN-SOURCE",
       don_title: "⚡ Podporiť projekt (Donate)",
       don_sub: "Perfect Offline Translator nemá reklamy, predplatné, investorov ani telemetriu. Podporte jeho vývoj súkromne cez Bitcoin Lightning (priamo na náš AlbyHub), Monero (XMR) alebo Zcash (ZEC shielded).",
-      ln_title: "⚡ Bitcoin Lightning (AlbyHub)",
-      ln_desc: "Vygenerujte si okamžitú BOLT11 faktúru priamo z nášho AlbyHub uzla alebo pošlite na Lightning adresu:",
+      ln_title: "⚡ Bitcoin Lightning",
+      ln_desc: "Vyberte alebo zadajte sumu v sats pre vygenerovanie živej BOLT11 faktúry priamo z nášho AlbyHub uzla:",
+      ln_prompt_box: "Zvoľte sumu alebo zadajte vlastnú hodnotu v sats vyššie a kliknite Vytvoriť faktúru pre zobrazenie QR kódu.",
+      ln_sats_ph: "Suma v sats (napr. 5000)",
       ln_gen: "Vytvoriť faktúru",
+      ln_copy_inv: "Kopírovať faktúru",
       ln_open: "Otvoriť peňaženku",
       xmr_title: "Monero (XMR)",
       xmr_desc: "Súkromná a nevystopovateľná podpora cez Monero:",
@@ -334,6 +340,8 @@
     });
     const search = $("lang-search");
     if (search) search.placeholder = tr("lang_search_ph");
+    const satsInput = $("custom-sats-input");
+    if (satsInput) satsInput.placeholder = tr("ln_sats_ph");
     renderExamples();
     renderLanguages(search ? search.value : "");
   }
@@ -388,8 +396,10 @@
     const qrImg = $("ln-qr-img");
     const walletLink = $("ln-wallet-link");
     const copyBtn = $("ln-copy-btn");
+    const promptBox = $("ln-prompt-box");
+    const resultWrap = $("ln-result-wrap");
 
-    statusEl.textContent = lang === "sk" ? `Generujem ${sats} sats faktúru z AlbyHub...` : `Creating ${sats} sats invoice from AlbyHub...`;
+    statusEl.textContent = lang === "sk" ? `Generujem ${sats.toLocaleString()} sats faktúru z AlbyHub...` : `Creating ${sats.toLocaleString()} sats invoice from AlbyHub...`;
     try {
       const resp = await fetch(`/api/ln-invoice.php?sats=${encodeURIComponent(String(sats))}`);
       const data = await resp.json();
@@ -402,13 +412,15 @@
       if (data.qr_data_uri && data.qr_data_uri.startsWith("data:image/svg+xml;base64,")) {
         qrImg.src = data.qr_data_uri;
       }
+      promptBox.classList.add("hidden");
+      resultWrap.classList.remove("hidden");
       statusEl.textContent = lang === "sk"
         ? `✓ BOLT11 faktúra na ${sats.toLocaleString()} sats pripravená (AlbyHub)`
         : `✓ ${sats.toLocaleString()} sats BOLT11 invoice ready (AlbyHub)`;
     } catch (err) {
       statusEl.textContent = lang === "sk"
-        ? "Použite priamu Lightning adresu nižšie (liberationtravel@getalby.com)."
-        : "Use direct Lightning Address below (liberationtravel@getalby.com).";
+        ? "Nepodarilo sa vygenerovať faktúru. Skúste znova o chvíľu."
+        : "Could not generate invoice right now. Please try again.";
     }
   }
 
@@ -444,9 +456,17 @@
     const val = parseInt($("custom-sats-input").value, 10);
     if (!Number.isFinite(val) || val < 100 || val > 10000000) {
       showToast(lang === "sk" ? "Zadajte sumu 100 – 10 000 000 sats" : "Enter 100 – 10,000,000 sats");
+      $("custom-sats-input").focus();
       return;
     }
     generateLightningInvoice(val);
+  });
+
+  $("custom-sats-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $("gen-custom-ln-btn").click();
+    }
   });
 
   // Set exact download links
