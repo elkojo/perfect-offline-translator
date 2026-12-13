@@ -10,6 +10,7 @@ description: |
   Highlights:
   - 55 production languages with offline auto-detection
   - Automatic hardware benchmark selects the optimal memory-safe model for your phone (TranslateGemma 4B i1-Q6_K for 12-16 GB flagships, 4B i1-Q4_K_M for mid-range, Qwen3.5 2B for older phones)
+  - Network permission is ONLY needed once to download the offline LLM model — afterwards we strongly recommend revoking/disabling the Network permission in Android/GrapheneOS settings (the app runs 100% offline with zero internet access!)
   - Background resumable downloads that continue even when the screen is locked
   - Offline .odt and .docx document translation preserving styles, tables, and images (works fully offline, though longer documents may be slow depending on phone performance)
   - Tone/Formality presets, custom context guidance, terminology glossary, code/URL protection, and alternatives/idiom nuances

@@ -51,6 +51,7 @@ Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslat
 ### Android
 - Download `perfect-offline-translator-v1.1.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
 - `llama.cpp` is bundled directly inside the APK — no external backend required.
+- **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM model. After the model is downloaded, we strongly recommend disabling/revoking the Network permission (e.g., on GrapheneOS or Android app settings) — the translator works 100% offline.
 
 ### Linux (Native GTK 4 + Web UI + CLI)
 ```bash
