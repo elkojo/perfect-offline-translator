@@ -1063,10 +1063,16 @@
     localStorage.setItem("ll_tgt_lang", tgtSel.value);
     $("detected-badge").classList.add("hidden");
 
-    if (state.lastResult && state.lastResult.translated_text) {
+    const curSrcText = $("source-text").value.trim();
+    const lastTranslatedSrc = (state.lastResult && state.lastResult.source_text) ? state.lastResult.source_text.trim() : "";
+    if (state.lastResult && state.lastResult.translated_text && curSrcText === lastTranslatedSrc) {
       $("source-text").value = state.lastResult.translated_text;
       $("target-output").textContent = "";
+      state.lastResult = null;
       updateCounts();
+    } else if (state.lastResult) {
+      $("target-output").textContent = "";
+      state.lastResult = null;
     }
     updateDocSummary();
   });

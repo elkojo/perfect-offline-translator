@@ -83,7 +83,7 @@ object PromptBuilder {
         return when (lang.code) {
             "zh" -> "zh-Hans"
             "zh-TW" -> "zh-Hant"
-            else -> lang.bcp47
+            else -> lang.code
         }
     }
 

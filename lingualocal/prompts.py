@@ -59,8 +59,8 @@ def _build_translategemma_messages(
 
     src_name = src.name_en.split(" (")[0].strip()
     tgt_name = tgt.name_en.split(" (")[0].strip()
-    src_code = "zh-Hans" if src.code == "zh" else ("zh-Hant" if src.code == "zh-TW" else src.bcp47)
-    tgt_code = "zh-Hans" if tgt.code == "zh" else ("zh-Hant" if tgt.code == "zh-TW" else tgt.bcp47)
+    src_code = "zh-Hans" if src.code == "zh" else ("zh-Hant" if src.code == "zh-TW" else src.code)
+    tgt_code = "zh-Hans" if tgt.code == "zh" else ("zh-Hant" if tgt.code == "zh-TW" else tgt.code)
 
     extra = (" " + " ".join(guidance_parts)) if guidance_parts else ""
 

@@ -47,7 +47,8 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -216,6 +217,33 @@ fun LinguaLocalScreen(vm: TranslatorViewModel) {
             }
         }
     }
+
+    state.pendingVoicePrompt?.let { prompt ->
+        val langInfo = LanguageCatalog.find(prompt.langCode)
+        val langDisplay = if (s.code == "sk") langInfo.nameSk else langInfo.nameEn
+        AlertDialog(
+            onDismissRequest = vm::dismissVoicePrompt,
+            title = { Text(s.voicePromptTitle, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    s.voicePromptBody.format(langDisplay, prompt.pack.title, prompt.pack.sizeLabel),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(onClick = vm::confirmDownloadPendingVoice) {
+                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("${s.voicePromptDownloadBtn} (${prompt.pack.sizeLabel})")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissVoicePrompt) {
+                    Text(s.cancelBtn)
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -308,6 +336,33 @@ private fun TranslateTab(
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(onClick = onOpenModels) { Text(s.modelsBtn) }
+                }
+            }
+        }
+
+        if (state.downloadingVoiceId != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "🔊 ${state.voiceDownloadLabel}",
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = vm::cancelVoiceDownload) { Text(s.cancelBtn) }
+                    }
+                    LinearProgressIndicator(
+                        progress = { state.voiceDownloadProgress },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -502,7 +557,7 @@ private fun SourceEditorCard(
                             onClick = { vm.speakText(state.sourceText, state.sourceLang, "source") },
                         ) {
                             Icon(
-                                if (speakingSource) Icons.Default.Stop else Icons.Default.VolumeUp,
+                                if (speakingSource) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                 contentDescription = if (speakingSource) s.stopAudioBtn else s.speakBtn,
                                 tint = if (speakingSource) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             )
@@ -581,7 +636,7 @@ private fun TargetOutputCard(
                         },
                     ) {
                         Icon(
-                            if (speakingTarget) Icons.Default.Stop else Icons.Default.VolumeUp,
+                            if (speakingTarget) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -1008,7 +1063,7 @@ private fun HistoryTab(
                                     modifier = Modifier.size(30.dp),
                                 ) {
                                     Icon(
-                                        if (speakingHist) Icons.Default.Stop else Icons.Default.VolumeUp,
+                                        if (speakingHist) Icons.Default.Stop else Icons.AutoMirrored.Filled.VolumeUp,
                                         contentDescription = s.speakBtn,
                                         tint = if (speakingHist) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp),
@@ -1307,9 +1362,12 @@ private fun ModelsTab(
             add(state.targetLang)
             if (state.sourceLang != "auto") add(state.sourceLang)
             state.detectedLang?.let { add(it) }
-            add("sk")
+            add(s.code)
         }
-        val filteredVoices = remember(voiceQuery, state.installedVoiceIds, state.targetLang, state.sourceLang) {
+        val installedVoicePacks = remember(state.installedVoiceIds) {
+            TtsVoiceCatalog.voices.filter { it.id in state.installedVoiceIds }
+        }
+        val filteredVoices = remember(voiceQuery, state.installedVoiceIds, state.targetLang, state.sourceLang, s.code) {
             val q = voiceQuery.trim().lowercase()
             val all = TtsVoiceCatalog.voices.filter { v ->
                 q.isEmpty() ||
@@ -1328,11 +1386,21 @@ private fun ModelsTab(
         shownVoices.forEach { pack ->
             val isInstalled = pack.id in state.installedVoiceIds
             val isForActive = pack.languages.any { it in activeLangSet }
+            val overlappingLangs = if (isInstalled) {
+                pack.languages.filter { lang ->
+                    installedVoicePacks.any { other -> other.id != pack.id && lang in other.languages }
+                }
+            } else emptyList()
+            val hasOverlap = overlappingLangs.isNotEmpty()
+            val isSelectedForAllOverlaps = hasOverlap && overlappingLangs.all { lang ->
+                TtsVoiceCatalog.pickInstalledForLanguage(lang, state.installedVoiceIds, state.preferredTtsVoices)?.id == pack.id
+            }
             Card(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = when {
-                        isInstalled -> MaterialTheme.colorScheme.primaryContainer
+                        isInstalled && (!hasOverlap || isSelectedForAllOverlaps) -> MaterialTheme.colorScheme.primaryContainer
+                        isInstalled -> MaterialTheme.colorScheme.surfaceVariant
                         pack.id == "kokoro-multi-v1" || isForActive -> MaterialTheme.colorScheme.secondaryContainer
                         else -> MaterialTheme.colorScheme.surface
                     }
@@ -1348,6 +1416,7 @@ private fun ModelsTab(
                         Text(
                             "${pack.engineBadge} • ${pack.sizeLabel}" +
                                 when {
+                                    isInstalled && (!hasOverlap || isSelectedForAllOverlaps) -> " • ${s.activeLabel}"
                                     isInstalled -> " • ${s.ttsInstalledBadge}"
                                     isForActive -> " • ${s.ttsSuggestedBadge}"
                                     else -> ""
@@ -1357,6 +1426,14 @@ private fun ModelsTab(
                         )
                     }
                     if (isInstalled) {
+                        if (hasOverlap && !isSelectedForAllOverlaps) {
+                            OutlinedButton(
+                                onClick = { vm.selectPreferredTtsVoice(pack) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(s.switchBtn, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                         IconButton(onClick = { vm.deleteVoicePack(pack.id) }) {
                             Icon(Icons.Default.Delete, contentDescription = null)
                         }

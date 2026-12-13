@@ -41,9 +41,11 @@ class LanguageCatalogAndSecurityTest {
         )
         val prompt = PromptBuilder.buildOnDevicePrompt(req, "translategemma")
         assertTrue(prompt.startsWith("<start_of_turn>user\n"))
+        assertTrue(prompt.contains("English (en)"))
         assertTrue(prompt.contains("Spanish (es-MX)"))
         assertTrue(prompt.endsWith("<end_of_turn>\n<start_of_turn>model\n"))
         assertEquals("Mohol som ťa milovať.", PromptBuilder.cleanOutput("Mohol som ťa milovať.<end_of_turn>"))
+        assertEquals("sk", sk.lingualocal.translator.engine.LanguageDetector.detect("škaredo").code)
     }
 
     @Test
@@ -104,5 +106,29 @@ class LanguageCatalogAndSecurityTest {
             "u1q5xmxesfqkkfxlg7vg4hywk6zvzuqlfnmwcve45a4h6a087g83x5c6uesg2dl25gvzeexqnun6t0flvph37wpry8ywjqqm7339j029nuyyvz8tdcdhdvcy2jyzaw4uyvy75ul9l0lhg00x4s9dvhm29l0kwttd0ge0f5f2urrg63hjtf",
             ProjectLinks.ZEC_ADDRESS
         )
+    }
+
+    @Test
+    fun ttsVoiceExplicitPreferenceOverridesDefault() {
+        val installed = setOf("kokoro-multi-v1", "piper-en", "piper-sk")
+        // Default: Kokoro wins for English when both are installed
+        assertEquals("kokoro-multi-v1", sk.lingualocal.translator.engine.TtsVoiceCatalog.pickInstalledForLanguage("en", installed)?.id)
+        // Explicit user Switch to English Lessac overrides Kokoro for English only
+        val prefs = mapOf("en" to "piper-en")
+        assertEquals("piper-en", sk.lingualocal.translator.engine.TtsVoiceCatalog.pickInstalledForLanguage("en", installed, prefs)?.id)
+        assertEquals("kokoro-multi-v1", sk.lingualocal.translator.engine.TtsVoiceCatalog.pickInstalledForLanguage("es", installed, prefs)?.id)
+        assertEquals("piper-sk", sk.lingualocal.translator.engine.TtsVoiceCatalog.pickInstalledForLanguage("sk", installed, prefs)?.id)
+    }
+
+    @Test
+    fun downloadNotificationStringsAreLocalized() {
+        val enNotif = sk.lingualocal.translator.engine.DownloadNotifStrings.forCode("en")
+        val skNotif = sk.lingualocal.translator.engine.DownloadNotifStrings.forCode("sk")
+        val deNotif = sk.lingualocal.translator.engine.DownloadNotifStrings.forCode("de")
+        assertTrue(enNotif.startingTitle.contains("downloading model", ignoreCase = true))
+        assertEquals("Pause", enNotif.pauseAction)
+        assertTrue(skNotif.startingTitle.contains("sťahuje model", ignoreCase = true))
+        assertEquals("Pozastaviť", skNotif.pauseAction)
+        assertEquals("Pausieren", deNotif.pauseAction)
     }
 }

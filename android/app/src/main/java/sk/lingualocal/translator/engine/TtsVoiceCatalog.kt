@@ -131,12 +131,31 @@ object TtsVoiceCatalog {
 
     /**
      * Picks the best ALREADY INSTALLED neural voice pack for a language code.
-     * Prefers Kokoro studio voices for EN/ES/FR/IT/PT/JA/ZH/HI (unless an exact regional Piper pack is installed),
-     * then exact per-language VITS pack, then base language match.
+     * 1) Explicit user choice (if installed and supports this language)
+     * 2) Exact regional VITS pack (e.g. es-MX, pt-BR) for regional accent authenticity
+     * 3) Kokoro-82M studio multi-lang pack
+     * 4) Exact per-language VITS pack
+     * 5) Base language match
      */
-    fun pickInstalledForLanguage(langCode: String, installedIds: Set<String>): TtsVoicePack? {
+    fun pickInstalledForLanguage(
+        langCode: String,
+        installedIds: Set<String>,
+        preferredVoiceByLang: Map<String, String> = emptyMap(),
+    ): TtsVoicePack? {
         val installed = voices.filter { it.id in installedIds }
         if (installed.isEmpty()) return null
+
+        val base = langCode.substringBefore('-').lowercase()
+        val explicitId = preferredVoiceByLang[langCode]
+            ?: preferredVoiceByLang[base]
+        if (explicitId != null) {
+            installed.firstOrNull { pack ->
+                pack.id == explicitId && (
+                    pack.languages.contains(langCode) ||
+                        pack.languages.any { it.equals(base, ignoreCase = true) }
+                    )
+            }?.let { return it }
+        }
 
         // Exact regional VITS pack (e.g. es-MX, pt-BR) takes precedence for regional accent authenticity
         if ("-" in langCode) {
@@ -147,7 +166,6 @@ object TtsVoiceCatalog {
         // Dedicated VITS pack matching exact code
         installed.firstOrNull { it.type == TtsVoiceType.VITS && it.languages.contains(langCode) }?.let { return it }
         // Base code fallback
-        val base = langCode.substringBefore('-').lowercase()
         return installed.firstOrNull { it.languages.any { l -> l.equals(base, ignoreCase = true) } }
     }
 }

@@ -9,7 +9,7 @@ object LanguageDetector {
     private val wordRegex = Regex("[\\p{L}]+")
 
     private val diacriticWeights: Map<String, Map<Char, Double>> = mapOf(
-        "sk" to mapOf('ľ' to 5.0, 'ĺ' to 5.0, 'ŕ' to 5.0, 'ô' to 5.0, 'ä' to 2.5, 'ť' to 2.0, 'ď' to 2.0, 'ň' to 2.0, 'č' to 1.0, 'š' to 1.0, 'ž' to 1.0),
+        "sk" to mapOf('ľ' to 5.0, 'ĺ' to 5.0, 'ŕ' to 5.0, 'ô' to 5.0, 'ä' to 2.5, 'ť' to 2.0, 'ď' to 2.0, 'ň' to 2.0, 'č' to 1.2, 'š' to 1.2, 'ž' to 1.2),
         "cs" to mapOf('ř' to 6.0, 'ě' to 5.5, 'ů' to 5.5, 'č' to 1.2, 'š' to 1.2, 'ž' to 1.2, 'ť' to 1.5, 'ď' to 1.5, 'ň' to 1.5),
         "pl" to mapOf('ł' to 5.5, 'ą' to 5.0, 'ę' to 5.0, 'ś' to 4.5, 'ź' to 4.5, 'ż' to 4.5, 'ć' to 4.0, 'ń' to 4.0),
         "de" to mapOf('ß' to 6.0, 'ü' to 2.0, 'ö' to 1.8, 'ä' to 2.2),

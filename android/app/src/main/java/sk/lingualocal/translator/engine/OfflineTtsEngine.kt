@@ -32,6 +32,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class TtsSpeakOutcome(
     val engineLabel: String,
@@ -135,7 +136,7 @@ class OfflineTtsEngine(private val context: Context) {
         var lastReport = 0L
 
         try {
-            onProgress(0.02f, "Sťahujem ${pack.title}...")
+            onProgress(0.02f, "Downloading ${pack.title}...")
             conn.inputStream.use { inp ->
                 FileOutputStream(archiveFile).use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -157,10 +158,10 @@ class OfflineTtsEngine(private val context: Context) {
             }
             if (!coroutineContext.isActive) {
                 archiveFile.delete()
-                error("Sťahovanie hlasu zrušené.")
+                error("Voice download cancelled.")
             }
 
-            onProgress(0.85f, "Rozbaľujem neurónový hlas (${pack.id})...")
+            onProgress(0.85f, "Extracting neural voice (${pack.id})...")
             stagingDir.mkdirs()
             extractTarBz2Safely(archiveFile, stagingDir)
             archiveFile.delete()
@@ -169,7 +170,7 @@ class OfflineTtsEngine(private val context: Context) {
             val children = stagingDir.listFiles().orEmpty()
             val contentRoot = if (children.size == 1 && children[0].isDirectory) children[0] else stagingDir
             if (findOnnxModel(contentRoot) == null || !File(contentRoot, "tokens.txt").isFile) {
-                error("Neplatný archív hlasu (chýba .onnx alebo tokens.txt).")
+                error("Invalid voice archive (missing .onnx or tokens.txt).")
             }
 
             if (targetDir.exists()) targetDir.deleteRecursively()
@@ -185,7 +186,7 @@ class OfflineTtsEngine(private val context: Context) {
                 }
             }
             File(targetDir, ".ready").writeText("ok\n")
-            onProgress(1f, "Hlas pripravený (100% offline)")
+            onProgress(1f, "Voice ready (100% offline)")
             targetDir
         } catch (t: Throwable) {
             archiveFile.delete()
@@ -263,6 +264,7 @@ class OfflineTtsEngine(private val context: Context) {
         text: String,
         langCode: String,
         speed: Float = 1.0f,
+        preferredVoiceByLang: Map<String, String> = emptyMap(),
         onEngineResolved: (TtsSpeakOutcome) -> Unit = {},
     ): TtsSpeakOutcome = withContext(Dispatchers.IO) {
         val cleaned = text.trim()
@@ -272,7 +274,7 @@ class OfflineTtsEngine(private val context: Context) {
         stopRequested.set(false)
 
         val installedIds = listInstalledVoiceIds()
-        val pack = TtsVoiceCatalog.pickInstalledForLanguage(langCode, installedIds)
+        val pack = TtsVoiceCatalog.pickInstalledForLanguage(langCode, installedIds, preferredVoiceByLang)
 
         if (pack != null) {
             val outcome = TtsSpeakOutcome(
@@ -460,9 +462,9 @@ class OfflineTtsEngine(private val context: Context) {
         unloadSherpaLocked()
 
         val dir = File(voicesDir, pack.id)
-        val onnxFile = findOnnxModel(dir) ?: error("Nenašiel sa .onnx súbor hlasu ${pack.id}.")
+        val onnxFile = findOnnxModel(dir) ?: error("Missing .onnx model for voice ${pack.id}.")
         val tokensFile = File(dir, "tokens.txt")
-        if (!tokensFile.isFile) error("Chýba tokens.txt pre hlas ${pack.id}.")
+        if (!tokensFile.isFile) error("Missing tokens.txt for voice ${pack.id}.")
         val espeakDir = File(dir, "espeak-ng-data").takeIf { it.isDirectory }?.absolutePath ?: ""
 
         val ttsThreads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
@@ -553,7 +555,7 @@ class OfflineTtsEngine(private val context: Context) {
 
     private suspend fun speakWithSystemOfflineTts(text: String, langCode: String, speed: Float) {
         val tts = ensureSystemTtsReady()
-            ?: error("Systémový offline TTS nie je dostupný. Stiahnite neurónový hlas v záložke Modely.")
+            ?: error("System offline TTS is not available. Download a neural voice in the Models tab.")
 
         val langInfo = LanguageCatalog.find(langCode)
         val locale = Locale.forLanguageTag(langInfo.bcp47)
@@ -561,7 +563,7 @@ class OfflineTtsEngine(private val context: Context) {
         if (avail == TextToSpeech.LANG_MISSING_DATA || avail == TextToSpeech.LANG_NOT_SUPPORTED) {
             val baseAvail = tts.isLanguageAvailable(Locale.forLanguageTag(langInfo.code.substringBefore('-')))
             if (baseAvail == TextToSpeech.LANG_MISSING_DATA || baseAvail == TextToSpeech.LANG_NOT_SUPPORTED) {
-                error("Pre ${langInfo.nameEn} nie je nainštalovaný offline hlas. Stiahnite neurónový hlas v záložke Modely.")
+                error("No offline voice installed for ${langInfo.nameEn}. Download a neural voice in the Models tab.")
             } else {
                 tts.language = Locale.forLanguageTag(langInfo.code.substringBefore('-'))
             }
@@ -591,10 +593,14 @@ class OfflineTtsEngine(private val context: Context) {
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?) {
-                    if (id == utteranceId && cont.isActive) cont.resume(Unit)
+                    if (id == utteranceId && cont.isActive) {
+                        cont.resumeWithException(IllegalStateException("System offline TTS failed for ${langInfo.nameEn}."))
+                    }
                 }
                 override fun onError(id: String?, errorCode: Int) {
-                    if (id == utteranceId && cont.isActive) cont.resume(Unit)
+                    if (id == utteranceId && cont.isActive) {
+                        cont.resumeWithException(IllegalStateException("System offline TTS error ($errorCode) for ${langInfo.nameEn}."))
+                    }
                 }
             })
             val params = Bundle().apply {
@@ -602,7 +608,7 @@ class OfflineTtsEngine(private val context: Context) {
             }
             val res = tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
             if (res == TextToSpeech.ERROR && cont.isActive) {
-                cont.resume(Unit)
+                cont.resumeWithException(IllegalStateException("System offline TTS failed for ${langInfo.nameEn}."))
             }
             cont.invokeOnCancellation {
                 try { tts.stop() } catch (_: Throwable) {}

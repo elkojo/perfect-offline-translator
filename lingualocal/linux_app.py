@@ -469,10 +469,16 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         if eff_src in self._lang_codes_tgt:
             self.tgt_dropdown.set_selected(self._lang_codes_tgt.index(eff_src))
 
+        cur_src = self._get_source_text().strip()
+        last_src = (self._last_result or {}).get("source_text", "").strip()
         cur_out = self._get_target_text().strip()
-        if cur_out:
+        if cur_out and last_src and cur_src == last_src:
             self.source_buffer.set_text(cur_out)
             self.target_buffer.set_text("")
+            self._last_result = None
+        elif cur_out:
+            self.target_buffer.set_text("")
+            self._last_result = None
 
     def _clear_all(self) -> None:
         self.source_buffer.set_text("")

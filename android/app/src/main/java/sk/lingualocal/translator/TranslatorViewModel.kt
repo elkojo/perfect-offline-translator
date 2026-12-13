@@ -36,14 +36,22 @@ import sk.lingualocal.translator.engine.PromptRequest
 import sk.lingualocal.translator.engine.RecommendedGguf
 import sk.lingualocal.translator.engine.StreamEvent
 import sk.lingualocal.translator.engine.TtsVoicePack
+import sk.lingualocal.translator.ui.AppStringsCatalog
 
 data class AlternativeItem(val style: String, val translation: String)
 data class NuanceItem(val sourcePhrase: String, val explanation: String)
+data class PendingVoiceDownloadPrompt(
+    val pack: TtsVoicePack,
+    val langCode: String,
+    val textToSpeak: String,
+    val speakTag: String,
+)
 
 data class TranslatorUiState(
     val uiLang: String = "auto",
     val sourceText: String = "",
     val translatedText: String = "",
+    val lastTranslatedSource: String = "",
     val sourceLang: String = "auto",
     val targetLang: String = "en",
     val detectedLang: String? = null,
@@ -52,7 +60,7 @@ data class TranslatorUiState(
     val contextNote: String = "",
     val preserveCode: Boolean = true,
     val isTranslating: Boolean = false,
-    val statusLine: String = "Pripravený (100% offline)",
+    val statusLine: String = "Ready (100% offline)",
     val errorMessage: String? = null,
     val lastHistoryId: Long? = null,
     val lastIsFavorite: Boolean = false,
@@ -87,6 +95,8 @@ data class TranslatorUiState(
     val speakingTag: String? = null,
     val speakingEngineLabel: String = "",
     val installedVoiceIds: Set<String> = emptySet(),
+    val preferredTtsVoices: Map<String, String> = emptyMap(),
+    val pendingVoicePrompt: PendingVoiceDownloadPrompt? = null,
     val downloadingVoiceId: String? = null,
     val voiceDownloadProgress: Float = 0f,
     val voiceDownloadLabel: String = "",
@@ -106,18 +116,23 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val ttsEngine = OfflineTtsEngine(app)
 
     private val _ui = MutableStateFlow(
-        TranslatorUiState(
-            uiLang = prefs.getString("ui_lang", "auto") ?: "auto",
-            sourceLang = prefs.getString("source_lang", "auto") ?: "auto",
-            targetLang = prefs.getString("target_lang", if (java.util.Locale.getDefault().language == "en") "es" else "en") ?: "en",
-            toneId = prefs.getString("tone", "neutral") ?: "neutral",
-            engineMode = EngineMode.valueOf(
-                prefs.getString("engine_mode", EngineMode.ON_DEVICE_GGUF.name)
-                    ?: EngineMode.ON_DEVICE_GGUF.name
-            ),
-            lanServerUrl = prefs.getString("lan_url", "http://192.168.1.100:8765") ?: "http://192.168.1.100:8765",
-            lanModelName = prefs.getString("lan_model", "translategemma:12b") ?: "translategemma:12b",
-        )
+        run {
+            val savedUiLang = prefs.getString("ui_lang", "auto") ?: "auto"
+            TranslatorUiState(
+                uiLang = savedUiLang,
+                statusLine = AppStringsCatalog.resolve(savedUiLang).readyOffline,
+                sourceLang = prefs.getString("source_lang", "auto") ?: "auto",
+                targetLang = prefs.getString("target_lang", if (java.util.Locale.getDefault().language == "en") "es" else "en") ?: "en",
+                toneId = prefs.getString("tone", "neutral") ?: "neutral",
+                engineMode = EngineMode.valueOf(
+                    prefs.getString("engine_mode", EngineMode.ON_DEVICE_GGUF.name)
+                        ?: EngineMode.ON_DEVICE_GGUF.name
+                ),
+                lanServerUrl = prefs.getString("lan_url", "http://192.168.1.100:8765") ?: "http://192.168.1.100:8765",
+                lanModelName = prefs.getString("lan_model", "translategemma:12b") ?: "translategemma:12b",
+                preferredTtsVoices = loadPreferredTtsVoices(prefs),
+            )
+        }
     )
     val ui: StateFlow<TranslatorUiState> = _ui.asStateFlow()
 
@@ -391,13 +406,20 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val newSrc = cur.targetLang
         val newTgt = effSrc
         prefs.edit().putString("source_lang", newSrc).putString("target_lang", newTgt).apply()
+        // Only swap translated text back into source when the user hasn't typed a new sentence yet.
+        // If they already edited sourceText (e.g. typed a new sentence before noticing wrong direction),
+        // preserve their newly typed text instead of overwriting it with the previous translation!
+        val shouldRoundTripTranslation = cur.translatedText.isNotBlank() &&
+            cur.lastTranslatedSource.isNotBlank() &&
+            cur.sourceText.trim() == cur.lastTranslatedSource
         _ui.update {
             it.copy(
                 sourceLang = newSrc,
                 targetLang = newTgt,
                 detectedLang = null,
-                sourceText = if (cur.translatedText.isNotBlank()) cur.translatedText else cur.sourceText,
-                translatedText = if (cur.translatedText.isNotBlank()) "" else cur.translatedText,
+                sourceText = if (shouldRoundTripTranslation) cur.translatedText else cur.sourceText,
+                translatedText = "",
+                lastTranslatedSource = "",
                 alternatives = emptyList(),
                 nuances = emptyList(),
             )
@@ -429,13 +451,14 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 sourceText = "",
                 translatedText = "",
+                lastTranslatedSource = "",
                 detectedLang = null,
                 alternatives = emptyList(),
                 nuances = emptyList(),
                 lastHistoryId = null,
                 errorMessage = null,
                 appliedGlossaryCount = 0,
-                statusLine = "Pripravený (100% offline)",
+                statusLine = AppStringsCatalog.resolve(_ui.value.uiLang).readyOffline,
             )
         }
     }
@@ -473,14 +496,16 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (cached != null) {
             val hid = db.addHistory(srcLang.code, tgtLang.code, tone.id, cur.contextNote, modelLabel, raw, cached, 0L)
             refreshHistory()
+            val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
             _ui.update {
                 it.copy(
                     translatedText = cached,
+                    lastTranslatedSource = raw.trim(),
                     detectedLang = if (cur.sourceLang == "auto") srcLang.code else null,
                     appliedGlossaryCount = relevantGlossary.size,
                     lastHistoryId = hid,
                     lastIsFavorite = false,
-                    statusLine = "⚡ Pamäť prekladov (0 ms) • $modelLabel",
+                    statusLine = "${uiStrings.cacheHit} • $modelLabel",
                     errorMessage = null,
                 )
             }
@@ -489,20 +514,22 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
         val protected = if (cur.preserveCode) PromptBuilder.protectInline(raw) else null
         val promptText = protected?.masked ?: raw
+        val uiStrings = AppStringsCatalog.resolve(cur.uiLang)
 
         _ui.update {
             it.copy(
                 isTranslating = true,
                 translatedText = "",
+                lastTranslatedSource = "",
                 errorMessage = null,
                 alternatives = emptyList(),
                 nuances = emptyList(),
                 appliedGlossaryCount = relevantGlossary.size,
                 detectedLang = if (cur.sourceLang == "auto") srcLang.code else null,
                 statusLine = if (cur.engineMode == EngineMode.ON_DEVICE_GGUF)
-                    "Prekladám priamo v mobile (100% offline)..."
+                    uiStrings.translatingLocal
                 else
-                    "Prekladám cez lokálny PC (${cur.lanModelName})...",
+                    "${uiStrings.translatingLan} (${cur.lanModelName})",
             )
         }
 
@@ -510,11 +537,12 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && (_ui.value.activeModelPath == null || engine.currentLoadedPath == null)) {
                 val loaded = ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
                 if (!loaded) {
+                    val s = AppStringsCatalog.resolve(_ui.value.uiLang)
                     _ui.update {
                         it.copy(
                             isTranslating = false,
-                            errorMessage = it.errorMessage ?: "Najprv stiahnite offline model v záložke Modely.",
-                            statusLine = "Model nie je pripravený",
+                            errorMessage = it.errorMessage ?: s.docNeedModel,
+                            statusLine = s.noInstalledModels,
                         )
                     }
                     return@launch
@@ -587,6 +615,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                             it.copy(
                                 isTranslating = false,
                                 translatedText = finalOut,
+                                lastTranslatedSource = if (finalOut.isNotBlank()) raw.trim() else "",
                                 lastHistoryId = hid,
                                 lastIsFavorite = false,
                                 statusLine = "${sec}s • $tps tok/s • $effModelLabel",
@@ -598,7 +627,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                             it.copy(
                                 isTranslating = false,
                                 errorMessage = ev.message,
-                                statusLine = "Chyba prekladu",
+                                statusLine = AppStringsCatalog.resolve(_ui.value.uiLang).stopped,
                             )
                         }
                     }
@@ -939,6 +968,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                     text = cleaned,
                     langCode = effLang,
                     speed = 1.0f,
+                    preferredVoiceByLang = _ui.value.preferredTtsVoices,
                     onEngineResolved = { info ->
                         _ui.update { cur ->
                             cur.copy(
@@ -959,15 +989,50 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (t: Throwable) {
                 val cancelled = t is kotlinx.coroutines.CancellationException
+                if (!cancelled) {
+                    val recommended = sk.lingualocal.translator.engine.TtsVoiceCatalog.recommendedForLanguage(effLang)
+                    val alreadyHasRecommended = recommended != null && recommended.id in _ui.value.installedVoiceIds
+                    if (recommended != null && !alreadyHasRecommended && _ui.value.downloadingVoiceId == null) {
+                        _ui.update { cur ->
+                            cur.copy(
+                                isSpeaking = false,
+                                speakingTag = null,
+                                errorMessage = null,
+                                pendingVoicePrompt = PendingVoiceDownloadPrompt(
+                                    pack = recommended,
+                                    langCode = effLang,
+                                    textToSpeak = cleaned,
+                                    speakTag = tag,
+                                ),
+                            )
+                        }
+                        return@launch
+                    }
+                }
                 _ui.update { cur ->
                     cur.copy(
                         isSpeaking = false,
                         speakingTag = null,
-                        errorMessage = if (cancelled) cur.errorMessage else (t.message ?: "Chyba TTS syntézy."),
+                        errorMessage = if (cancelled) cur.errorMessage else (t.message ?: "TTS synthesis error."),
                     )
                 }
             }
         }
+    }
+
+    fun dismissVoicePrompt() {
+        _ui.update { it.copy(pendingVoicePrompt = null) }
+    }
+
+    fun confirmDownloadPendingVoice() {
+        val prompt = _ui.value.pendingVoicePrompt ?: return
+        _ui.update { it.copy(pendingVoicePrompt = null) }
+        downloadVoicePack(
+            pack = prompt.pack,
+            autoSpeakText = prompt.textToSpeak,
+            autoSpeakLang = prompt.langCode,
+            autoSpeakTag = prompt.speakTag,
+        )
     }
 
     fun stopSpeaking() {
@@ -977,14 +1042,19 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(isSpeaking = false, speakingTag = null) }
     }
 
-    fun downloadVoicePack(pack: TtsVoicePack) {
+    fun downloadVoicePack(
+        pack: TtsVoicePack,
+        autoSpeakText: String? = null,
+        autoSpeakLang: String? = null,
+        autoSpeakTag: String? = null,
+    ) {
         if (_ui.value.downloadingVoiceId != null) return
         voiceDownloadJob?.cancel()
         _ui.update {
             it.copy(
                 downloadingVoiceId = pack.id,
                 voiceDownloadProgress = 0.02f,
-                voiceDownloadLabel = "Sťahujem ${pack.title}...",
+                voiceDownloadLabel = "Downloading ${pack.title}...",
                 errorMessage = null,
             )
         }
@@ -1004,8 +1074,11 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         downloadingVoiceId = null,
                         voiceDownloadProgress = 1f,
                         voiceDownloadLabel = "",
-                        statusLine = "🔊 Hlas pripravený (100% offline • ${pack.title})",
+                        statusLine = "🔊 ${pack.title} (100% offline)",
                     )
+                }
+                if (!autoSpeakText.isNullOrBlank() && !autoSpeakLang.isNullOrBlank()) {
+                    speakText(autoSpeakText, autoSpeakLang, autoSpeakTag ?: "target")
                 }
             } catch (t: Throwable) {
                 val cancelled = t is kotlinx.coroutines.CancellationException
@@ -1014,10 +1087,22 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         downloadingVoiceId = null,
                         voiceDownloadProgress = 0f,
                         voiceDownloadLabel = "",
-                        errorMessage = if (cancelled) null else (t.message ?: "Sťahovanie hlasu zlyhalo."),
+                        errorMessage = if (cancelled) null else (t.message ?: "Voice download failed."),
                     )
                 }
             }
+        }
+    }
+
+    fun selectPreferredTtsVoice(pack: TtsVoicePack) {
+        val updated = _ui.value.preferredTtsVoices.toMutableMap()
+        pack.languages.forEach { lang -> updated[lang] = pack.id }
+        savePreferredTtsVoices(updated)
+        _ui.update {
+            it.copy(
+                preferredTtsVoices = updated,
+                statusLine = "🔊 ${pack.title}",
+            )
         }
     }
 
@@ -1029,7 +1114,35 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteVoicePack(voiceId: String) {
         ttsEngine.deleteVoice(voiceId)
+        val cleanedPrefs = _ui.value.preferredTtsVoices.filterValues { it != voiceId }
+        if (cleanedPrefs.size != _ui.value.preferredTtsVoices.size) {
+            savePreferredTtsVoices(cleanedPrefs)
+            _ui.update { it.copy(preferredTtsVoices = cleanedPrefs) }
+        }
         refreshInstalledVoices()
+    }
+
+    private fun savePreferredTtsVoices(map: Map<String, String>) {
+        val obj = JSONObject()
+        map.forEach { (k, v) -> obj.put(k, v) }
+        prefs.edit().putString("tts_preferred_voices", obj.toString()).apply()
+    }
+
+    private fun loadPreferredTtsVoices(sp: android.content.SharedPreferences): Map<String, String> {
+        val raw = sp.getString("tts_preferred_voices", null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val out = mutableMapOf<String, String>()
+            val it = obj.keys()
+            while (it.hasNext()) {
+                val k = it.next()
+                val v = obj.optString(k, "")
+                if (v.isNotBlank()) out[k] = v
+            }
+            out
+        } catch (_: Throwable) {
+            emptyMap()
+        }
     }
 
     // ---- Glossary & History ----
