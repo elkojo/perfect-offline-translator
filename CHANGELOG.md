@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.5.2 (2026-12-14)
+
+### Added
+- **🪟 True Windows Portable Edition (Unzip & Run — Zero Install, Zero Admin, USB-Ready)**:
+  - New **`perfect-offline-translator-windows-x64-portable.zip`** attached directly to GitHub Releases: unzip anywhere and double-click `PerfectOfflineTranslator.exe` — zero Python setup, zero Windows installer, zero admin rights, zero Registry writes.
+  - **Self-Contained Portable Mode (`portable.txt`)**: stores SQLite database, translation history, glossary, settings, and offline TTS/ASR packs directly inside `.\data\` in the unzipped folder (delete the folder to leave zero traces on Windows).
+  - **Zero-Admin Portable Ollama Support**: automatically detects & launches `.\ollama\ollama.exe` on loopback `127.0.0.1:11434` with `OLLAMA_MODELS=.\models` (and cleanly terminates it on exit), plus includes a 1-click **`Setup-Portable-Ollama.bat`** helper and custom Windows app icon (`assets/icon.ico`).
+- **Dedicated `litert_translategemma` Runtime Profile on Android**:
+  - Full LiteRT-LM runtime support for local/imported TranslateGemma `.litertlm` bundles (canonical Google TranslateGemma user-turn prompt body, ChatML tag stripping for alternatives/nuances, `DeviceProfiler` & `QuickTranslateActivity` integration).
+  - Keeps quality-first **`TranslateGemma 4B i1-Q6_K` / `i1-Q4_K_M` GGUF** defaults after real-world Pixel 10 Pro Fold testing confirmed superior Slovak/Czech idiom accuracy over 4-bit GPU quantization, while prioritizing future lossless `int8` / official Tensor NPU TranslateGemma `.litertlm` builds automatically.
+
 ## v1.5.1 (2026-12-14)
 
 ### Added

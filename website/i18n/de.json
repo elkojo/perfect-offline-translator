@@ -12,7 +12,7 @@
   "hero_h1_grad": "den vollen Kontext wie DeepL",
   "hero_h1_post": " – komplett offline.",
   "hero_lead": "Anders als herkömmliche Offline-Übersetzer, die mechanisch Wort für Wort arbeiten, führt Perfect Offline Translator dedizierte neuronale Open-Weight-Übersetzungsmodelle direkt auf Ihrem Smartphone oder Computer aus. Redewendungen, Tonfall, Fachjargon und ganze .odt/.docx-Dokumente – selbst im Flugmodus.",
-  "cta_download": "Kostenlos herunterladen (v1.5.1)",
+  "cta_download": "Kostenlos herunterladen (v1.5.2)",
   "cta_examples": "Kontext-Beispiele ansehen",
   "cta_github": "Quellcode auf GitHub",
   "stat1_val": "0 Bytes",
@@ -148,7 +148,7 @@
   "foot_note": "MIT Open Source • 100 % kontextbezogener Offline-KI-Übersetzer",
   "foot_releases": "Releases",
   "foot_donate": "⚡ Spenden",
-  "v12_badge": "NEU IN v1.5.1",
+  "v12_badge": "NEU IN v1.5.2",
   "v12_title": "🎨 3 neue Designs (Carbon / Snow / Cypherpunk), Offline-OCR, Netzwerk-Lockdown & Strg+C+C",
   "v12_desc": "Komplettes Redesign mit Design-Auswahl beim Erststart (Carbon, Snow, Neon Cypherpunk), Einstellungen mit Offline-Netzwerk-Lockdown, 100 % Offline-Tesseract-5-OCR für gescannte PDFs & Fotos, schwebendes Android-Overlay „Perfect Translate“, Browser-Erweiterung und DeepL-ähnliches Strg+C+C auf dem Desktop.",
   "v12_b1": "🎨 Redesign, 3 Designs & Lockdown-Einstellungen: OLED-Schwarz Carbon, klares Snow & Neon Cypherpunk mit Erststart-Auswahl, Offline-Checkliste und 1-Klick-Netzwerksperre",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1,35 GB)",
   "am_auto_note": "✓ Beim ersten Start erkennt Perfect Offline Translator automatisch Ihr Pixel-Modell, den Tensor-Chip und den RAM — und wählt direkt das optimale hardwarebeschleunigte Modell für Sie.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Kopieren"
+  "copy_cmd_btn": "Kopieren",
+  "dl_win_portable": "Portable ZIP (Entpacken & Starten)"
 }

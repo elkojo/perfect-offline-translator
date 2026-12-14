@@ -32,7 +32,7 @@ data class RecommendedGguf(
     val sizeLabel: String,
     val sizeBytesEstimate: Long,
     val ramHint: String,
-    val profile: String, // "litert_npu" | "litert_gpu" | "translategemma" | "hymt3" | "qwen_nothink" | "llm"
+    val profile: String, // "litert_translategemma" | "litert_hymt3" | "litert_npu" | "litert_gpu" | "translategemma" | "hymt3" | "qwen_nothink" | "llm"
     val descriptionSk: String,
     val downloadUrl: String,
     val descriptionEn: String = "",

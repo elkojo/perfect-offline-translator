@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Perfect Offline Translator — Highlight & Ctrl+C+C",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "100% offline context-aware highlight-to-translate & Ctrl+C+C popup powered by your local Perfect Offline Translator (127.0.0.1:8765). Zero cloud traffic.",
   "permissions": [
     "contextMenus",

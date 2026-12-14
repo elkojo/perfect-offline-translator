@@ -12,7 +12,7 @@
   "hero_h1_grad": "السياق الكامل زي DeepL",
   "hero_h1_post": " — أوفلاين بالكامل.",
   "hero_lead": "على عكس برامج الترجمة الأوفلاين التقليدية اللي بترجم كلمة بكلمة بشكل آلي، Perfect Offline Translator بيشغّل نماذج ترجمة عصبية مخصصة ومفتوحة الأوزان على موبايلك أو كمبيوترك مباشرة. بيفهم التعبيرات، والنبرة، والمصطلحات التقنية، وملفات .odt/.docx بالكامل — حتى وإنت في وضع الطيران.",
-  "cta_download": "حمّل مجاناً (v1.5.1)",
+  "cta_download": "حمّل مجاناً (v1.5.2)",
   "cta_examples": "شوف أمثلة السياق",
   "cta_github": "الكود على GitHub",
   "stat1_val": "0 bytes",
@@ -148,7 +148,7 @@
   "foot_note": "مفتوح المصدر بترخيص MIT • مترجم ذكاء اصطناعي أوفلاين 100% بيفهم السياق",
   "foot_releases": "الإصدارات",
   "foot_donate": "⚡ ادعمنا",
-  "v12_badge": "جديد في v1.5.1",
+  "v12_badge": "جديد في v1.5.2",
   "v12_title": "🎨 3 ثيمات جديدة (Carbon / Snow / Cypherpunk)، OCR أوفلاين، قفل الشبكة و Ctrl+C+C",
   "v12_desc": "تصميم جديد بالكامل مع اختيار الثيم في أول تشغيل (Carbon و Snow و Neon Cypherpunk)، إعدادات فيها قفل الشبكة أوفلاين، OCR أوفلاين 100% بـ Tesseract 5 لملفات PDF المتصورة والصور، نافذة عائمة «Perfect Translate» على أندرويد، إضافة للمتصفح و Ctrl+C+C زي DeepL على الكمبيوتر.",
   "v12_b1": "🎨 تصميم جديد، 3 ثيمات وقفل الشبكة: Carbon أسود OLED، Snow أبيض صافي و Neon Cypherpunk مع اختيار في البداية وقفل شبكة بضغطة واحدة",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Copy"
+  "copy_cmd_btn": "Copy",
+  "dl_win_portable": "Portable ZIP (Unzip & Run)"
 }

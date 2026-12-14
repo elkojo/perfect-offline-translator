@@ -67,6 +67,7 @@ class ModelManager(private val context: Context) {
         val low = filename.lowercase()
         return when {
             low.endsWith(".litertlm") || low.endsWith(".task") -> when {
+                low.contains("translategemma") -> "litert_translategemma"
                 low.contains("hy-mt") || low.contains("hymt") || low.contains("hunyuan") -> "litert_hymt3"
                 low.contains("google_tensor") || low.contains("tensor_g") || low.contains("_npu") -> "litert_npu"
                 low.contains("-gpu") || low.contains("_gpu") -> "litert_gpu"

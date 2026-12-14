@@ -12,7 +12,7 @@
   "hero_h1_grad": "todo el contexto como DeepL",
   "hero_h1_post": " — totalmente sin conexión.",
   "hero_lead": "A diferencia de los traductores sin conexión convencionales que traducen mecánicamente palabra por palabra, Perfect Offline Translator ejecuta modelos neuronales dedicados de pesos abiertos directamente en tu celular o computadora. Modismos, tono, jerga técnica y documentos completos .odt y .docx, incluso en Modo avión.",
-  "cta_download": "Descargar gratis (v1.5.1)",
+  "cta_download": "Descargar gratis (v1.5.2)",
   "cta_examples": "Ver ejemplos de contexto",
   "cta_github": "Código en GitHub",
   "stat1_val": "0 bytes",
@@ -148,7 +148,7 @@
   "foot_note": "Código abierto MIT • Traductor de IA contextual 100% sin conexión",
   "foot_releases": "Lanzamientos",
   "foot_donate": "⚡ Donar",
-  "v12_badge": "NUEVO EN v1.5.1",
+  "v12_badge": "NUEVO EN v1.5.2",
   "v12_title": "🎨 3 nuevos temas (Carbon / Snow / Cypherpunk), OCR offline, Bloqueo de red y Ctrl+C+C",
   "v12_desc": "Rediseño visual completo con selector de tema al primer inicio (Carbon, Snow, Neon Cypherpunk), Ajustes con Bloqueo de Red Offline, OCR Tesseract 5 100 % sin internet para PDF escaneados y fotos, ventana flotante «Perfect Translate» en Android, extensión para navegador y Ctrl+C+C estilo DeepL en PC.",
   "v12_b1": "🎨 Rediseño, 3 temas y Bloqueo en Ajustes: Carbon OLED negro, Snow blanco y Neon Cypherpunk con selector inicial, estado offline y bloqueo de red con 1 toque",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1,35 GB)",
   "am_auto_note": "✓ Al abrir la app por primera vez, Perfect Offline Translator detecta automáticamente tu Pixel, chip Tensor y RAM — y selecciona el modelo acelerado por hardware ideal para ti.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Copy"
+  "copy_cmd_btn": "Copy",
+  "dl_win_portable": "ZIP Portátil (Descomprimir y usar)"
 }

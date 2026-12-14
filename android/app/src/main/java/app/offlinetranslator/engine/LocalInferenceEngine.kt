@@ -163,7 +163,8 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
             File(ctx.cacheDir, "litert_cache").apply { mkdirs() }.absolutePath
         }
         val lowName = File(modelPath).name.lowercase()
-        val isHyMt = profile == "litert_hymt3" || lowName.contains("hy-mt") || lowName.contains("hymt")
+        val isTranslateGemma = profile == "litert_translategemma" || lowName.contains("translategemma")
+        val isHyMt = !isTranslateGemma && (profile == "litert_hymt3" || lowName.contains("hy-mt") || lowName.contains("hymt"))
         val wantsNpu = !isHyMt && (profile == "litert_npu" || lowName.contains("google_tensor") || lowName.contains("_npu"))
         val candidates: List<Pair<Backend, String>> = buildList {
             if (wantsNpu && nativeLibDir.isNotBlank()) {
@@ -181,14 +182,18 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                 val cfg = EngineConfig(
                     modelPath = modelPath,
                     backend = backend,
-                    maxNumTokens = if (isHyMt) 4096 else 2048,
+                    maxNumTokens = if (isHyMt || isTranslateGemma) 4096 else 2048,
                     cacheDir = cacheDir,
                 )
                 eng = Engine(cfg)
                 eng.initialize()
                 liteRtEngine = eng
                 loadedModelPath = modelPath
-                loadedProfile = if (isHyMt) "litert_hymt3" else profile
+                loadedProfile = when {
+                    isTranslateGemma -> "litert_translategemma"
+                    isHyMt -> "litert_hymt3"
+                    else -> profile
+                }
                 activeBackendLabel = label
                 Log.i(TAG, "LiteRT-LM ready on $label for ${File(modelPath).name}")
                 return true
@@ -334,6 +339,7 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
         finishChannel: () -> Boolean,
     ) {
         val startedAt = System.currentTimeMillis()
+        val isTranslateGemma = loadedProfile == "litert_translategemma"
         val isHyMt = loadedProfile == "litert_hymt3"
         val acc = StringBuilder()
         var chunkCount = 0
@@ -357,6 +363,7 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                         val cleaned = PromptBuilder.cleanOutput(acc.toString())
                         val estTokens = maxOf(chunkCount, (cleaned.length / 4).coerceAtLeast(1))
                         val tps = (estTokens * 1000.0) / dur
+                        Log.i(TAG, "LiteRT-LM done ($activeBackendLabel, $loadedProfile): ${cleaned.length} chars in ${dur}ms (~${"%.1f".format(tps)} tok/s)")
                         emitEvent(StreamEvent.Done(cleaned, dur, tps))
                     }
                     latch.countDown()
@@ -370,7 +377,25 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                 }
             }
 
-            if (isHyMt) {
+            if (isTranslateGemma) {
+                // Dedicated Google TranslateGemma (.litertlm): canonical user-only turn wrapped by
+                // bundled Gemma 3 prompt_templates (<start_of_turn>user\n ... <end_of_turn>\n<start_of_turn>model\n),
+                // near-greedy decoding (temp=0.05), no system instruction / thinkingConfig.
+                val usrPrompt = PromptBuilder.buildTranslateGemmaUserBody(promptReq)
+                val convConfig = ConversationConfig(
+                    samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 0.05),
+                    maxOutputToken = 1024,
+                )
+                eng.createConversation(convConfig).use { conv ->
+                    activeLiteRtConversation = conv
+                    try {
+                        conv.sendMessageAsync(usrPrompt, callback)
+                        latch.await()
+                    } finally {
+                        activeLiteRtConversation = null
+                    }
+                }
+            } else if (isHyMt) {
                 // Dedicated Hy-MT3 int8: single user turn per conversation, greedy top_k=1 (54.30 chrF++ verified on Pixel GPU),
                 // no extraContext / thinkingConfig (avoids empty-preface template bug).
                 val usrPrompt = buildHyMtLiteRtUserPrompt(promptReq)
@@ -426,6 +451,22 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
             if (loadedModelPath == null) error("No on-device model is loaded.")
             val lrt = liteRtEngine
             if (lrt != null) {
+                // Strip ChatML markers when a raw prompt was formatted for llama.cpp GGUF models
+                val cleanPrompt = stripChatMlForLiteRt(prompt)
+                if (loadedProfile == "litert_translategemma") {
+                    val convConfig = ConversationConfig(
+                        samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 0.05),
+                        maxOutputToken = 1024,
+                    )
+                    return@withContext lrt.createConversation(convConfig).use { conv ->
+                        activeLiteRtConversation = conv
+                        try {
+                            PromptBuilder.cleanOutput(conv.sendMessage(cleanPrompt).toString())
+                        } finally {
+                            activeLiteRtConversation = null
+                        }
+                    }
+                }
                 if (loadedProfile == "litert_hymt3") {
                     val convConfig = ConversationConfig(
                         samplerConfig = SamplerConfig(topK = 1, topP = 0.6, temperature = 0.05),
@@ -434,7 +475,7 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                     return@withContext lrt.createConversation(convConfig).use { conv ->
                         activeLiteRtConversation = conv
                         try {
-                            PromptBuilder.cleanOutput(conv.sendMessage(prompt).toString())
+                            PromptBuilder.cleanOutput(conv.sendMessage(cleanPrompt).toString())
                         } finally {
                             activeLiteRtConversation = null
                         }
@@ -452,7 +493,7 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                     try {
                         PromptBuilder.cleanOutput(
                             conv.sendMessage(
-                                prompt,
+                                cleanPrompt,
                                 extraContext = noThinkCtx,
                                 thinkingConfig = ThinkingConfig(enableThinking = false),
                             ).toString()
@@ -595,6 +636,16 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
 
     companion object {
         private const val TAG = "LocalInferenceEngine"
+
+        internal fun stripChatMlForLiteRt(prompt: String): String {
+            if (!prompt.contains("<|im_start|>")) return prompt
+            return prompt
+                .replace("<|im_start|>system\n", "")
+                .replace("<|im_start|>user\n", "\n")
+                .replace(Regex("<\\|im_start\\|>assistant.*$", setOf(RegexOption.DOT_MATCHES_ALL)), "")
+                .replace("<|im_end|>", "")
+                .trim()
+        }
 
         /**
          * Privacy guardrail: LAN offload only allows private RFC1918 / loopback / Tailscale CGNAT / .local hosts.

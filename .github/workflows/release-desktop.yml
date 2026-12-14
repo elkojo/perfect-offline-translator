@@ -44,7 +44,12 @@ jobs:
       - name: Build standalone binary
         shell: bash
         run: |
+          ICON_ARGS=()
+          if [ "${{ runner.os }}" = "Windows" ] && [ -f "assets/icon.ico" ]; then
+            ICON_ARGS=(--icon "assets/icon.ico")
+          fi
           pyinstaller --noconfirm --clean --onefile \
+            "${ICON_ARGS[@]}" \
             --name "${{ matrix.artifact }}" \
             --add-data "static${{ matrix.sep }}static" \
             run_desktop.py
@@ -54,6 +59,41 @@ jobs:
         run: |
           BIN="$(ls dist/${{ matrix.artifact }}* | head -n 1)"
           "$BIN" --smoke-test
+
+      - name: Build Windows Portable ZIP (unzip & run, zero install)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pyinstaller --noconfirm --clean --onedir `
+            --icon "assets/icon.ico" `
+            --name "PerfectOfflineTranslator" `
+            --add-data "static;static" `
+            run_desktop.py
+
+          $stage = "dist/Perfect-Offline-Translator-Portable"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          Move-Item "dist/PerfectOfflineTranslator" $stage
+
+          Set-Content -Path "$stage/portable.txt" -Value "Perfect Offline Translator Portable Mode - keeps data\ and models\ inside this folder." -Encoding UTF8
+          Copy-Item "windows/Setup-Portable-Ollama.bat" "$stage/Setup-Portable-Ollama.bat"
+          Copy-Item "windows/README-PORTABLE.txt" "$stage/README-PORTABLE.txt"
+          Copy-Item "LICENSE" "$stage/LICENSE"
+          Copy-Item -Recurse "browser-extension" "$stage/browser-extension"
+
+          # Verify portable binary starts cleanly in portable mode and writes to .\data\
+          & "$stage/PerfectOfflineTranslator.exe" --smoke-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$stage/data/offlinetranslator.db")) {
+            throw "Portable mode verification failed: expected $stage/data/offlinetranslator.db"
+          }
+          Remove-Item -Recurse -Force "$stage/data"
+
+          $zipPath = "dist/perfect-offline-translator-windows-x64-portable.zip"
+          if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+          Compress-Archive -Path $stage -DestinationPath $zipPath -CompressionLevel Optimal
+          Remove-Item -Recurse -Force $stage
+          Get-Item $zipPath | Select-Object Name, Length
 
       - name: Build Linux AppImage
         if: matrix.os == 'ubuntu-latest'

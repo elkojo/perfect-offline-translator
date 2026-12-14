@@ -120,7 +120,11 @@ object PromptBuilder {
         }
     }
 
-    private fun buildTranslateGemmaPrompt(req: PromptRequest): String {
+    /**
+     * Canonical Google TranslateGemma user-turn body (without `<start_of_turn>` turn tokens).
+     * Shared by both GGUF (wrapped explicitly below) and LiteRT-LM (wrapped by bundled `LlmMetadata`).
+     */
+    fun buildTranslateGemmaUserBody(req: PromptRequest): String {
         val srcName = translateGemmaLangName(req.sourceLang)
         val srcCode = translateGemmaLangCode(req.sourceLang)
         val tgtName = translateGemmaLangName(req.targetLang)
@@ -144,11 +148,7 @@ object PromptBuilder {
             }
         }
         val extraBlock = if (extra.isEmpty()) "" else " " + extra.joinToString(" ")
-        // Exact character-for-character Gemma 3 / TranslateGemma instruct turn format:
-        // llama_chat_apply_template cannot evaluate TranslateGemma's custom JSON Jinja template,
-        // so we emit the canonical <start_of_turn>user ... <end_of_turn>\n<start_of_turn>model\n wrapper directly.
         return buildString {
-            append("<start_of_turn>user\n")
             append("You are a professional $srcName ($srcCode) to $tgtName ($tgtCode) translator. ")
             append("Your goal is to accurately convey the meaning and nuances of the original $srcName text ")
             append("while adhering to $tgtName grammar, vocabulary, and cultural sensitivities.\n")
@@ -156,8 +156,14 @@ object PromptBuilder {
             append(extraBlock)
             append(" Please translate the following $srcName text into $tgtName:\n\n\n")
             append(req.text.trim())
-            append("<end_of_turn>\n<start_of_turn>model\n")
         }
+    }
+
+    private fun buildTranslateGemmaPrompt(req: PromptRequest): String {
+        // Exact character-for-character Gemma 3 / TranslateGemma instruct turn format:
+        // llama_chat_apply_template cannot evaluate TranslateGemma's custom JSON Jinja template,
+        // so we emit the canonical <start_of_turn>user ... <end_of_turn>\n<start_of_turn>model\n wrapper directly.
+        return "<start_of_turn>user\n${buildTranslateGemmaUserBody(req)}<end_of_turn>\n<start_of_turn>model\n"
     }
 
     private fun buildContextualPrompt(req: PromptRequest): String {

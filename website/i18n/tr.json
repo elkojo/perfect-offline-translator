@@ -12,7 +12,7 @@
   "hero_h1_grad": "DeepL gibi tüm bağlamı anlar",
   "hero_h1_post": " — tamamen çevrimdışı.",
   "hero_lead": "Mekanik olarak kelime kelime çeviren geleneksel çevrimdışı araçların aksine Perfect Offline Translator, özel açık ağırlıklı nöral çeviri modellerini doğrudan telefonunuzda veya bilgisayarınızda çalıştırır. Deyimler, ton, teknik terimler ve tüm .odt/.docx belgeler — Uçak Modu'nda bile.",
-  "cta_download": "Ücretsiz İndir (v1.5.1)",
+  "cta_download": "Ücretsiz İndir (v1.5.2)",
   "cta_examples": "Bağlam Örneklerini Gör",
   "cta_github": "GitHub'da Kaynak Kod",
   "stat1_val": "0 bayt",
@@ -148,7 +148,7 @@
   "foot_note": "MIT Açık Kaynak • %100 Çevrimdışı Bağlam Duyarlı Yapay Zekâ Çevirmeni",
   "foot_releases": "Sürümler",
   "foot_donate": "⚡ Bağış Yap",
-  "v12_badge": "v1.5.1 YENİLİKLERİ",
+  "v12_badge": "v1.5.2 YENİLİKLERİ",
   "v12_title": "🎨 3 yeni tema (Carbon / Snow / Cypherpunk), Çevrimdışı OCR, Ağ Kilidi ve Ctrl+C+C",
   "v12_desc": "İlk açılışta Tema Seçicili komple yeniden tasarım (Carbon, Snow, Neon Cypherpunk), Çevrimdışı Ağ Kilidi içeren Ayarlar, taranmış PDF ve fotoğraflar için %100 çevrimdışı Tesseract 5 OCR, yüzen Android 'Perfect Translate' penceresi, tarayıcı eklentisi ve masaüstünde DeepL tarzı Ctrl+C+C.",
   "v12_b1": "🎨 Yeniden Tasarım, 3 Tema ve Ağ Kilidi: OLED siyah Carbon, beyaz Snow ve Neon Cypherpunk ilk açılış seçicisi, çevrimdışı durum listesi ve tek dokunuşla ağ kilidi",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Copy"
+  "copy_cmd_btn": "Copy",
+  "dl_win_portable": "Portable ZIP (Unzip & Run)"
 }

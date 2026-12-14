@@ -47,6 +47,10 @@ data class DeviceBenchmarkReport(
     fun reasonFor(uiLang: String): String {
         if (uiLang == "sk") return reasonSk
         return when {
+            recommendedModel.profile == "litert_translategemma" ->
+                "Dedicated Google TranslateGemma 4B on LiteRT GPU (%s, %.1f GB RAM) → %s (55-language specialist + GPU acceleration).".format(
+                    socName, totalRamGb, recommendedModel.title
+                )
             recommendedModel.profile == "litert_hymt3" ->
                 "Dedicated 102-language translator on LiteRT GPU (%s, %.1f GB RAM) → %s (lossless int8 quality + 14–27 tok/s GPU speed).".format(
                     socName, totalRamGb, recommendedModel.title
@@ -141,6 +145,10 @@ object DeviceProfiler {
         val deviceModel = Build.MODEL.orEmpty()
         val model = LanguageCatalog.modelForTier(tier, socName, deviceModel, ramGb)
         val finalReason = when (model.profile) {
+            "litert_translategemma" ->
+                "Dedikovaný Google TranslateGemma 4B na LiteRT GPU (%s, %.1f GB RAM) → %s (55-jazykový špecialista + GPU akcelerácia).".format(
+                    socName, ramGb, model.title
+                )
             "litert_hymt3" ->
                 "Dedikovaný 102-jazykový prekladač s LiteRT GPU (%s, %.1f GB RAM) → %s (plná int8 kvalita + 14–27 tok/s na GPU; pre max. 55-jazykovú presnosť si môžete kedykoľvek zvoliť TranslateGemma 4B).".format(
                     socName, ramGb, model.title
@@ -157,6 +165,7 @@ object DeviceProfiler {
         }
         val freqPart = if (maxMhz > 0) " • max %.2f GHz".format(maxMhz / 1000.0) else ""
         val simdPart = when {
+            model.profile == "litert_translategemma" -> " • LiteRT GPU ✓"
             model.profile == "litert_hymt3" -> " • LiteRT GPU int8 ✓"
             model.profile == "litert_npu" -> " • Tensor NPU ✓"
             model.profile == "litert_gpu" -> " • LiteRT GPU ✓"

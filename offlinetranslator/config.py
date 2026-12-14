@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,14 +12,66 @@ BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)
 STATIC_DIR = BASE_DIR / "static"
 
 
-def _default_data_dir() -> Path:
-    if getattr(sys, "frozen", False):
-        if sys.platform == "win32":
-            return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "PerfectOfflineTranslator"
-        if sys.platform == "darwin":
+def detect_portable_root(
+    executable_path: str | Path | None = None,
+    *,
+    frozen: bool | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Path | None:
+    """Detect self-contained Portable mode (e.g. Windows unzip-and-run ZIP or USB drive).
+
+    Activated when:
+    - OFFLINETRANSLATOR_PORTABLE_DIR is explicitly set, OR
+    - running as a frozen executable with a `portable.txt` or `.portable` marker file
+      in the executable's directory, OR
+    - OFFLINETRANSLATOR_PORTABLE=1.
+    """
+    env_map = os.environ if env is None else env
+    explicit_dir = (env_map.get("OFFLINETRANSLATOR_PORTABLE_DIR") or "").strip()
+    if explicit_dir:
+        return Path(explicit_dir).expanduser().resolve()
+
+    is_frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    exe_path = Path(sys.executable if executable_path is None else executable_path).resolve()
+    exe_dir = exe_path.parent
+
+    if is_frozen:
+        if (exe_dir / "portable.txt").is_file() or (exe_dir / ".portable").is_file():
+            return exe_dir
+
+    if (env_map.get("OFFLINETRANSLATOR_PORTABLE") or "").strip() == "1":
+        return exe_dir if is_frozen else Path.cwd().resolve()
+
+    return None
+
+
+def resolve_default_data_dir(
+    *,
+    portable_root: Path | None = None,
+    frozen: bool | None = None,
+    platform_name: str | None = None,
+    env: Mapping[str, str] | None = None,
+) -> Path:
+    if portable_root is not None:
+        return portable_root / "data"
+    is_frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    plat = sys.platform if platform_name is None else platform_name
+    env_map = os.environ if env is None else env
+    if is_frozen:
+        if plat == "win32":
+            return Path(env_map.get("LOCALAPPDATA", Path.home())) / "PerfectOfflineTranslator"
+        if plat == "darwin":
             return Path.home() / "Library" / "Application Support" / "PerfectOfflineTranslator"
         return Path.home() / ".local" / "share" / "perfect-offline-translator"
     return Path(__file__).resolve().parent.parent / "data"
+
+
+PORTABLE_ROOT: Path | None = detect_portable_root()
+IS_PORTABLE: bool = PORTABLE_ROOT is not None
+
+
+def _default_data_dir() -> Path:
+    return resolve_default_data_dir(portable_root=PORTABLE_ROOT)
 
 
 DATA_DIR = Path(

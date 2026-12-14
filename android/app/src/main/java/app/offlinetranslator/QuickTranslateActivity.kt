@@ -191,6 +191,8 @@ private fun QuickTranslateOverlay(
                     val installed = AppRuntime.modelManager.listInstalledModels()
                     val savedPath = AppRuntime.prefs(context).getString("active_model_path", null)
                     val picked = installed.firstOrNull { it.path == savedPath }
+                        ?: installed.firstOrNull { it.profile == "translategemma" }
+                        ?: installed.firstOrNull { it.profile == "litert_translategemma" }
                         ?: installed.firstOrNull { it.isLiteRt }
                         ?: installed.firstOrNull()
                         ?: error("No offline model installed yet. Open Perfect Offline Translator to download one.")

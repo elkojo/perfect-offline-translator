@@ -13,12 +13,19 @@ import sys
 import threading
 import time
 import webbrowser
+from pathlib import Path
 from typing import Callable
 
 from werkzeug.serving import make_server
 
 from offlinetranslator import __app_name__, __version__
-from offlinetranslator.config import DATA_DIR, DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
+from offlinetranslator.config import (
+    DATA_DIR,
+    DEFAULT_SERVER_HOST,
+    DEFAULT_SERVER_PORT,
+    IS_PORTABLE,
+    PORTABLE_ROOT,
+)
 from offlinetranslator.hotkey_watcher import start_double_copy_watcher
 from offlinetranslator.ollama_client import OllamaClient, OllamaConnectionError
 from offlinetranslator.server import create_app
@@ -204,30 +211,79 @@ def _start_first_run_bootstrap(stop_event: threading.Event) -> None:
     threading.Thread(target=_worker, daemon=True).start()
 
 
-def _ensure_ollama_running() -> None:
+def _find_portable_ollama_binary(portable_root: Path | None = None) -> Path | None:
+    root = PORTABLE_ROOT if portable_root is None else portable_root
+    if root is None:
+        return None
+    for candidate in (
+        root / "ollama" / "ollama.exe",
+        root / "ollama.exe",
+        root / "ollama" / "ollama",
+        root / "ollama",
+    ):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _find_system_ollama_binary() -> str | None:
+    found = shutil.which("ollama")
+    if found:
+        return found
+    if platform.system() == "Windows":
+        for base in (
+            os.environ.get("LOCALAPPDATA", ""),
+            os.environ.get("PROGRAMFILES", r"C:\Program Files"),
+        ):
+            if not base:
+                continue
+            cand = Path(base) / "Programs" / "Ollama" / "ollama.exe"
+            if cand.is_file():
+                return str(cand)
+            cand2 = Path(base) / "Ollama" / "ollama.exe"
+            if cand2.is_file():
+                return str(cand2)
+    return None
+
+
+def _ensure_ollama_running(portable_root: Path | None = None) -> subprocess.Popen | None:
+    """Ensure local Ollama is running; returns Popen handle only when launching portable Ollama."""
     client = OllamaClient()
     if client.health().get("online"):
-        return
-    ollama_bin = shutil.which("ollama")
+        return None
+
+    root = PORTABLE_ROOT if portable_root is None else portable_root
+    portable_bin = _find_portable_ollama_binary(root)
+    ollama_bin = str(portable_bin) if portable_bin is not None else _find_system_ollama_binary()
     if not ollama_bin:
-        return
+        return None
+
     try:
+        env = os.environ.copy()
+        if portable_bin is not None and root is not None:
+            models_dir = root / "models"
+            models_dir.mkdir(parents=True, exist_ok=True)
+            env.setdefault("OLLAMA_HOST", "127.0.0.1:11434")
+            env.setdefault("OLLAMA_MODELS", str(models_dir))
+
         kwargs: dict = {
             "stdout": subprocess.DEVNULL,
             "stderr": subprocess.DEVNULL,
             "stdin": subprocess.DEVNULL,
+            "env": env,
         }
         if platform.system() == "Windows":
             kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         else:
             kwargs["start_new_session"] = True
-        subprocess.Popen([ollama_bin, "serve"], **kwargs)
+        proc = subprocess.Popen([ollama_bin, "serve"], **kwargs)
         for _ in range(15):
             time.sleep(0.3)
             if client.health().get("online"):
-                return
+                return proc if portable_bin is not None else None
+        return proc if portable_bin is not None else None
     except OSError:
-        pass
+        return None
 
 
 def _open_app_window(url: str) -> None:
@@ -292,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
     auto_exit = "--no-auto-exit" not in args
     auto_bootstrap = "--no-auto-bootstrap" not in args
     enable_hotkey = "--no-hotkey" not in args
-    _ensure_ollama_running()
+    managed_ollama = _ensure_ollama_running()
     port = _find_free_port(DEFAULT_SERVER_PORT)
     url = f"http://{DEFAULT_SERVER_HOST}:{port}"
 
@@ -321,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"\n  {__app_name__} v{__version__} — 100% Offline Context-Aware Translator")
     print(f"  Running locally on {url} (zero cloud traffic)")
+    if IS_PORTABLE:
+        print(f"  Portable mode: data stored in {DATA_DIR}")
     print("  Website: https://offlinetranslator.app")
     if auto_exit:
         print("  Closes automatically when you close the app window (or press Ctrl+C).\n")
@@ -343,6 +401,15 @@ def main(argv: list[str] | None = None) -> int:
         if lifecycle is not None:
             lifecycle.stop()
         server.server_close()
+        if managed_ollama is not None and managed_ollama.poll() is None:
+            try:
+                managed_ollama.terminate()
+                managed_ollama.wait(timeout=3.0)
+            except Exception:
+                try:
+                    managed_ollama.kill()
+                except Exception:
+                    pass
     return 0
 
 

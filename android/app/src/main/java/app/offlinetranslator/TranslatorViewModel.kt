@@ -421,15 +421,18 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         fun qualityRank(file: LocalGgufFile): Int {
             val low = file.name.lowercase()
             return when {
-                file.isLiteRt && (low.contains("hy-mt3") || low.contains("hy-mt")) -> 114
-                low.contains("translategemma-12b") -> 112
-                low.contains("translategemma-4b") && low.contains("q6") -> 110
-                file.isLiteRt && low.contains("gemma-4-e4b") -> 106
-                low.contains("translategemma-4b") && low.contains("q5") -> 104
-                low.contains("translategemma-4b") && low.contains("q4") -> 100
+                low.contains("translategemma-12b") -> 116
+                file.isLiteRt && low.contains("translategemma") &&
+                    (low.contains("int8") || low.contains("tensor") || low.contains("_npu")) -> 114
+                low.contains("translategemma-4b") && low.contains("q6") -> 112
+                low.contains("translategemma-4b") && low.contains("q5") -> 106
+                low.contains("translategemma-4b") && low.contains("q4") -> 102
+                file.isLiteRt && low.contains("translategemma") -> 98
                 low.contains("translategemma") -> 96
+                file.isLiteRt && (low.contains("hy-mt3") || low.contains("hy-mt")) -> 95
                 low.contains("hy-mt3") && low.contains("q6") -> 94
                 low.contains("hy-mt3") && low.contains("q4") -> 90
+                file.isLiteRt && low.contains("gemma-4-e4b") -> 86
                 file.isLiteRt && low.contains("gemma-4-e2b") -> 82
                 file.isLiteRt -> 80
                 low.contains("hy-mt3") -> 72

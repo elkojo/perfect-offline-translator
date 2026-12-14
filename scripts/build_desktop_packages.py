@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 
 COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
@@ -107,7 +107,13 @@ def build_windows() -> Path:
     archive = DIST / f"perfect-offline-translator-v{VERSION}-windows.zip"
     prefix = f"perfect-offline-translator-v{VERSION}-windows"
     files = _collect_common()
-    for rel in ["windows/PerfectOfflineTranslator.bat", "windows/install-windows.ps1", "windows/quick-translate-hotkey.ps1"]:
+    for rel in [
+        "windows/PerfectOfflineTranslator.bat",
+        "windows/install-windows.ps1",
+        "windows/quick-translate-hotkey.ps1",
+        "windows/Setup-Portable-Ollama.bat",
+        "windows/README-PORTABLE.txt",
+    ]:
         p = ROOT / rel
         if p.is_file():
             files.append((p, rel))

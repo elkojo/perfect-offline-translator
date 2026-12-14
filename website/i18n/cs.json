@@ -12,7 +12,7 @@
   "hero_h1_grad": "celému kontextu jako DeepL",
   "hero_h1_post": " — zcela offline.",
   "hero_lead": "Na rozdíl od běžných offline překladačů, které překládají mechanicky slovo po slovu, spouští Perfect Offline Translator specializované neuronové překladové modely s otevřenými váhami přímo ve vašem telefonu nebo počítači. Idiomy, tón, odborná terminologie i celé dokumenty .odt/.docx — dokonce i v režimu Letadlo.",
-  "cta_download": "Stáhnout zdarma (v1.5.1)",
+  "cta_download": "Stáhnout zdarma (v1.5.2)",
   "cta_examples": "Ukázky kontextu",
   "cta_github": "Zdrojový kód na GitHub",
   "stat1_val": "0 bajtů",
@@ -148,7 +148,7 @@
   "foot_note": "MIT Open Source • 100% offline kontextový AI překladač",
   "foot_releases": "Vydání",
   "foot_donate": "⚡ Podpořit",
-  "v12_badge": "NOVINKA VE v1.5.1",
+  "v12_badge": "NOVINKA VE v1.5.2",
   "v12_title": "🎨 3 nová témata (Carbon / Snow / Cypherpunk), Offline OCR, Network Lockdown a Ctrl+C+C",
   "v12_desc": "Kompletní vizuální redesign s výběrem motivu při prvním spuštění (Carbon, Snow, Neon Cypherpunk), nové Nastavení s Offline Network Lockdown, 100% offline Tesseract 5 OCR pro naskenovaná PDF a obrázky, plovoucí okno „Perfect Translate“ na Androidu, univerzální doplněk do prohlížeče a DeepL-styl Ctrl+C+C kdekoli na desktopu.",
   "v12_b1": "🎨 Redesign, 3 témata a Lockdown v Nastavení: Čistě černé Carbon, bílé Snow a Neon Cypherpunk s výběrem při prvním spuštění, stavem offline připravenosti a vypnutím sítě na 1 klik",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB – 1,35 GB)",
   "am_auto_note": "✓ Při prvním spuštění Perfect Offline Translator automaticky rozpozná váš model Pixelu, čip Tensor a RAM — a rovnou za vás vybere a stáhne optimální hardwarově akcelerovaný model.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Kopírovat"
+  "copy_cmd_btn": "Kopírovat",
+  "dl_win_portable": "Portable ZIP (jen rozbalit)"
 }

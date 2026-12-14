@@ -12,7 +12,7 @@
   "hero_h1_grad": "הקשר מלא כמו DeepL",
   "hero_h1_post": " — לגמרי אופליין.",
   "hero_lead": "בניגוד למתרגמי אופליין רגילים המתרגמים מכנית מילה-במילה, Perfect Offline Translator מריץ מודלי תרגום נוירליים ייעודיים בקוד פתוח ישירות על הטלפון או המחשב שלך. ניבים, טון דיבור, ז׳רגון טכני ומסמכי .odt/.docx שלמים — אפילו במצב טיסה.",
-  "cta_download": "הורדה בחינם (v1.5.1)",
+  "cta_download": "הורדה בחינם (v1.5.2)",
   "cta_examples": "צפה בדוגמאות הקשר",
   "cta_github": "קוד המקור ב-GitHub",
   "stat1_val": "0 בתים",
@@ -148,7 +148,7 @@
   "foot_note": "קוד פתוח MIT • מתרגם AI מודע-הקשר 100% אופליין",
   "foot_releases": "גרסאות ושחרורים",
   "foot_donate": "⚡ תרומה",
-  "v12_badge": "חדש בגרסה v1.5.1",
+  "v12_badge": "חדש בגרסה v1.5.2",
   "v12_title": "🎨 3 ערכות נושא חדשות (Carbon / Snow / Cypherpunk), OCR אופליין, נעילת רשת ו-Ctrl+C+C",
   "v12_desc": "עיצוב מחודש לחלוטין עם בחירת ערכת נושא בהפעלה ראשונה (Carbon, Snow, Neon Cypherpunk), מסך הגדרות עם נעילת רשת אופליין, OCR מקומי 100% עם Tesseract 5 לקובצי PDF סרוקים ותמונות, חלונית צפה «Perfect Translate» באנדרואיד, תוסף דפדפן ו-Ctrl+C+C בסגנון DeepL.",
   "v12_b1": "🎨 עיצוב מחודש, 3 ערכות נושא ונעילת רשת: Carbon שחור OLED, Snow לבן ו-Neon Cypherpunk עם בורר פתיחה, רשימת מוכנות אופליין וניתוק רשת בלחיצה",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Copy"
+  "copy_cmd_btn": "Copy",
+  "dl_win_portable": "Portable ZIP (Unzip & Run)"
 }

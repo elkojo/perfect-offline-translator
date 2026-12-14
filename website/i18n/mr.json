@@ -12,7 +12,7 @@
   "hero_h1_grad": "DeepL प्रमाणे संपूर्ण संदर्भ समजतो",
   "hero_h1_post": " — पूर्णपणे ऑफलाइन.",
   "hero_lead": "शब्दागणिक यांत्रिक भाषांतर करणाऱ्या पारंपरिक ऑफलाइन अनुवादकांप्रमाणे न राहता, Perfect Offline Translator थेट तुमच्या फोनवर किंवा संगणकावर समर्पित ओपन-वेट न्यूरल भाषांतर मॉडेल्स चालवतो. वाक्प्रचार, लहजा, तांत्रिक संज्ञा आणि संपूर्ण .odt/.docx दस्तऐवज — अगदी एअरप्लेन मोडमध्येही.",
-  "cta_download": "मोफत डाउनलोड करा (v1.5.1)",
+  "cta_download": "मोफत डाउनलोड करा (v1.5.2)",
   "cta_examples": "संदर्भाची उदाहरणे पहा",
   "cta_github": "GitHub वरील सोर्स कोड",
   "stat1_val": "० बाइट्स",
@@ -148,7 +148,7 @@
   "foot_note": "MIT ओपन सोर्स • १००% ऑफलाइन संदर्भ-जाणणारा AI अनुवादक",
   "foot_releases": "प्रकाशन (Releases)",
   "foot_donate": "⚡ देणगी द्या",
-  "v12_badge": "v1.5.1 मध्ये नवीन",
+  "v12_badge": "v1.5.2 मध्ये नवीन",
   "v12_title": "🎨 3 नवीन थीम्स (Carbon / Snow / Cypherpunk), ऑफलाइन OCR, नेटवर्क लॉकडाऊन आणि Ctrl+C+C",
   "v12_desc": "पहिल्या सुरुवातीला थीम निवडीसह संपूर्ण नवीन डिझाइन (Carbon, Snow, Neon Cypherpunk), ऑफलाइन नेटवर्क लॉकडाऊन सेटिंग्ज, स्कॅन केलेल्या PDF व फोटोंसाठी 100% ऑफलाइन Tesseract 5 OCR, Android फ्लोटिंग 'Perfect Translate', ब्राउझर एक्स्टेंशन आणि डेस्कटॉपवर DeepL सारखे Ctrl+C+C.",
   "v12_b1": "🎨 नवीन डिझाइन, 3 थीम्स आणि नेटवर्क लॉक: OLED काळा Carbon, पांढरा Snow व Neon Cypherpunk, ऑफलाइन यादी आणि 1-टॅप नेटवर्क लॉक",
@@ -200,5 +200,6 @@
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
-  "copy_cmd_btn": "Copy"
+  "copy_cmd_btn": "Copy",
+  "dl_win_portable": "Portable ZIP (Unzip & Run)"
 }

@@ -39,11 +39,11 @@ class LanguageCatalogAndSecurityTest {
             targetLang = LanguageCatalog.find("es-MX"),
             tone = LanguageCatalog.findTone("neutral"),
         )
+        val body = PromptBuilder.buildTranslateGemmaUserBody(req)
+        assertTrue(!body.contains("<start_of_turn>"))
+        assertTrue(body.startsWith("You are a professional English (en) to Spanish (es-MX) translator."))
         val prompt = PromptBuilder.buildOnDevicePrompt(req, "translategemma")
-        assertTrue(prompt.startsWith("<start_of_turn>user\n"))
-        assertTrue(prompt.contains("English (en)"))
-        assertTrue(prompt.contains("Spanish (es-MX)"))
-        assertTrue(prompt.endsWith("<end_of_turn>\n<start_of_turn>model\n"))
+        assertEquals("<start_of_turn>user\n$body<end_of_turn>\n<start_of_turn>model\n", prompt)
         assertEquals("Mohol som ťa milovať.", PromptBuilder.cleanOutput("Mohol som ťa milovať.<end_of_turn>"))
         assertEquals("sk", app.offlinetranslator.engine.LanguageDetector.detect("škaredo").code)
     }
@@ -214,5 +214,33 @@ class LanguageCatalogAndSecurityTest {
         // Generic low-quality Gemma 4 E2B/E4B chat models and Hy-MT3 LiteRT are not in the catalog
         assertTrue(LanguageCatalog.recommendedGgufs.none { it.id.startsWith("gemma4-") })
         assertTrue(LanguageCatalog.recommendedGgufs.none { it.id == "hy-mt3-1.8b-litert-gpu" })
+    }
+
+    @Test
+    fun liteRtTranslateGemmaPromptAndChatMlStripping() {
+        val req = PromptRequest(
+            text = "Check [[LL_TOKEN_0]] immediately.",
+            sourceLang = LanguageCatalog.find("en"),
+            targetLang = LanguageCatalog.find("zh-TW"),
+            tone = LanguageCatalog.findTone("formal"),
+            contextNote = "Security alert",
+            glossary = mapOf("alert" to "警報"),
+            hasPlaceholders = true,
+        )
+        val body = PromptBuilder.buildTranslateGemmaUserBody(req)
+        assertTrue(!body.contains("<start_of_turn>"))
+        assertTrue(body.contains("Chinese (zh-Hant)"))
+        assertTrue(body.contains("Security alert"))
+        assertTrue(body.contains("\"alert\" -> \"警報\""))
+        assertTrue(body.contains("[[LL_TOKEN_0]]"))
+
+        val rawAlt = PromptBuilder.buildAlternativesPrompt(
+            "Break a leg", "Zlom väz", LanguageCatalog.find("en"), LanguageCatalog.find("sk"), ""
+        )
+        val stripped = LocalInferenceEngine.stripChatMlForLiteRt(rawAlt)
+        assertTrue(!stripped.contains("<|im_start|>"))
+        assertTrue(!stripped.contains("<|im_end|>"))
+        assertTrue(!stripped.contains("<think>"))
+        assertTrue(stripped.contains("Break a leg"))
     }
 }

@@ -1703,6 +1703,7 @@ private fun ModelsTab(
             val alreadyInstalled = spec.filename in installedNames
             val isRecommendedForThisPhone = spec.id == autoId
             val formatBadge = when {
+                spec.profile == "litert_translategemma" -> "🏆 LiteRT GPU • Dedicated TranslateGemma"
                 spec.profile == "litert_hymt3" -> "🏆 LiteRT GPU • Dedicated MT (int8)"
                 spec.profile == "litert_npu" -> "🚀 LiteRT Tensor NPU (Draft Speed)"
                 spec.isLiteRt -> "⚡ LiteRT GPU"
