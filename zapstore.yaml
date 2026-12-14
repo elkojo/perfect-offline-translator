@@ -1,24 +1,18 @@
 repository: https://github.com/wilderko/perfect-offline-translator
 website: https://offlinetranslator.app
 name: Perfect Offline Translator
-summary: Context-aware offline AI translator — Google Tensor NPU & GPU (LiteRT-LM), Live Voice, Offline OCR & Floating Translate
+summary: Context-aware offline AI translator like DeepL — TranslateGemma 4B, Live Voice, Offline OCR & Floating Translate
 description: |
-  Perfect Offline Translator understands the full context, idioms, and tone of your text — just like DeepL or Google Translate — while running 100% offline, which is its biggest advantage. Zero cloud traffic, zero tracking, works even in Airplane Mode.
+  Perfect Offline Translator understands the full context, idioms, and tone of your text — just like DeepL or Google Translate — while running 100% offline, which is its biggest advantage. Zero cloud traffic, zero tracking, zero Google Play Services (GrapheneOS ready!), works even in Airplane Mode.
 
-  Powered by a dual 100% offline engine with ZERO Google Play Services (GrapheneOS ready!):
-  - 🚀 Google LiteRT-LM (Apache-2.0): hardware-accelerated Google Tensor G5/G6 EdgeTPU NPU & Android GPU (ML Drift) running official Gemma 4 E2B / E4B `.litertlm` models (up to 50 tok/s, <1 GB CPU RAM!)
-  - ⚡ llama.cpp ARMv9 NEON: dedicated GGUF models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, ultra-lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB, Qwen3.5)
-  - 🎙️ Bundled Sherpa-ONNX (ASR + VAD + TTS) & open-source Tesseract 5 offline OCR
+  Powered by dedicated on-device translation models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M for maximum 55-language accuracy, plus lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB for low-RAM devices) via bundled llama.cpp (ARMv9 NEON) & Apache-2.0 Google LiteRT-LM runtime (ready for local .litertlm models), Sherpa-ONNX (ASR + VAD + TTS), and open-source Tesseract 5 offline OCR.
 
-  Recommended Offline Models by Phone (auto-selected on first launch!):
-  - 🚀 Pixel 11 / 11 Pro / 11 Pro XL / 11 Pro Fold (Tensor G6): "Gemma 4 E2B — Google Tensor G6 NPU (LiteRT-LM)" — runs directly on hardware EdgeTPU NPU (<1 GB CPU RAM).
-  - 🚀 Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold / 10a (Tensor G5): "Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)" — runs directly on hardware EdgeTPU NPU (<1 GB CPU RAM, ultra-fast).
-  - ⚡ Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold (Tensor G4, 12–16 GB RAM) & Pixel 8 Pro (Tensor G3, 12–16 GB RAM): "Gemma 4 E4B — LiteRT GPU" (3.16 GB, flagship 4B-class quality on GPU).
-  - ⚡ Pixel 9a (Tensor G4, 8 GB), Pixel 8 / 8a (Tensor G3, 8 GB), Pixel 7 / 7 Pro / 7a / Fold / Tablet (Tensor G2), Pixel 6 / 6 Pro (Tensor G1, 8–12 GB) & Snapdragon / MediaTek / Exynos phones: "Gemma 4 E2B — LiteRT GPU" (2.23 GB, ~0.7 GB CPU RAM, up to 50 tok/s).
-  - 🪶 Pixel 6a (6 GB RAM), older 4 GB RAM phones, or dedicated GGUF specialist: "Tencent Hy-MT3 1.8B" (588 MB–1.35 GB, 102 languages) or "TranslateGemma 4B" (55 languages).
+  Recommended Offline Models (auto-selected on first launch):
+  - 🏆 Flagship phones (12–16 GB RAM, e.g. Pixel 8 Pro / 9 / 10 / 11 & flagship Snapdragon): TranslateGemma 4B (i1-Q6_K, 3.19 GB) — highest accuracy across all 55 languages.
+  - ⚡ Mid-range phones (8–12 GB RAM): TranslateGemma 4B (i1-Q4_K_M, 2.49 GB) — dedicated Google translation accuracy with lower RAM footprint.
+  - 🪶 Low-RAM / older phones (4–6 GB RAM): Tencent Hy-MT3 1.8B (588 MB–1.35 GB, 102 languages).
 
   Highlights:
-  - 🚀 Native Google Tensor G5/G6 NPU & GPU Acceleration (LiteRT-LM): unlocks Pixel's hardware EdgeTPU NPU & mobile GPUs for instant Gemma 4 translations with under 1 GB CPU RAM — 100% offline, zero Play Services
   - 🎨 Redesigned UI with 3 Signature Themes (Carbon OLED black/white, Snow white/black, and Neon Cypherpunk) + first-launch theme picker
   - ⚡ Floating Highlight-to-Translate Overlay: select text in Chrome, Brave, Firefox, or any Android app → tap "Perfect Translate" for an instant floating popup right over your browser (reuses the loaded offline model with 🔊 Listen & 📋 Copy)
   - 👁️ 100% Offline OCR for Scanned PDFs & Photos: automatically reads image-only / non-copyable PDFs (up to 150 MB) and .png/.jpg images via bundled open-source Tesseract 5 OCR across 55 languages

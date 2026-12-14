@@ -64,27 +64,29 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.5.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
-- **Dual offline engine bundled inside the APK (zero Google Play Services, GrapheneOS ready):** **Google LiteRT-LM** (Apache-2.0, Tensor G5/G6 EdgeTPU NPU & GPU ML Drift) + **`llama.cpp`** (ARMv9 NEON GGUF) + `Sherpa-ONNX` (ASR + VAD + TTS) + `Tesseract 5` OCR + `pdfbox-android`.
-- **Automatic Pixel / Tensor Model Selection on First Launch:**
-
-| Device / Generation | Tensor SoC | Typical RAM | Auto-Selected Best Offline Model |
-| :--- | :--- | :--- | :--- |
-| **Pixel 11 / 11 Pro / 11 Pro XL / 11 Pro Fold** | **Tensor G6** | 12–16 GB | **🚀 Gemma 4 E2B — Google Tensor G6 NPU (LiteRT-LM)** |
-| **Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold / 10a** | **Tensor G5** | 8–16 GB | **🚀 Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)** |
-| **Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold** & **Pixel 8 Pro** | **Tensor G4 / G3** | 12–16 GB | **⚡ Gemma 4 E4B — LiteRT GPU** *(flagship 4B GPU quality)* |
-| **Pixel 9a, Pixel 8 / 8a, Pixel 7 / 7 Pro / 7a / Fold / Tablet, Pixel 6 / 6 Pro** & **Snapdragon / MediaTek** | **Tensor G4 / G3 / G2 / G1** & others | 8–12 GB | **⚡ Gemma 4 E2B — LiteRT GPU** *(2.23 GB, ~0.7 GB CPU RAM, up to 50 tok/s)* |
-| **Pixel 6a (6 GB)** & older / 4 GB RAM phones | **Tensor G1** & others | 4–6 GB | **🪶 Tencent Hy-MT3 1.8B (GGUF)** *(588 MB–1.35 GB, 102 langs)* or **TranslateGemma 4B** |
-
+- Download `perfect-offline-translator-v1.5.1-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- **100% offline engine bundled inside the APK (zero Google Play Services, GrapheneOS ready):** `llama.cpp` (ARMv9 NEON GGUF) + Apache-2.0 **Google LiteRT-LM** runtime + `Sherpa-ONNX` (ASR + VAD + TTS) + `Tesseract 5` OCR + `pdfbox-android`.
+- **Quality-First Automatic Model Selection on First Launch:**
+  - **12–16 GB RAM Flagships**: **`TranslateGemma 4B (imatrix i1-Q6_K, 3.19 GB)`** — dedicated 55-language Google translator for maximum idiom & grammar accuracy.
+  - **8–12 GB RAM Phones**: **`TranslateGemma 4B (imatrix i1-Q4_K_M, 2.49 GB)`** — high accuracy with lower RAM footprint.
+  - **4–6 GB RAM / Older Phones**: **`Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)`** — ultra-light fallback.
 - **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
 
 ### Browser Extension (Chrome, Brave, Edge, Firefox)
-Download `perfect-offline-translator-browser-extension-v1.5.0.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
+Download `perfect-offline-translator-browser-extension-v1.5.1.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
 
-### Linux (Native GTK 4 + Web UI + CLI + Nix Flake)
+### Linux (1-Line CLI Installer, AppImage, GTK 4, Web UI & Nix Flake)
+**Easiest — 1-Line Installer (zero sudo, adds app menu launcher + CLI):**
 ```bash
-tar xzf perfect-offline-translator-v1.5.0-linux.tar.gz
-cd perfect-offline-translator-v1.5.0-linux
+curl -fsSL https://offlinetranslator.app/install.sh | bash
+```
+**Or Portable AppImage (download & double-click):**
+Download `Perfect_Offline_Translator-x86_64.AppImage` from GitHub Releases, make executable (`chmod +x Perfect_Offline_Translator-x86_64.AppImage`), and run!
+
+**Or from `.tar.gz` archive:**
+```bash
+tar xzf perfect-offline-translator-v1.5.1-linux.tar.gz
+cd perfect-offline-translator-v1.5.1-linux
 pip install -r requirements.txt
 ollama pull translategemma:12b
 ./linux/install-linux-app.sh
@@ -98,14 +100,14 @@ nix run github:wilderko/perfect-offline-translator#cli      # CLI
 
 ### macOS (Apple Silicon & Intel)
 ```bash
-unzip perfect-offline-translator-v1.5.0-macos.zip
-cd perfect-offline-translator-v1.5.0-macos
+unzip perfect-offline-translator-v1.5.1-macos.zip
+cd perfect-offline-translator-v1.5.1-macos
 ./macos/install-macos.sh
 ```
 Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
 
 ### Windows 10 / 11
-Unzip `perfect-offline-translator-v1.5.0-windows.zip` and run:
+Unzip `perfect-offline-translator-v1.5.1-windows.zip` and run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```

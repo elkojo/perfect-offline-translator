@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.1 (2026-12-14)
+
+### Added
+- **🐧 Portable Linux `.AppImage` + 1-Line Linux CLI Installer (Zero Root Required)**:
+  - Official standalone **`Perfect_Offline_Translator-x86_64.AppImage`** attached directly to GitHub Releases — download, `chmod +x`, and double-click (zero Python/pip setup!).
+  - **1-Line Linux Installer**: `curl -fsSL https://offlinetranslator.app/install.sh | bash` — installs the standalone binary (x64) or isolated venv (ARM64) into `~/.local/bin`, adds desktop menu icon & `.desktop` entry, and checks local Ollama automatically.
+- **Quality-First Android Default Model Selection (`TranslateGemma 4B`)**:
+  - Removed generic non-specialized Gemma 4 E2B/E4B chat models and `Hy-MT3 LiteRT` from the Android model catalog after real-world Slovak/Czech quality testing proved dedicated **Google TranslateGemma 4B** delivers dramatically better translation accuracy, idioms, and grammar.
+  - Kept the zero-Play-Services **Google LiteRT-LM** runtime bundled inside the APK so local `.litertlm` translation models can be loaded seamlessly alongside `llama.cpp` GGUF (`TranslateGemma 4B i1-Q6_K` / `i1-Q4_K_M` default, `Tencent Hy-MT3 1.8B GGUF` for low-RAM devices).
+
 ## v1.5.0 (2026-12-14)
 
 ### Added

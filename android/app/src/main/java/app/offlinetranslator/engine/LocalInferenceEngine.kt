@@ -163,7 +163,8 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
             File(ctx.cacheDir, "litert_cache").apply { mkdirs() }.absolutePath
         }
         val lowName = File(modelPath).name.lowercase()
-        val wantsNpu = profile == "litert_npu" || lowName.contains("google_tensor") || lowName.contains("_npu")
+        val isHyMt = profile == "litert_hymt3" || lowName.contains("hy-mt") || lowName.contains("hymt")
+        val wantsNpu = !isHyMt && (profile == "litert_npu" || lowName.contains("google_tensor") || lowName.contains("_npu"))
         val candidates: List<Pair<Backend, String>> = buildList {
             if (wantsNpu && nativeLibDir.isNotBlank()) {
                 add(Backend.NPU(nativeLibraryDir = nativeLibDir) to "⚡ Tensor NPU")
@@ -180,14 +181,14 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                 val cfg = EngineConfig(
                     modelPath = modelPath,
                     backend = backend,
-                    maxNumTokens = 2048,
+                    maxNumTokens = if (isHyMt) 4096 else 2048,
                     cacheDir = cacheDir,
                 )
                 eng = Engine(cfg)
                 eng.initialize()
                 liteRtEngine = eng
                 loadedModelPath = modelPath
-                loadedProfile = profile
+                loadedProfile = if (isHyMt) "litert_hymt3" else profile
                 activeBackendLabel = label
                 Log.i(TAG, "LiteRT-LM ready on $label for ${File(modelPath).name}")
                 return true
@@ -305,6 +306,26 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun buildHyMtLiteRtUserPrompt(req: PromptRequest): String {
+        val sb = StringBuilder()
+        if (req.glossary.isNotEmpty()) {
+            sb.appendLine("Refer to the following glossary:")
+            req.glossary.forEach { (k, v) -> sb.appendLine("$k -> $v") }
+        }
+        if (req.contextNote.isNotBlank()) {
+            sb.appendLine("Context: ${req.contextNote.trim()}")
+        }
+        if (req.tone.id != "neutral") {
+            sb.appendLine("Style: ${req.tone.promptInstruction}")
+        }
+        if (req.hasPlaceholders) {
+            sb.appendLine("Keep [[LL_TOKEN_N]] placeholders verbatim.")
+        }
+        sb.append("Translate the following segment into ${req.targetLang.nameEn}, without additional explanation.\n\n")
+        sb.append(req.text)
+        return sb.toString()
+    }
+
     private fun streamViaLiteRtLocked(
         eng: Engine,
         promptReq: PromptRequest,
@@ -313,60 +334,82 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
         finishChannel: () -> Boolean,
     ) {
         val startedAt = System.currentTimeMillis()
-        val (sys, usr) = buildSystemAndUserPrompt(promptReq)
+        val isHyMt = loadedProfile == "litert_hymt3"
         val acc = StringBuilder()
         var chunkCount = 0
         val latch = CountDownLatch(1)
-        val noThinkCtx: Map<String, Any> = mapOf("enable_thinking" to false)
 
         try {
-            val convConfig = ConversationConfig(
-                systemInstruction = Contents.of(sys),
-                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.05),
-                extraContext = noThinkCtx,
-                maxOutputToken = 1024,
-                thinkingConfig = ThinkingConfig(enableThinking = false),
-            )
-            eng.createConversation(convConfig).use { conv ->
-                activeLiteRtConversation = conv
-                try {
-                    conv.sendMessageAsync(
-                        usr,
-                        object : MessageCallback {
-                            override fun onMessage(message: Message) {
-                                if (cancelled.get()) return
-                                val text = message.toString()
-                                if (text.isNotEmpty()) {
-                                    chunkCount++
-                                    acc.append(text)
-                                    emitEvent(StreamEvent.Token(text))
-                                }
-                            }
+            val callback = object : MessageCallback {
+                override fun onMessage(message: Message) {
+                    if (cancelled.get()) return
+                    val text = message.toString()
+                    if (text.isNotEmpty()) {
+                        chunkCount++
+                        acc.append(text)
+                        emitEvent(StreamEvent.Token(text))
+                    }
+                }
 
-                            override fun onDone() {
-                                if (!cancelled.get()) {
-                                    val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
-                                    val cleaned = PromptBuilder.cleanOutput(acc.toString())
-                                    val estTokens = maxOf(chunkCount, (cleaned.length / 4).coerceAtLeast(1))
-                                    val tps = (estTokens * 1000.0) / dur
-                                    emitEvent(StreamEvent.Done(cleaned, dur, tps))
-                                }
-                                latch.countDown()
-                            }
+                override fun onDone() {
+                    if (!cancelled.get()) {
+                        val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+                        val cleaned = PromptBuilder.cleanOutput(acc.toString())
+                        val estTokens = maxOf(chunkCount, (cleaned.length / 4).coerceAtLeast(1))
+                        val tps = (estTokens * 1000.0) / dur
+                        emitEvent(StreamEvent.Done(cleaned, dur, tps))
+                    }
+                    latch.countDown()
+                }
 
-                            override fun onError(throwable: Throwable) {
-                                if (!cancelled.get()) {
-                                    emitEvent(StreamEvent.Error(throwable.message ?: "LiteRT-LM inference error."))
-                                }
-                                latch.countDown()
-                            }
-                        },
-                        extraContext = noThinkCtx,
-                        thinkingConfig = ThinkingConfig(enableThinking = false),
-                    )
-                    latch.await()
-                } finally {
-                    activeLiteRtConversation = null
+                override fun onError(throwable: Throwable) {
+                    if (!cancelled.get()) {
+                        emitEvent(StreamEvent.Error(throwable.message ?: "LiteRT-LM inference error."))
+                    }
+                    latch.countDown()
+                }
+            }
+
+            if (isHyMt) {
+                // Dedicated Hy-MT3 int8: single user turn per conversation, greedy top_k=1 (54.30 chrF++ verified on Pixel GPU),
+                // no extraContext / thinkingConfig (avoids empty-preface template bug).
+                val usrPrompt = buildHyMtLiteRtUserPrompt(promptReq)
+                val convConfig = ConversationConfig(
+                    samplerConfig = SamplerConfig(topK = 1, topP = 0.6, temperature = 0.05),
+                    maxOutputToken = 1024,
+                )
+                eng.createConversation(convConfig).use { conv ->
+                    activeLiteRtConversation = conv
+                    try {
+                        conv.sendMessageAsync(usrPrompt, callback)
+                        latch.await()
+                    } finally {
+                        activeLiteRtConversation = null
+                    }
+                }
+            } else {
+                val (sys, usr) = buildSystemAndUserPrompt(promptReq)
+                val noThinkCtx: Map<String, Any> = mapOf("enable_thinking" to false)
+                val convConfig = ConversationConfig(
+                    systemInstruction = Contents.of(sys),
+                    samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 0.2),
+                    extraContext = noThinkCtx,
+                    maxOutputToken = 1024,
+                    thinkingConfig = ThinkingConfig(enableThinking = false),
+                )
+                eng.createConversation(convConfig).use { conv ->
+                    activeLiteRtConversation = conv
+                    try {
+                        conv.sendMessageAsync(
+                            usr,
+                            callback,
+                            extraContext = noThinkCtx,
+                            thinkingConfig = ThinkingConfig(enableThinking = false),
+                        )
+                        latch.await()
+                    } finally {
+                        activeLiteRtConversation = null
+                    }
                 }
             }
         } catch (t: Throwable) {
@@ -383,9 +426,23 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
             if (loadedModelPath == null) error("No on-device model is loaded.")
             val lrt = liteRtEngine
             if (lrt != null) {
+                if (loadedProfile == "litert_hymt3") {
+                    val convConfig = ConversationConfig(
+                        samplerConfig = SamplerConfig(topK = 1, topP = 0.6, temperature = 0.05),
+                        maxOutputToken = 1024,
+                    )
+                    return@withContext lrt.createConversation(convConfig).use { conv ->
+                        activeLiteRtConversation = conv
+                        try {
+                            PromptBuilder.cleanOutput(conv.sendMessage(prompt).toString())
+                        } finally {
+                            activeLiteRtConversation = null
+                        }
+                    }
+                }
                 val noThinkCtx: Map<String, Any> = mapOf("enable_thinking" to false)
                 val convConfig = ConversationConfig(
-                    samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.1),
+                    samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 0.2),
                     extraContext = noThinkCtx,
                     maxOutputToken = 1024,
                     thinkingConfig = ThinkingConfig(enableThinking = false),

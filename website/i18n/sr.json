@@ -12,7 +12,7 @@
   "hero_h1_grad": "pun kontekst kao DeepL",
   "hero_h1_post": " — potpuno oflajn.",
   "hero_lead": "Za razliku od uobičajenih oflajn prevodilaca koji prevode mehanički reč po reč, Perfect Offline Translator pokreće namenske neuronske modele za prevođenje otvorenih težina direktno na vašem telefonu ili računaru. Idiomi, ton, stručna terminologija i čitavi .odt/.docx dokumenti — čak i u režimu rada u avionu.",
-  "cta_download": "Preuzmite besplatno (v1.5.0)",
+  "cta_download": "Preuzmite besplatno (v1.5.1)",
   "cta_examples": "Pogledajte primere konteksta",
   "cta_github": "Izvorni kod na GitHub-u",
   "stat1_val": "0 bajtova",
@@ -102,7 +102,7 @@
   "dl_apk_arm": "Preuzmi APK (ARM64 — preporučeno)",
   "dl_apk_uni": "Univerzalni APK",
   "dl_zapstore": "Zapstore stranica",
-  "linux_tag": "GTK 4 + Web + CLI",
+  "linux_tag": "AppImage • 1-Line CLI • Nix",
   "linux_li1": "Nativna GTK 4 aplikacija + novi Web UI (Carbon / Snow / Cypherpunk) + ugrađeni Ctrl+C+C + CLI",
   "linux_li2": "Podrazumevani lokalni model: TranslateGemma 12B (~8,1 GB) putem lokalne Ollama instance",
   "linux_li3": "Integracija sa desktop okruženjem jednom komandom (`linux/install-linux-app.sh`)",
@@ -148,7 +148,7 @@
   "foot_note": "MIT otvoreni kod • 100% oflajn AI prevodilac svestan konteksta",
   "foot_releases": "Izdanja",
   "foot_donate": "⚡ Donirajte",
-  "v12_badge": "NOVO U v1.5.0",
+  "v12_badge": "NOVO U v1.5.1",
   "v12_title": "🎨 3 nove teme (Carbon / Snow / Cypherpunk), Oflajn OCR, Zaključavanje mreže i Ctrl+C+C",
   "v12_desc": "Potpuni redizajn sa izborom teme pri prvom pokretanju (Carbon, Snow, Neon Cypherpunk), Podešavanja sa Oflajn zaključavanjem mreže, 100% oflajn Tesseract 5 OCR za skenirane PDF-ove i slike, plutajući Android prozor „Perfect Translate“, ekstenzija za pregledač i DeepL-stil Ctrl+C+C.",
   "v12_b1": "🎨 Redizajn, 3 teme i Zaključavanje mreže: OLED crna Carbon, bela Snow i Neon Cypherpunk sa izborom na startu, oflajn listom i blokadom mreže jednim dodirom",
@@ -198,5 +198,7 @@
   "am_t_g4pro": "⚡ Gemma 4 E4B — LiteRT GPU (4B flagship quality)",
   "am_t_g2e2b": "⚡ Gemma 4 E2B — LiteRT GPU (~0.7 GB RAM, up to 50 tok/s)",
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
-  "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you."
+  "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
+  "dl_linux_appimage": "Linux AppImage (x64)",
+  "copy_cmd_btn": "Copy"
 }

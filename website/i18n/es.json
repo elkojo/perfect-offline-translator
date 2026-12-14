@@ -12,7 +12,7 @@
   "hero_h1_grad": "todo el contexto como DeepL",
   "hero_h1_post": " — completamente sin conexión.",
   "hero_lead": "A diferencia de los traductores sin conexión convencionales que traducen mecánicamente palabra por palabra, Perfect Offline Translator ejecuta modelos neuronales dedicados de pesos abiertos directamente en tu móvil u ordenador. Modismos, tono, jerga técnica y documentos .odt/.docx completos — incluso en modo avión.",
-  "cta_download": "Descargar gratis (v1.5.0)",
+  "cta_download": "Descargar gratis (v1.5.1)",
   "cta_examples": "Ver ejemplos de contexto",
   "cta_github": "Código fuente en GitHub",
   "stat1_val": "0 bytes",
@@ -102,7 +102,7 @@
   "dl_apk_arm": "Descargar APK (ARM64 — Recomendado)",
   "dl_apk_uni": "APK universal",
   "dl_zapstore": "Ficha en Zapstore",
-  "linux_tag": "GTK 4 + Web + CLI",
+  "linux_tag": "AppImage • 1-Line CLI • Nix",
   "linux_li1": "App GTK 4 nativa + interfaz web rediseñada (Carbon / Snow / Cypherpunk) + Ctrl+C+C integrado + CLI",
   "linux_li2": "Modelo local predeterminado: TranslateGemma 12B (~8,1 GB) mediante Ollama local",
   "linux_li3": "Integración en el escritorio con 1 comando (`linux/install-linux-app.sh`)",
@@ -148,7 +148,7 @@
   "foot_note": "Código abierto MIT • Traductor de IA contextual 100 % sin conexión",
   "foot_releases": "Versiones",
   "foot_donate": "⚡ Donar",
-  "v12_badge": "NUEVO EN v1.5.0",
+  "v12_badge": "NUEVO EN v1.5.1",
   "v12_title": "🎨 3 nuevos temas (Carbon / Snow / Cypherpunk), OCR offline, Bloqueo de red y Ctrl+C+C",
   "v12_desc": "Rediseño visual completo con selector de tema en el primer inicio (Carbon, Snow, Neon Cypherpunk), Ajustes con Bloqueo de Red Offline, OCR Tesseract 5 100 % sin conexión para PDF escaneados y fotos, ventana flotante «Perfect Translate» en Android, extensión universal para navegador y Ctrl+C+C al estilo DeepL en escritorio.",
   "v12_b1": "🎨 Rediseño, 3 temas y Bloqueo en Ajustes: Carbon OLED negro, Snow blanco nítido y Neon Cypherpunk con selector inicial, lista offline y bloqueo de red con 1 toque",
@@ -198,5 +198,7 @@
   "am_t_g4pro": "⚡ Gemma 4 E4B — LiteRT GPU (máxima calidad 4B)",
   "am_t_g2e2b": "⚡ Gemma 4 E2B — LiteRT GPU (~0,7 GB RAM, hasta 50 tok/s)",
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1,35 GB)",
-  "am_auto_note": "✓ Al abrir la app por primera vez, Perfect Offline Translator detecta automáticamente tu Pixel, chip Tensor y RAM — y selecciona el modelo acelerado por hardware ideal para ti."
+  "am_auto_note": "✓ Al abrir la app por primera vez, Perfect Offline Translator detecta automáticamente tu Pixel, chip Tensor y RAM — y selecciona el modelo acelerado por hardware ideal para ti.",
+  "dl_linux_appimage": "Linux AppImage (x64)",
+  "copy_cmd_btn": "Copy"
 }

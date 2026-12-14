@@ -12,7 +12,7 @@
   "hero_h1_grad": "teljes szövegkörnyezetet, akár a DeepL",
   "hero_h1_post": " — teljesen offline.",
   "hero_lead": "A hagyományos, szóról szóra mechanikusan fordító offline programokkal ellentétben a Perfect Offline Translator dedikált, nyílt súlyozású neurális fordítómodelleket futtat közvetlenül a telefonodon vagy számítógépeden. Szólások, hangnem, szakzsargon és teljes .odt/.docx dokumentumok — akár repülőgép üzemmódban is.",
-  "cta_download": "Ingyenes letöltés (v1.5.0)",
+  "cta_download": "Ingyenes letöltés (v1.5.1)",
   "cta_examples": "Szövegkörnyezeti példák",
   "cta_github": "Forráskód a GitHub-on",
   "stat1_val": "0 bájt",
@@ -102,7 +102,7 @@
   "dl_apk_arm": "APK letöltése (ARM64 — Ajánlott)",
   "dl_apk_uni": "Univerzális APK",
   "dl_zapstore": "Zapstore adatlap",
-  "linux_tag": "GTK 4 + Web + CLI",
+  "linux_tag": "AppImage • 1-Line CLI • Nix",
   "linux_li1": "Natív GTK 4 app + megújult Web UI (Carbon / Snow / Cypherpunk) + beépített Ctrl+C+C + CLI",
   "linux_li2": "Alapértelmezett helyi modell: TranslateGemma 12B (~8,1 GB) helyi Ollama segítségével",
   "linux_li3": "1 parancsos asztali integráció (`linux/install-linux-app.sh`)",
@@ -148,7 +148,7 @@
   "foot_note": "MIT nyílt forráskód • 100% offline kontextusérzékeny AI-fordító",
   "foot_releases": "Kiadások",
   "foot_donate": "⚡ Támogatás",
-  "v12_badge": "ÚJDONSÁG A v1.5.0-BAN",
+  "v12_badge": "ÚJDONSÁG A v1.5.1-BAN",
   "v12_title": "🎨 3 új téma (Carbon / Snow / Cypherpunk), Offline OCR, Hálózati zár és Ctrl+C+C",
   "v12_desc": "Teljes dizájnmegújulás első indítású témaválasztóval (Carbon, Snow, Neon Cypherpunk), Beállítások Offline hálózati zárral, 100% offline Tesseract 5 OCR szkennelt PDF-ekhez és fotókhoz, lebegő Android „Perfect Translate” ablak, böngészőbővítmény és DeepL-szerű Ctrl+C+C asztali gépen.",
   "v12_b1": "🎨 Megújult UI, 3 téma és Hálózati zár: OLED fekete Carbon, hófehér Snow és Neon Cypherpunk első indítási választóval, offline listával és 1 kattintásos hálózati zárral",
@@ -198,5 +198,7 @@
   "am_t_g4pro": "⚡ Gemma 4 E4B — LiteRT GPU (csúcs 4B minőség)",
   "am_t_g2e2b": "⚡ Gemma 4 E2B — LiteRT GPU (~0,7 GB RAM, akár 50 tok/s)",
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1,35 GB)",
-  "am_auto_note": "✓ Első indításkor az alkalmazás automatikusan felismeri a Pixel modellt, a Tensor chipet és a RAM-ot — és kiválasztja az ideális gyorsított modellt."
+  "am_auto_note": "✓ Első indításkor az alkalmazás automatikusan felismeri a Pixel modellt, a Tensor chipet és a RAM-ot — és kiválasztja az ideális gyorsított modellt.",
+  "dl_linux_appimage": "Linux AppImage (x64)",
+  "copy_cmd_btn": "Copy"
 }

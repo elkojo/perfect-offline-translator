@@ -12,7 +12,7 @@
   "hero_h1_grad": "tout le contexte comme DeepL",
   "hero_h1_post": " — 100 % hors ligne.",
   "hero_lead": "Contrairement aux traducteurs hors ligne classiques qui traduisent mécaniquement mot à mot, Perfect Offline Translator exécute des modèles de traduction neuronale ouverts dédiés directement sur votre cellulaire ou votre ordinateur. Expressions, ton, jargon technique et documents .odt/.docx complets — même en mode Avion.",
-  "cta_download": "Télécharger gratuitement (v1.5.0)",
+  "cta_download": "Télécharger gratuitement (v1.5.1)",
   "cta_examples": "Voir les exemples de contexte",
   "cta_github": "Code source sur GitHub",
   "stat1_val": "0 octet",
@@ -102,7 +102,7 @@
   "dl_apk_arm": "Télécharger l'APK (ARM64 — Recommandé)",
   "dl_apk_uni": "APK universel",
   "dl_zapstore": "Fiche Zapstore",
-  "linux_tag": "GTK 4 + Web + CLI",
+  "linux_tag": "AppImage • 1-Line CLI • Nix",
   "linux_li1": "App GTK 4 native + interface web repensée (Carbon / Snow / Cypherpunk) + Ctrl+C+C intégré + CLI",
   "linux_li2": "Modèle local par défaut : TranslateGemma 12B (~8,1 Go) via Ollama local",
   "linux_li3": "Intégration au bureau en 1 commande (`linux/install-linux-app.sh`)",
@@ -148,7 +148,7 @@
   "foot_note": "Open Source MIT • Traducteur IA contextuel 100 % hors ligne",
   "foot_releases": "Versions",
   "foot_donate": "⚡ Faire un don",
-  "v12_badge": "NOUVEAU DANS v1.5.0",
+  "v12_badge": "NOUVEAU DANS v1.5.1",
   "v12_title": "🎨 3 nouveaux thèmes (Carbon / Snow / Cypherpunk), OCR hors ligne, Verrouillage réseau et Ctrl+C+C",
   "v12_desc": "Refonte complète avec sélecteur de thème au premier démarrage (Carbon, Snow, Neon Cypherpunk), Paramètres avec Verrouillage Réseau hors ligne, OCR Tesseract 5 100 % hors ligne pour PDF numérisés et photos, fenêtre flottante Android « Perfect Translate », extension universelle et Ctrl+C+C façon DeepL sur ordinateur.",
   "v12_b1": "🎨 Refonte, 3 thèmes et Verrouillage réseau : Carbon OLED noir, Snow blanc pur et Neon Cypherpunk avec choix initial, bilan hors ligne et coupure réseau en 1 clic",
@@ -198,5 +198,7 @@
   "am_t_g4pro": "⚡ Gemma 4 E4B — LiteRT GPU (qualité flagship 4B)",
   "am_t_g2e2b": "⚡ Gemma 4 E2B — LiteRT GPU (~0,7 Go RAM, jusqu’à 50 tok/s)",
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 Mo–1,35 Go)",
-  "am_auto_note": "✓ Au premier lancement, Perfect Offline Translator détecte automatiquement votre Pixel, sa puce Tensor et la RAM — et choisit pour vous le modèle accéléré optimal."
+  "am_auto_note": "✓ Au premier lancement, Perfect Offline Translator détecte automatiquement votre Pixel, sa puce Tensor et la RAM — et choisit pour vous le modèle accéléré optimal.",
+  "dl_linux_appimage": "Linux AppImage (x64)",
+  "copy_cmd_btn": "Copy"
 }

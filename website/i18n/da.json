@@ -12,7 +12,7 @@
   "hero_h1_grad": "hele konteksten som DeepL",
   "hero_h1_post": " — helt offline.",
   "hero_lead": "I modsætning til traditionelle offline-oversættere, der oversætter mekanisk ord for ord, kører Perfect Offline Translator dedikerede open-weight neurale oversættelsesmodeller direkte på din telefon eller computer. Idiomer, tone, fagsprog og hele .odt/.docx-dokumenter — selv i flytilstand.",
-  "cta_download": "Hent gratis (v1.5.0)",
+  "cta_download": "Hent gratis (v1.5.1)",
   "cta_examples": "Se konteksteksempler",
   "cta_github": "Kildekode på GitHub",
   "stat1_val": "0 bytes",
@@ -102,7 +102,7 @@
   "dl_apk_arm": "Hent APK (ARM64 — Anbefales)",
   "dl_apk_uni": "Universel APK",
   "dl_zapstore": "Side på Zapstore",
-  "linux_tag": "GTK 4 + Web + CLI",
+  "linux_tag": "AppImage • 1-Line CLI • Nix",
   "linux_li1": "Native GTK 4-app + nyt Web UI (Carbon / Snow / Cypherpunk) + indbygget Ctrl+C+C + CLI",
   "linux_li2": "Lokal standardmodel: TranslateGemma 12B (~8,1 GB) via lokal Ollama",
   "linux_li3": "Desktopintegration med 1 kommando (`linux/install-linux-app.sh`)",
@@ -148,7 +148,7 @@
   "foot_note": "MIT Open Source • 100 % offline kontekstbevidst AI-oversætter",
   "foot_releases": "Udgivelser",
   "foot_donate": "⚡ Donér",
-  "v12_badge": "NYT I v1.5.0",
+  "v12_badge": "NYT I v1.5.1",
   "v12_title": "🎨 3 nye temaer (Carbon / Snow / Cypherpunk), Offline OCR, Netværkslås & Ctrl+C+C",
   "v12_desc": "Fuldt redesign med temavælger ved første start (Carbon, Snow, Neon Cypherpunk), Indstillinger med Offline Netværkslås, 100 % offline Tesseract 5 OCR til scannede PDF'er og fotos, flydende Android-vindue 'Perfect Translate', browserudvidelse og DeepL-stil Ctrl+C+C på computeren.",
   "v12_b1": "🎨 Redesign, 3 temaer & Netværkslås: OLED-sort Carbon, ren Snow & Neon Cypherpunk med startvælger, offline-tjekliste og netværksspærring med 1 tryk",
@@ -198,5 +198,7 @@
   "am_t_g4pro": "⚡ Gemma 4 E4B — LiteRT GPU (4B flagship quality)",
   "am_t_g2e2b": "⚡ Gemma 4 E2B — LiteRT GPU (~0.7 GB RAM, up to 50 tok/s)",
   "am_t_lite": "🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)",
-  "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you."
+  "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
+  "dl_linux_appimage": "Linux AppImage (x64)",
+  "copy_cmd_btn": "Copy"
 }

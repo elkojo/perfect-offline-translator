@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 
 COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
@@ -42,7 +42,7 @@ def build_linux() -> Path:
     archive = DIST / f"perfect-offline-translator-v{VERSION}-linux.tar.gz"
     prefix = f"perfect-offline-translator-v{VERSION}-linux"
     files = _collect_common()
-    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/offlinetranslator-desktop", "linux/offlinetranslator.svg", "linux/quick-translate-selection.sh"]:
+    for rel in ["run.sh", "translate", "linux/install.sh", "linux/install-linux-app.sh", "linux/offlinetranslator-desktop", "linux/offlinetranslator.svg", "linux/quick-translate-selection.sh"]:
         p = ROOT / rel
         if p.is_file():
             files.append((p, rel))
