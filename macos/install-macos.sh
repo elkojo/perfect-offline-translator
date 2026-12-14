@@ -23,7 +23,7 @@ cp "$SCRIPT_DIR/Perfect Offline Translator.app/Contents/Info.plist" "$APP_DEST/C
 cp "$SCRIPT_DIR/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator" "$APP_DEST/Contents/MacOS/PerfectOfflineTranslator"
 chmod +x "$APP_DEST/Contents/MacOS/PerfectOfflineTranslator"
 
-cp -R "$PROJECT_DIR/lingualocal" "$APP_DEST/Contents/Resources/app/"
+cp -R "$PROJECT_DIR/offlinetranslator" "$APP_DEST/Contents/Resources/app/"
 cp -R "$PROJECT_DIR/static" "$APP_DEST/Contents/Resources/app/"
 cp "$PROJECT_DIR/requirements.txt" "$APP_DEST/Contents/Resources/app/"
 

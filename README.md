@@ -64,17 +64,17 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.4.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- Download `perfect-offline-translator-v1.4.1-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
 - `llama.cpp`, `Sherpa-ONNX` (ASR + VAD + TTS), `Tesseract 5` OCR, and `pdfbox-android` are all bundled directly inside the APK — no external backend or Google Play Services required.
 - **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
 
 ### Browser Extension (Chrome, Brave, Edge, Firefox)
-Download `perfect-offline-translator-browser-extension-v1.4.0.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
+Download `perfect-offline-translator-browser-extension-v1.4.1.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
 
 ### Linux (Native GTK 4 + Web UI + CLI + Nix Flake)
 ```bash
-tar xzf perfect-offline-translator-v1.4.0-linux.tar.gz
-cd perfect-offline-translator-v1.4.0-linux
+tar xzf perfect-offline-translator-v1.4.1-linux.tar.gz
+cd perfect-offline-translator-v1.4.1-linux
 pip install -r requirements.txt
 ollama pull translategemma:12b
 ./linux/install-linux-app.sh
@@ -88,14 +88,14 @@ nix run github:wilderko/perfect-offline-translator#cli      # CLI
 
 ### macOS (Apple Silicon & Intel)
 ```bash
-unzip perfect-offline-translator-v1.4.0-macos.zip
-cd perfect-offline-translator-v1.4.0-macos
+unzip perfect-offline-translator-v1.4.1-macos.zip
+cd perfect-offline-translator-v1.4.1-macos
 ./macos/install-macos.sh
 ```
 Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
 
 ### Windows 10 / 11
-Unzip `perfect-offline-translator-v1.4.0-windows.zip` and run:
+Unzip `perfect-offline-translator-v1.4.1-windows.zip` and run:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```

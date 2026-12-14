@@ -9,9 +9,9 @@ import unittest
 import wave
 from pathlib import Path
 
-from lingualocal.server import create_app
-from lingualocal.storage import LocalStorage
-from lingualocal.tts import (
+from offlinetranslator.server import create_app
+from offlinetranslator.storage import LocalStorage
+from offlinetranslator.tts import (
     TTS_VOICES,
     OfflineTtsManager,
     _float_samples_to_wav_bytes,

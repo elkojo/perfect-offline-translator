@@ -4,7 +4,7 @@
 # highlights ANY text in ANY browser/PDF/editor -> pops up instant 100% offline translation!
 set -euo pipefail
 
-SERVER_URL="${LINGUALOCAL_URL:-http://127.0.0.1:8765}"
+SERVER_URL="${OFFLINETRANSLATOR_URL:-http://127.0.0.1:8765}"
 
 TEXT=""
 if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-paste >/dev/null 2>&1; then
@@ -22,6 +22,6 @@ fi
 
 python3 -c '
 import sys, urllib.parse
-from lingualocal.hotkey_watcher import open_quick_popup
+from offlinetranslator.hotkey_watcher import open_quick_popup
 open_quick_popup(sys.argv[1], sys.argv[2])
 ' "$TEXT" "$SERVER_URL"

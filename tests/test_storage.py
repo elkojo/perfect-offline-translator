@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lingualocal.storage import LocalStorage
+from offlinetranslator.storage import LocalStorage
 
 
 class TestLocalStorage(unittest.TestCase):
@@ -25,10 +25,10 @@ class TestLocalStorage(unittest.TestCase):
 
     def test_glossary_crud_and_csv(self):
         self.store.upsert_glossary("en", "sk", "deployment", "nasadenie", "IT")
-        self.store.upsert_glossary("*", "*", "LinguaLocal", "LinguaLocal", "Brand")
+        self.store.upsert_glossary("*", "*", "OfflineTranslator", "OfflineTranslator", "Brand")
         active = self.store.get_active_glossary_map("en", "sk")
         self.assertEqual(active["deployment"], "nasadenie")
-        self.assertEqual(active["LinguaLocal"], "LinguaLocal")
+        self.assertEqual(active["OfflineTranslator"], "OfflineTranslator")
 
         csv_in = "source_term,target_term,note\nbranch,vetva,Git\ncommit,revízia,Git\n"
         imported = self.store.import_glossary_csv(csv_in, "en", "sk")
@@ -56,6 +56,19 @@ class TestLocalStorage(unittest.TestCase):
         # Clear non-favorites keeps favorite
         self.store.clear_history(keep_favorites=True)
         self.assertEqual(len(self.store.list_history()), 1)
+
+    def test_legacy_db_automatic_migration(self):
+        legacy_path = Path(self.tmp.name) / "lingualocal.db"
+        legacy_store = LocalStorage(legacy_path)
+        legacy_store.upsert_glossary("en", "sk", "migrated_term", "migrovaný_pojem", "v1.4.0")
+        self.assertTrue(legacy_path.exists())
+
+        new_path = Path(self.tmp.name) / "offlinetranslator.db"
+        migrated_store = LocalStorage(new_path)
+        self.assertTrue(new_path.exists())
+        self.assertFalse(legacy_path.exists())
+        active = migrated_store.get_active_glossary_map("en", "sk")
+        self.assertEqual(active.get("migrated_term"), "migrovaný_pojem")
 
 
 if __name__ == "__main__":

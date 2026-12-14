@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-exec python3 -m lingualocal.cli --serve "$@"
+exec python3 -m offlinetranslator.cli --serve "$@"

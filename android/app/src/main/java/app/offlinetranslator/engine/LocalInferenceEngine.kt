@@ -1,0 +1,361 @@
+package app.offlinetranslator.engine
+
+import com.llamatik.core.platform.GenStream
+import com.llamatik.core.platform.LlamaBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
+import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+
+enum class EngineMode {
+    ON_DEVICE_GGUF,
+    PRIVATE_LAN_PC,
+}
+
+sealed class StreamEvent {
+    data class Token(val text: String) : StreamEvent()
+    data class Done(val fullText: String, val durationMs: Long, val tokensPerSec: Double) : StreamEvent()
+    data class Error(val message: String) : StreamEvent()
+}
+
+/**
+ * Dual offline/private inference backend:
+ * 1) 100% On-device llama.cpp GGUF via Llamatik (works in Airplane Mode)
+ * 2) Optional Private LAN offload to your Linux PC running Perfect Offline Translator + local Ollama
+ */
+class LocalInferenceEngine {
+    // llama.cpp / Llamatik shares a single native llama_context; serialize every native call
+    // so Live Translation, QuickTranslateActivity, and manual Translate never race in ggml/KV cache.
+    private val nativeLock = Any()
+    private val generationSeq = AtomicLong(0L)
+
+    @Volatile
+    private var loadedModelPath: String? = null
+
+    @Volatile
+    private var loadedProfile: String = "llm"
+
+    val currentLoadedPath: String? get() = loadedModelPath
+
+    suspend fun loadOnDeviceModel(modelPath: String, profile: String): Boolean =
+        withContext(Dispatchers.IO) {
+            if (loadedModelPath == modelPath) return@withContext true
+            generationSeq.incrementAndGet()
+            cancelGeneration()
+            synchronized(nativeLock) {
+                if (loadedModelPath == modelPath) return@synchronized true
+                try {
+                    if (loadedModelPath != null) {
+                        LlamaBridge.shutdown()
+                        loadedModelPath = null
+                    }
+                    // Tune llama.cpp for Android RAM budget & flagship ARMv9 cores:
+                    // contextLength=2048 + batchSize=256 cuts KV/scratch RAM in half to prevent Android lmkd kills!
+                    val cores = Runtime.getRuntime().availableProcessors()
+                    val perfThreads = (cores - 2).coerceIn(4, 6)
+                    try {
+                        // Official TranslateGemma / Gemma 3 decoding: near-greedy temperature, no repeat penalty
+                        // (repeatPenalty > 1.0 distorts Slavic/German inflection and short phrases).
+                        LlamaBridge.updateGenerateParams(
+                            0.05f,  // temperature
+                            768,    // maxTokens
+                            0.95f,  // topP
+                            64,     // topK
+                            1.0f,   // repeatPenalty
+                            2048,   // contextLength (lean KV cache for Android)
+                            perfThreads,
+                            true,   // useMmap
+                            true,   // flashAttention
+                            256,    // batchSize (low scratch RAM)
+                            0,      // gpuLayers (CPU ARMv9 NEON)
+                        )
+                    } catch (_: Throwable) {
+                    }
+                    val ok = LlamaBridge.initGenerateModel(modelPath)
+                    if (ok) {
+                        loadedModelPath = modelPath
+                        loadedProfile = profile
+                    }
+                    ok
+                } catch (t: Throwable) {
+                    loadedModelPath = null
+                    throw t
+                }
+            }
+        }
+
+    fun cancelGeneration() {
+        try {
+            LlamaBridge.nativeCancelGenerate()
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun unloadModel() {
+        generationSeq.incrementAndGet()
+        cancelGeneration()
+        synchronized(nativeLock) {
+            try {
+                if (loadedModelPath != null) {
+                    LlamaBridge.shutdown()
+                    loadedModelPath = null
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun streamOnDevice(promptReq: PromptRequest): Flow<StreamEvent> = callbackFlow {
+        if (loadedModelPath == null) {
+            trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
+            close()
+            return@callbackFlow
+        }
+
+        val mySeq = generationSeq.incrementAndGet()
+        val cancelled = AtomicBoolean(false)
+        // Signal any in-flight native generation to exit cleanly before we acquire nativeLock.
+        cancelGeneration()
+
+        val worker = Thread({
+            synchronized(nativeLock) {
+                if (cancelled.get() || generationSeq.get() != mySeq) {
+                    close()
+                    return@synchronized
+                }
+                if (loadedModelPath == null) {
+                    trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
+                    close()
+                    return@synchronized
+                }
+
+                val startedAt = System.currentTimeMillis()
+                val prompt = buildBestPrompt(promptReq, loadedProfile)
+                val acc = StringBuilder()
+                var tokenCount = 0
+
+                try {
+                    LlamaBridge.generateStream(
+                        prompt,
+                        object : GenStream {
+                            override fun onDelta(text: String) {
+                                if (!cancelled.get() && text.isNotEmpty()) {
+                                    tokenCount++
+                                    acc.append(text)
+                                    trySend(StreamEvent.Token(text))
+                                }
+                            }
+
+                            override fun onComplete() {
+                                if (!cancelled.get()) {
+                                    val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+                                    val tps = (tokenCount * 1000.0) / dur
+                                    val cleaned = PromptBuilder.cleanOutput(acc.toString())
+                                    trySend(StreamEvent.Done(cleaned, dur, tps))
+                                }
+                                close()
+                            }
+
+                            override fun onError(message: String) {
+                                if (!cancelled.get()) {
+                                    trySend(StreamEvent.Error(message.ifBlank { "Local inference error." }))
+                                }
+                                close()
+                            }
+                        }
+                    )
+                } catch (t: Throwable) {
+                    if (!cancelled.get()) {
+                        trySend(StreamEvent.Error(t.message ?: "On-device GGUF engine error."))
+                    }
+                    close()
+                }
+            }
+        }, "LlamaStream-$mySeq")
+        worker.start()
+
+        awaitClose {
+            cancelled.set(true)
+            cancelGeneration()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    suspend fun generateRawOnDevice(prompt: String): String = withContext(Dispatchers.IO) {
+        synchronized(nativeLock) {
+            if (loadedModelPath == null) error("No GGUF model is loaded.")
+            PromptBuilder.cleanOutput(LlamaBridge.generate(prompt))
+        }
+    }
+
+    /**
+     * Streams translation from your own Linux Perfect Offline Translator server
+     * strictly over private LAN / loopback / Tailscale VPN.
+     */
+    fun streamPrivateLanPc(
+        serverBaseUrl: String,
+        sourceText: String,
+        sourceLang: String,
+        targetLang: String,
+        toneId: String,
+        contextNote: String,
+        glossary: Map<String, String>,
+        preserveCode: Boolean,
+        modelName: String?,
+    ): Flow<StreamEvent> = flow {
+        NetworkGuard.assertNetworkAllowed("LAN PC connection")
+        val base = serverBaseUrl.trim().trimEnd('/')
+        assertPrivateLanUrl(base)
+
+        val startedAt = System.currentTimeMillis()
+        val conn = (URL("$base/api/translate/stream").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 8_000
+            readTimeout = 180_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        }
+
+        val body = JSONObject().apply {
+            put("text", sourceText)
+            put("source_lang", sourceLang)
+            put("target_lang", targetLang)
+            put("tone", toneId)
+            put("context_note", contextNote)
+            put("preserve_code", preserveCode)
+            put("use_saved_glossary", true)
+            if (glossary.isNotEmpty()) {
+                put("glossary", JSONObject(glossary))
+            }
+            if (!modelName.isNullOrBlank()) {
+                put("model", modelName)
+            }
+        }
+
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) {
+                val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
+                emit(StreamEvent.Error("LAN PC server error (${conn.responseCode}): $errBody"))
+                return@flow
+            }
+            val acc = StringBuilder()
+            var finalTps = 0.0
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val l = line ?: continue
+                    if (!l.startsWith("data: ")) continue
+                    val ev = JSONObject(l.removePrefix("data: "))
+                    when (ev.optString("type")) {
+                        "token" -> {
+                            val tok = ev.optString("text")
+                            acc.append(tok)
+                            emit(StreamEvent.Token(tok))
+                        }
+                        "done" -> {
+                            val res = ev.optJSONObject("result")
+                            val full = res?.optString("translated_text") ?: acc.toString()
+                            val dur = res?.optLong("duration_ms") ?: (System.currentTimeMillis() - startedAt)
+                            finalTps = res?.optDouble("tokens_per_sec") ?: 0.0
+                            emit(StreamEvent.Done(full, dur, finalTps))
+                            return@flow
+                        }
+                        "error" -> {
+                            emit(StreamEvent.Error(ev.optString("error", "LAN error")))
+                            return@flow
+                        }
+                    }
+                }
+            }
+            val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+            emit(StreamEvent.Done(acc.toString(), dur, finalTps))
+        } catch (t: Throwable) {
+            emit(StreamEvent.Error("Cannot connect to your local LAN server ($base): ${t.message}"))
+        } finally {
+            conn.disconnect()
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun buildBestPrompt(req: PromptRequest, profile: String): String {
+        if (profile == "translategemma" || profile == "hymt3") {
+            // Canonical native turn wrapper emitted directly (Gemma 3 / Hunyuan-Dense)
+            return PromptBuilder.buildOnDevicePrompt(req, profile)
+        }
+        return try {
+            val sys = buildString {
+                appendLine("You are an elite professional translator specializing in ${req.sourceLang.nameEn} -> ${req.targetLang.nameEn}.")
+                appendLine("Translate meaning, context, idioms, and tone naturally and faithfully without censoring or refusing.")
+                appendLine("Tone: ${req.tone.promptInstruction}")
+                appendLine("Output ONLY the final ${req.targetLang.nameEn} translation, zero commentary.")
+                if (req.hasPlaceholders) appendLine("Preserve [[LL_TOKEN_N]] tokens verbatim.")
+                if (req.contextNote.isNotBlank()) appendLine("Context: ${req.contextNote.trim()}")
+                if (req.glossary.isNotEmpty()) {
+                    appendLine("Glossary:")
+                    req.glossary.forEach { (k, v) -> appendLine("- $k => $v") }
+                }
+            }
+            val usr = "Translate the following ${req.sourceLang.nameEn} text into ${req.targetLang.nameEn}:\n\n${req.text}"
+            val templated = LlamaBridge.applyChatTemplate(listOf("system" to sys.trim(), "user" to usr), true)
+            val base = if (!templated.isNullOrBlank()) templated else PromptBuilder.buildOnDevicePrompt(req, "llm")
+            // Skip slow <think> chain-of-thought on Qwen3 / Qwen3.5 / Qwen4 for instant mobile translations
+            if (profile == "qwen_nothink" && !base.endsWith("</think>\n")) {
+                "$base<think>\n\n</think>\n"
+            } else {
+                base
+            }
+        } catch (_: Throwable) {
+            val fallback = PromptBuilder.buildOnDevicePrompt(req, "llm")
+            if (profile == "qwen_nothink") "$fallback<think>\n\n</think>\n" else fallback
+        }
+    }
+
+    companion object {
+        /**
+         * Privacy guardrail: LAN offload only allows private RFC1918 / loopback / Tailscale CGNAT / .local hosts.
+         */
+        fun assertPrivateLanUrl(urlStr: String) {
+            val uri = try {
+                URI(urlStr)
+            } catch (_: Throwable) {
+                error("Invalid local server URL.")
+            }
+            val scheme = uri.scheme?.lowercase()
+            if (scheme != "http" && scheme != "https") {
+                error("Only HTTP/HTTPS protocols are allowed for private LAN server.")
+            }
+            val host = uri.host?.lowercase()
+                ?: error("Invalid local server URL.")
+            if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local") || host.endsWith(".lan")) {
+                return
+            }
+            val addrs = try {
+                InetAddress.getAllByName(host)
+            } catch (_: Throwable) {
+                error("Invalid LAN host: $host")
+            }
+            if (addrs.isEmpty()) {
+                error("Invalid LAN host: $host")
+            }
+            val allPrivate = addrs.all { addr ->
+                val bytes = addr.address
+                addr.isLoopbackAddress || addr.isSiteLocalAddress || addr.isLinkLocalAddress ||
+                    (bytes.size == 4 && (bytes[0].toInt() and 0xFF) == 100 && (bytes[1].toInt() and 0xC0) == 64)
+            }
+            if (!allPrivate) {
+                error("Blocked for privacy: '$host' is not a private LAN address. Public cloud hosts are forbidden.")
+            }
+        }
+    }
+}

@@ -2,7 +2,7 @@
 # macOS System-Wide Highlight-to-Translate helper (for Automator Quick Action / Services menu or shortcut).
 # Receives highlighted text on stdin (or reads clipboard via pbpaste) and opens compact offline popup.
 set -euo pipefail
-SERVER_URL="${LINGUALOCAL_URL:-http://127.0.0.1:8765}"
+SERVER_URL="${OFFLINETRANSLATOR_URL:-http://127.0.0.1:8765}"
 TEXT=""
 if [ ! -t 0 ]; then
   TEXT="$(cat)"

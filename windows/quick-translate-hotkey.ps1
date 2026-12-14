@@ -4,4 +4,4 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = Split-Path -Parent $ScriptDir
 Set-Location $RootDir
-python -m lingualocal.hotkey_watcher
+python -m offlinetranslator.hotkey_watcher

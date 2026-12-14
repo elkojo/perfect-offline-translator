@@ -4,7 +4,7 @@ cd /d "%~dp0\.."
 
 set "DATA_DIR=%LOCALAPPDATA%\PerfectOfflineTranslator"
 set "VENV_DIR=%DATA_DIR%\venv"
-set "LINGUALOCAL_DATA_DIR=%DATA_DIR%"
+set "OFFLINETRANSLATOR_DATA_DIR=%DATA_DIR%"
 
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%"
 
@@ -22,4 +22,4 @@ if not exist "%VENV_DIR%\Scripts\python.exe" (
     "%VENV_DIR%\Scripts\pip.exe" install --quiet -r requirements.txt
 )
 
-"%VENV_DIR%\Scripts\python.exe" -m lingualocal.desktop_launcher
+"%VENV_DIR%\Scripts\python.exe" -m offlinetranslator.desktop_launcher

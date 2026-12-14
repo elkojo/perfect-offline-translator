@@ -2,7 +2,7 @@
 
 import unittest
 
-from lingualocal.chunker import chunk_text, extract_context_tail, split_preserving_code_blocks
+from offlinetranslator.chunker import chunk_text, extract_context_tail, split_preserving_code_blocks
 
 
 class TestChunker(unittest.TestCase):

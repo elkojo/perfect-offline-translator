@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LinguaLocal"
+rootProject.name = "OfflineTranslator"
 include(":app")

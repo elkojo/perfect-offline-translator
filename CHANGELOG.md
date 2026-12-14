@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.1 (2026-12-14)
+
+### Fixed
+- **100% Multilingual Audit (Zero Residual Hardcoded Slovak Strings)**:
+  - Replaced remaining hardcoded Slovak document-translation progress strings (`"Prekladám textový dokument..."`, `"Odsek"`, `"Strana"`, `"Hotovo"`, `"## Strana N"`) with clean English/localized strings across Desktop and Android.
+  - Switched seeded default context presets (under *Translation Context & Guidance*) from Slovak to clean multilingual English with automatic seamless migration for existing installs.
+  - Eliminated all remaining hardcoded Slovak strings across Android (`TranslatorViewModel`, `LanguageCatalog`, `OfflineTranslatorApp`, `LocalInferenceEngine`, `ModelManager`, `OfflineTtsEngine`, `DocumentTranslator`), native GTK 4 Linux app (`offlinetranslator/linux_app.py` now auto-detects system locale with English default), Desktop Web UI (`static/index.html`), CLI (`offlinetranslator/cli.py`), and `ollama_client.py`.
+- **Uncropped Document Translation Preview + Copy Button**:
+  - Raised the in-app document preview display limit from `3,000` characters to `500,000` characters on Desktop (`250,000` on Android), added a 1-click **Copy** button to the preview panel, and display an explicit truncation notice only when a massive book exceeds the preview cap (while the downloaded file always contains 100% of the document).
+- **Complete Rebrand to `offlinetranslator` / `app.offlinetranslator` (Zero Legacy `lingualocal` Naming)**:
+  - Renamed the Python package `lingualocal/` → `offlinetranslator/`, Linux GTK app ID `app.offlinetranslator.Desktop`, desktop entry `app.offlinetranslator.desktop`, glossary export `offlinetranslator_glossary.csv`, and Android namespace/Kotlin package `sk.lingualocal.translator` → `app.offlinetranslator`.
+  - Added transparent zero-data-loss automatic migration on both Desktop (`lingualocal.db` → `offlinetranslator.db`, legacy `LINGUALOCAL_*` env var fallbacks) and Android (`lingualocal.db` → `offlinetranslator.db`, `lingualocal_prefs` → `offlinetranslator_prefs`) so upgrading users keep 100% of their downloaded models, theme, settings, history, and glossary.
+
 ## v1.4.0 (2026-12-13)
 
 ### Added

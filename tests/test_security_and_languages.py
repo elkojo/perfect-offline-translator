@@ -4,11 +4,11 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from lingualocal.config import LANGUAGES, PROJECT_INFO, get_language
-from lingualocal.documents import _assert_safe_xml_bytes, _validate_zip_archive, translate_document
-from lingualocal.engine import TranslationEngine
-from lingualocal.server import create_app
-from lingualocal.storage import LocalStorage
+from offlinetranslator.config import LANGUAGES, PROJECT_INFO, get_language
+from offlinetranslator.documents import _assert_safe_xml_bytes, _validate_zip_archive, translate_document
+from offlinetranslator.engine import TranslationEngine
+from offlinetranslator.server import create_app
+from offlinetranslator.storage import LocalStorage
 
 
 class _DummyOllama:

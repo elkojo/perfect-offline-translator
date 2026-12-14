@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Executable CLI entrypoint for LinguaLocal."""
+"""Executable CLI entrypoint for Perfect Offline Translator."""
 
 import sys
-from lingualocal.cli import main
+from offlinetranslator.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

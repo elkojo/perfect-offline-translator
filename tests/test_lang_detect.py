@@ -2,7 +2,7 @@
 
 import unittest
 
-from lingualocal.lang_detect import detect_language
+from offlinetranslator.lang_detect import detect_language
 
 
 class TestLanguageDetection(unittest.TestCase):

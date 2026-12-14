@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "sk.lingualocal.translator"
+    namespace = "app.offlinetranslator"
     compileSdk {
         version = release(37) {
             minorApiLevel = 0
@@ -18,8 +18,8 @@ android {
         applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.4.0"
+        versionCode = 7
+        versionName = "1.4.1"
     }
 
     splits {

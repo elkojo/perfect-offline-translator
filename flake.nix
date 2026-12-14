@@ -76,7 +76,7 @@
 
           app = python.pkgs.buildPythonApplication {
             pname = "perfect-offline-translator";
-            version = "1.4.0";
+            version = "1.4.1";
             pyproject = true;
             src = self;
 
@@ -95,7 +95,7 @@
               for program in perfect-offline-translator perfect-offline-translator-app; do
                 if [ -x "$out/bin/$program" ]; then
                   wrapProgram "$out/bin/$program" \
-                    --run 'export LINGUALOCAL_DATA_DIR="''${LINGUALOCAL_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/perfect-offline-translator}"'
+                    --run 'export OFFLINETRANSLATOR_DATA_DIR="''${OFFLINETRANSLATOR_DATA_DIR:-''${LINGUALOCAL_DATA_DIR:-''${XDG_DATA_HOME:-$HOME/.local/share}/perfect-offline-translator}}"'
                 fi
               done
             '';

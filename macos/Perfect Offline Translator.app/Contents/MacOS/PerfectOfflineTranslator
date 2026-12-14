@@ -6,7 +6,7 @@ DATA_DIR="$HOME/Library/Application Support/PerfectOfflineTranslator"
 VENV_DIR="$DATA_DIR/venv"
 
 mkdir -p "$DATA_DIR"
-export LINGUALOCAL_DATA_DIR="$DATA_DIR"
+export OFFLINETRANSLATOR_DATA_DIR="$DATA_DIR"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 PYTHON_BIN="$(command -v python3 || true)"
@@ -22,4 +22,4 @@ if [ ! -x "$VENV_DIR/bin/python" ]; then
 fi
 
 cd "$APP_DIR"
-exec "$VENV_DIR/bin/python" -m lingualocal.desktop_launcher
+exec "$VENV_DIR/bin/python" -m offlinetranslator.desktop_launcher

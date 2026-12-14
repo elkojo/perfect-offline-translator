@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
-COMMON_DIRS = ["lingualocal", "static", "browser-extension"]
+COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
 EXCLUDED = {"__pycache__", ".DS_Store"}
 
@@ -42,14 +42,14 @@ def build_linux() -> Path:
     archive = DIST / f"perfect-offline-translator-v{VERSION}-linux.tar.gz"
     prefix = f"perfect-offline-translator-v{VERSION}-linux"
     files = _collect_common()
-    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/lingualocal-desktop", "linux/lingualocal.svg", "linux/quick-translate-selection.sh"]:
+    for rel in ["run.sh", "translate", "linux/install-linux-app.sh", "linux/offlinetranslator-desktop", "linux/offlinetranslator.svg", "linux/quick-translate-selection.sh"]:
         p = ROOT / rel
         if p.is_file():
             files.append((p, rel))
     with tarfile.open(archive, "w:gz") as tf:
         for src, rel in files:
             info = tf.gettarinfo(str(src), arcname=f"{prefix}/{rel}")
-            if rel.endswith(".sh") or rel in {"translate", "linux/lingualocal-desktop"}:
+            if rel.endswith(".sh") or rel in {"translate", "linux/offlinetranslator-desktop"}:
                 info.mode = 0o755
             else:
                 info.mode = 0o644
@@ -73,7 +73,7 @@ def build_macos() -> Path:
         for src, rel in common:
             _add_zip_file(zf, src, f"{prefix}/{rel}")
             # Also bundle inside .app/Contents/Resources/app/ so double-clicking works directly!
-            if rel.startswith(("lingualocal/", "static/")) or rel == "requirements.txt":
+            if rel.startswith(("offlinetranslator/", "static/")) or rel == "requirements.txt":
                 _add_zip_file(
                     zf,
                     src,

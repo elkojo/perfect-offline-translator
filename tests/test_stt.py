@@ -10,10 +10,10 @@ import unittest
 import wave
 from pathlib import Path
 
-from lingualocal.config import get_language
-from lingualocal.ollama_client import detect_model_profile
-from lingualocal.prompts import TranslationContext, build_translation_messages
-from lingualocal.stt import (
+from offlinetranslator.config import get_language
+from offlinetranslator.ollama_client import detect_model_profile
+from offlinetranslator.prompts import TranslationContext, build_translation_messages
+from offlinetranslator.stt import (
     STT_MODEL_CATALOG,
     OfflineSttManager,
     decode_wav_to_16k_mono_floats,
@@ -89,8 +89,8 @@ class TestOfflineSttAndHyMt3(unittest.TestCase):
         self.assertIn("Ahoj svet", msgs[0]["content"])
 
     def test_flask_stt_endpoints(self):
-        from lingualocal.server import create_app
-        from lingualocal.storage import LocalStorage
+        from offlinetranslator.server import create_app
+        from offlinetranslator.storage import LocalStorage
 
         with tempfile.TemporaryDirectory() as tmp:
             app = create_app(storage=LocalStorage(Path(tmp) / "db.sqlite"))
@@ -111,11 +111,11 @@ class TestOfflineSttAndHyMt3(unittest.TestCase):
     def test_first_run_language_selection_and_desktop_lifecycle(self):
         import threading
         import time
-        from lingualocal.desktop_launcher import DesktopLifecycle
-        from lingualocal.server import create_app
-        from lingualocal.storage import LocalStorage
-        from lingualocal.stt import recommended_stt_model_id
-        from lingualocal.tts import first_run_voice_ids
+        from offlinetranslator.desktop_launcher import DesktopLifecycle
+        from offlinetranslator.server import create_app
+        from offlinetranslator.storage import LocalStorage
+        from offlinetranslator.stt import recommended_stt_model_id
+        from offlinetranslator.tts import first_run_voice_ids
 
         # Environment language + English always covered on first launch
         self.assertEqual(first_run_voice_ids("sk"), ["piper-sk", "kokoro-multi-v1"])
@@ -152,10 +152,10 @@ class TestOfflineSttAndHyMt3(unittest.TestCase):
         lc.stop()
 
     def test_v14_network_lockdown_ocr_and_double_copy(self):
-        from lingualocal.hotkey_watcher import DoubleCopyDetector
-        from lingualocal.ocr import IMAGE_EXTENSIONS, to_tess_code
-        from lingualocal.server import create_app
-        from lingualocal.storage import LocalStorage
+        from offlinetranslator.hotkey_watcher import DoubleCopyDetector
+        from offlinetranslator.ocr import IMAGE_EXTENSIONS, to_tess_code
+        from offlinetranslator.server import create_app
+        from offlinetranslator.storage import LocalStorage
 
         # 1) OCR language mappings & supported image extensions
         self.assertEqual(to_tess_code("sk"), "slk")

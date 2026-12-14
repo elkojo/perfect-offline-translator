@@ -9,22 +9,22 @@ from typing import Any, Generator
 
 from docx import Document
 
-from lingualocal.documents import translate_document
-from lingualocal.engine import (
+from offlinetranslator.documents import translate_document
+from offlinetranslator.engine import (
     TranslationEngine,
     TranslationRequest,
     protect_inline_tokens,
     restore_inline_tokens,
 )
-from lingualocal.ollama_client import (
+from offlinetranslator.ollama_client import (
     ModelInfo,
     OfflineViolationError,
     OllamaClient,
     _filter_think_stream,
     is_cloud_model_entry,
 )
-from lingualocal.server import create_app
-from lingualocal.storage import LocalStorage
+from offlinetranslator.server import create_app
+from offlinetranslator.storage import LocalStorage
 
 
 class FakeOfflineOllama(OllamaClient):
