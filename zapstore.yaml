@@ -10,6 +10,13 @@ description: |
   - ⚡ llama.cpp ARMv9 NEON: dedicated GGUF models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, ultra-lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB, Qwen3.5)
   - 🎙️ Bundled Sherpa-ONNX (ASR + VAD + TTS) & open-source Tesseract 5 offline OCR
 
+  Recommended Offline Models by Phone (auto-selected on first launch!):
+  - 🚀 Pixel 11 / 11 Pro / 11 Pro XL / 11 Pro Fold (Tensor G6): "Gemma 4 E2B — Google Tensor G6 NPU (LiteRT-LM)" — runs directly on hardware EdgeTPU NPU (<1 GB CPU RAM).
+  - 🚀 Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold / 10a (Tensor G5): "Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)" — runs directly on hardware EdgeTPU NPU (<1 GB CPU RAM, ultra-fast).
+  - ⚡ Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold (Tensor G4, 12–16 GB RAM) & Pixel 8 Pro (Tensor G3, 12–16 GB RAM): "Gemma 4 E4B — LiteRT GPU" (3.16 GB, flagship 4B-class quality on GPU).
+  - ⚡ Pixel 9a (Tensor G4, 8 GB), Pixel 8 / 8a (Tensor G3, 8 GB), Pixel 7 / 7 Pro / 7a / Fold / Tablet (Tensor G2), Pixel 6 / 6 Pro (Tensor G1, 8–12 GB) & Snapdragon / MediaTek / Exynos phones: "Gemma 4 E2B — LiteRT GPU" (2.23 GB, ~0.7 GB CPU RAM, up to 50 tok/s).
+  - 🪶 Pixel 6a (6 GB RAM), older 4 GB RAM phones, or dedicated GGUF specialist: "Tencent Hy-MT3 1.8B" (588 MB–1.35 GB, 102 languages) or "TranslateGemma 4B" (55 languages).
+
   Highlights:
   - 🚀 Native Google Tensor G5/G6 NPU & GPU Acceleration (LiteRT-LM): unlocks Pixel's hardware EdgeTPU NPU & mobile GPUs for instant Gemma 4 translations with under 1 GB CPU RAM — 100% offline, zero Play Services
   - 🎨 Redesigned UI with 3 Signature Themes (Carbon OLED black/white, Snow white/black, and Neon Cypherpunk) + first-launch theme picker

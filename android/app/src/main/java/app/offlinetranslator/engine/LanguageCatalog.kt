@@ -314,22 +314,68 @@ object LanguageCatalog {
         ),
     )
 
-    fun recommendedModelsForDevice(socName: String): List<RecommendedGguf> {
-        val socLow = socName.lowercase()
+    fun recommendedModelsForDevice(socName: String, deviceModel: String = ""): List<RecommendedGguf> {
+        val idLow = "$socName $deviceModel".lowercase()
+        val hasG5 = idLow.contains("tensor g5") || idLow.contains("pixel 10")
+        val hasG6 = idLow.contains("tensor g6") || idLow.contains("pixel 11")
         return recommendedGgufs.filter { spec ->
-            val req = spec.requiredSocSubstring
-            req == null || socLow.contains(req.lowercase())
+            when (spec.requiredSocSubstring?.lowercase()) {
+                null -> true
+                "tensor g5" -> hasG5
+                "tensor g6" -> hasG6
+                else -> idLow.contains(spec.requiredSocSubstring.lowercase())
+            }
         }
     }
 
-    fun modelForTier(tier: DeviceTier, socName: String = ""): RecommendedGguf {
-        val socLow = socName.lowercase()
+    /**
+     * Automatically picks the optimal offline model for the detected SoC / Pixel Tensor generation & RAM:
+     * - Pixel 11 (Tensor G6) -> Gemma 4 E2B Tensor G6 NPU (LiteRT-LM)
+     * - Pixel 10 / 10 Pro / 10 Pro Fold / 10a (Tensor G5) -> Gemma 4 E2B Tensor G5 NPU (LiteRT-LM)
+     * - Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold (Tensor G4, >=11 GB RAM) & Pixel 8 Pro (Tensor G3, >=11 GB RAM) -> Gemma 4 E4B LiteRT GPU
+     * - Pixel 9a (Tensor G4, 8 GB), Pixel 8 / 8a (Tensor G3, 8 GB), Pixel 7 / 7 Pro / 7a / Fold / Tablet (Tensor G2),
+     *   Pixel 6 / 6 Pro (Tensor G1, >=7.2 GB RAM) -> Gemma 4 E2B LiteRT GPU
+     * - Pixel 6a (6 GB RAM) or low-RAM / LITE devices -> Tencent Hy-MT3 1.8B Q4_K_M
+     */
+    fun modelForTier(
+        tier: DeviceTier,
+        socName: String = "",
+        deviceModel: String = "",
+        totalRamGb: Double = 0.0,
+    ): RecommendedGguf {
+        val idLow = "$socName $deviceModel".lowercase()
+        val isTensorG6 = idLow.contains("tensor g6") || idLow.contains("pixel 11")
+        val isTensorG5 = idLow.contains("tensor g5") || idLow.contains("pixel 10")
+        val isTensorG4 = idLow.contains("tensor g4") || idLow.contains("gs401") || idLow.contains("pixel 9")
+        val isTensorG3 = idLow.contains("tensor g3") || idLow.contains("gs301") || idLow.contains("pixel 8")
+        val isTensorG2 = idLow.contains("tensor g2") || idLow.contains("gs201") || idLow.contains("pixel 7") ||
+            idLow.contains("pixel fold") || idLow.contains("pixel tablet")
+        val isTensorG1 = (idLow.contains("tensor") && !isTensorG2 && !isTensorG3 && !isTensorG4 && !isTensorG5 && !isTensorG6) ||
+            idLow.contains("gs101") || idLow.contains("pixel 6")
+
         if (tier != DeviceTier.LITE) {
-            if (socLow.contains("tensor g5")) {
+            if (isTensorG6) {
+                return recommendedGgufs.first { it.id == "gemma4-e2b-tensor-g6" }
+            }
+            if (isTensorG5) {
                 return recommendedGgufs.first { it.id == "gemma4-e2b-tensor-g5" }
             }
-            if (socLow.contains("tensor g6")) {
-                return recommendedGgufs.first { it.id == "gemma4-e2b-tensor-g6" }
+            if (isTensorG4 || isTensorG3) {
+                return if (totalRamGb >= 10.5 || (totalRamGb == 0.0 && tier == DeviceTier.FLAGSHIP)) {
+                    recommendedGgufs.first { it.id == "gemma4-e4b-litert-gpu" }
+                } else {
+                    recommendedGgufs.first { it.id == "gemma4-e2b-litert-gpu" }
+                }
+            }
+            if (isTensorG2) {
+                return recommendedGgufs.first { it.id == "gemma4-e2b-litert-gpu" }
+            }
+            if (isTensorG1) {
+                return if (totalRamGb >= 7.2 || (totalRamGb == 0.0 && tier != DeviceTier.LITE)) {
+                    recommendedGgufs.first { it.id == "gemma4-e2b-litert-gpu" }
+                } else {
+                    recommendedGgufs.first { it.id == "hy-mt3-1.8b-q4" }
+                }
             }
         }
         return when (tier) {

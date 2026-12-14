@@ -31,7 +31,7 @@
 
   <link rel="icon" type="image/png" href="/assets/icon.png" />
   <link rel="apple-touch-icon" href="/assets/icon.png" />
-  <link rel="stylesheet" href="/styles.css?v=150" />
+  <link rel="stylesheet" href="/styles.css?v=151" />
 </head>
 <body>
   <header class="site-header">
@@ -43,6 +43,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#context" data-i18n="nav_context">Why Context Matters</a>
         <a href="#features" data-i18n="nav_features">Features</a>
+        <a href="#android-models" data-i18n="nav_models">Pixel &amp; Models</a>
         <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
         <a href="#languages" data-i18n="nav_languages">55 Languages</a>
         <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -248,6 +249,86 @@
             </tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- ANDROID HARDWARE & PIXEL MODEL GUIDE -->
+    <section id="android-models">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="am_kicker">ANDROID HARDWARE ACCELERATION (LITERT-LM)</span>
+          <h2 data-i18n="am_title">Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 &amp; Android)</h2>
+          <p data-i18n="am_sub">Perfect Offline Translator bundles Google LiteRT-LM (Apache-2.0, zero Play Services) alongside llama.cpp so every phone uses its fastest hardware accelerator — Tensor NPU, GPU, or CPU.</p>
+        </div>
+
+        <div class="grid-3">
+          <div class="feature-card model-guide-card featured">
+            <div class="model-guide-badge" data-i18n="am_c1_badge">🚀 BEST FOR PIXEL 10 / 11</div>
+            <h3 data-i18n="am_c1_title">Google Pixel 10 (Tensor G5) &amp; Pixel 11 (Tensor G6)</h3>
+            <div class="model-pill" data-i18n="am_c1_model">Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)</div>
+            <p data-i18n="am_c1_body">Pre-compiled specifically for Google's Tensor G5 EdgeTPU NPU (and Tensor G6 NPU on Pixel 11). Runs directly on the hardware NPU with under 1 GB CPU RAM, 140+ languages, and blazing-fast real-time translation — automatically selected on Pixel 10.</p>
+          </div>
+
+          <div class="feature-card model-guide-card">
+            <div class="model-guide-badge secondary" data-i18n="am_c2_badge">⚡ PIXEL 9 / 8 / 7 &amp; ALL ANDROID</div>
+            <h3 data-i18n="am_c2_title">Google Pixel 9, 8, 7, 6 &amp; Snapdragon / MediaTek Phones</h3>
+            <div class="model-pill" data-i18n="am_c2_model">Gemma 4 E2B — LiteRT GPU • Gemma 4 E4B — LiteRT GPU</div>
+            <p data-i18n="am_c2_body">For Pixel 9, Pixel 8, Pixel 7, Pixel 6, and all Snapdragon, MediaTek, or Exynos phones we recommend Gemma 4 E2B — LiteRT GPU (2.23 GB, ~0.7 GB CPU RAM, up to 50 tok/s) or Gemma 4 E4B — LiteRT GPU (3.16 GB, highest 4B-class quality on 8–16 GB RAM devices).</p>
+          </div>
+
+          <div class="feature-card model-guide-card">
+            <div class="model-guide-badge muted-badge" data-i18n="am_c3_badge">🪶 DEDICATED &amp; LOW-RAM (GGUF)</div>
+            <h3 data-i18n="am_c3_title">Dedicated Translation &amp; Older / 4 GB RAM Phones</h3>
+            <div class="model-pill" data-i18n="am_c3_model">TranslateGemma 4B • Tencent Hy-MT3 1.8B (588 MB)</div>
+            <p data-i18n="am_c3_body">Prefer a dedicated translation specialist or have an older phone with limited RAM/storage? Switch anytime to TranslateGemma 4B (GGUF, 55 languages) or ultra-light Tencent Hy-MT3 1.8B (588 MB–1.35 GB, 102 languages including Slovak &amp; Czech).</p>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 1.5rem;">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="am_th_device">Google Pixel / Android Device</th>
+                <th data-i18n="am_th_chip">Tensor SoC</th>
+                <th data-i18n="am_th_ram">RAM</th>
+                <th data-i18n="am_th_model">Auto-Selected Optimal Offline Model</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Pixel 11, 11 Pro, 11 Pro XL, 11 Pro Fold</strong></td>
+                <td><strong>Tensor G6</strong></td>
+                <td>12–16 GB</td>
+                <td class="ok" data-i18n="am_t_g6">🚀 Gemma 4 E2B — Google Tensor G6 NPU (LiteRT-LM)</td>
+              </tr>
+              <tr>
+                <td><strong>Pixel 10, 10 Pro, 10 Pro XL, 10 Pro Fold, 10a</strong></td>
+                <td><strong>Tensor G5</strong></td>
+                <td>8–16 GB</td>
+                <td class="ok" data-i18n="am_t_g5">🚀 Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)</td>
+              </tr>
+              <tr>
+                <td><strong>Pixel 9, 9 Pro, 9 Pro XL, 9 Pro Fold &amp; Pixel 8 Pro</strong></td>
+                <td><strong>Tensor G4 / G3</strong></td>
+                <td>12–16 GB</td>
+                <td class="ok" data-i18n="am_t_g4pro">⚡ Gemma 4 E4B — LiteRT GPU (4B flagship quality)</td>
+              </tr>
+              <tr>
+                <td><strong>Pixel 9a, Pixel 8 / 8a, Pixel 7 / 7 Pro / 7a / Fold, Pixel 6 / 6 Pro</strong></td>
+                <td><strong>Tensor G4 / G3 / G2 / G1</strong></td>
+                <td>8–12 GB</td>
+                <td class="ok" data-i18n="am_t_g2e2b">⚡ Gemma 4 E2B — LiteRT GPU (~0.7 GB RAM, up to 50 tok/s)</td>
+              </tr>
+              <tr>
+                <td><strong>Pixel 6a &amp; Older / Low-RAM Android Phones</strong></td>
+                <td><strong>Tensor G1 / Other</strong></td>
+                <td>4–6 GB</td>
+                <td class="mid" data-i18n="am_t_lite">🪶 Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="pixel-auto-note" data-i18n="am_auto_note">✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads &amp; activates the optimal hardware-accelerated model for you.</p>
       </div>
     </section>
 
@@ -471,6 +552,6 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/app.js?v=150"></script>
+  <script src="/app.js?v=151"></script>
 </body>
 </html>

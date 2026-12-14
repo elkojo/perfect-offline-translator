@@ -204,9 +204,50 @@ class LanguageCatalogAndSecurityTest {
         // Pixel 10 (Tensor G5) sees Tensor G5 NPU model and recommends it automatically
         assertTrue(g5Models.any { it.id == "gemma4-e2b-tensor-g5" })
         assertTrue(g5Models.none { it.id == "gemma4-e2b-tensor-g6" })
+        // Pixel 11 (Tensor G6) -> Tensor G6 NPU
+        assertEquals(
+            "gemma4-e2b-tensor-g6",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G6", "Pixel 11 Pro", 16.0).id
+        )
+        // Pixel 10 (Tensor G5, incl. 8 GB Pixel 10a) -> Tensor G5 NPU
         assertEquals(
             "gemma4-e2b-tensor-g5",
-            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G5").id
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G5", "Pixel 10 Pro Fold", 16.0).id
+        )
+        assertEquals(
+            "gemma4-e2b-tensor-g5",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor G5", "Pixel 10a", 8.0).id
+        )
+        // Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold (Tensor G4, 12-16 GB) & Pixel 8 Pro (Tensor G3, 12-16 GB) -> Gemma 4 E4B LiteRT GPU
+        assertEquals(
+            "gemma4-e4b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G4", "Pixel 9 Pro", 16.0).id
+        )
+        assertEquals(
+            "gemma4-e4b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G3", "Pixel 8 Pro", 12.0).id
+        )
+        // Pixel 9a (8 GB), Pixel 8 / 8a (8 GB), Pixel 7 series (Tensor G2), Pixel 6 / 6 Pro (Tensor G1, 8-12 GB) -> Gemma 4 E2B LiteRT GPU
+        assertEquals(
+            "gemma4-e2b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor G4", "Pixel 9a", 8.0).id
+        )
+        assertEquals(
+            "gemma4-e2b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor G3", "Pixel 8", 8.0).id
+        )
+        assertEquals(
+            "gemma4-e2b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor G2", "Pixel 7 Pro", 12.0).id
+        )
+        assertEquals(
+            "gemma4-e2b-litert-gpu",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor", "Pixel 6", 8.0).id
+        )
+        // Pixel 6a (6 GB RAM) -> lightweight Hy-MT3 1.8B
+        assertEquals(
+            "hy-mt3-1.8b-q4",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.BALANCED, "Tensor", "Pixel 6a", 6.0).id
         )
 
         // Snapdragon / generic devices see LiteRT GPU models without incompatible Tensor-only AOT binaries

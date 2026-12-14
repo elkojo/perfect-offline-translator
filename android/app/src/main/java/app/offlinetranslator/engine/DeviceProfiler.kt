@@ -46,16 +46,21 @@ data class DeviceBenchmarkReport(
 
     fun reasonFor(uiLang: String): String {
         if (uiLang == "sk") return reasonSk
-        val isTensorNpu = recommendedModel.profile == "litert_npu"
-        if (isTensorNpu) {
-            return "Google %s NPU detected (%.1f GB RAM) → %s (hardware EdgeTPU NPU via LiteRT-LM, ultra-fast & <1 GB CPU RAM).".format(
-                socName, totalRamGb, recommendedModel.title
-            )
-        }
-        return when (tier) {
-            DeviceTier.FLAGSHIP -> "High RAM (%.1f GB) + flagship SoC (%s) → %s (or choose Gemma 4 LiteRT GPU below).".format(totalRamGb, socName, recommendedModel.title)
-            DeviceTier.BALANCED -> "Balanced hardware (%.1f GB RAM, %s) → %s (or Gemma 4 E2B LiteRT GPU for GPU speed).".format(totalRamGb, socName, recommendedModel.title)
-            DeviceTier.LITE -> "Lower RAM (%.1f GB) or free space (%.1f GB) → selected lightweight model for smooth offline use.".format(totalRamGb, freeStorageGb)
+        return when {
+            recommendedModel.profile == "litert_npu" ->
+                "Google %s NPU detected (%.1f GB RAM) → %s (hardware EdgeTPU NPU via LiteRT-LM, ultra-fast & <1 GB CPU RAM).".format(
+                    socName, totalRamGb, recommendedModel.title
+                )
+            recommendedModel.profile == "litert_gpu" ->
+                "Google Pixel %s detected (%.1f GB RAM) → %s (LiteRT GPU ML Drift acceleration, fast & memory-efficient).".format(
+                    socName, totalRamGb, recommendedModel.title
+                )
+            tier == DeviceTier.FLAGSHIP ->
+                "High RAM (%.1f GB) + flagship SoC (%s) → %s (or choose Gemma 4 LiteRT GPU below).".format(totalRamGb, socName, recommendedModel.title)
+            tier == DeviceTier.BALANCED ->
+                "Balanced hardware (%.1f GB RAM, %s) → %s (or Gemma 4 E2B LiteRT GPU for GPU speed).".format(totalRamGb, socName, recommendedModel.title)
+            else ->
+                "Lower RAM (%.1f GB) or free space (%.1f GB) → selected lightweight model for smooth offline use.".format(totalRamGb, freeStorageGb)
         }
     }
 }
@@ -129,17 +134,23 @@ object DeviceProfiler {
             }
         }
 
-        val model = LanguageCatalog.modelForTier(tier, socName)
-        val finalReason = if (model.profile == "litert_npu") {
-            "Detegovaný Google %s NPU (%.1f GB RAM) → %s (hardvérový EdgeTPU NPU cez LiteRT-LM, extrémna rýchlosť a <1 GB CPU RAM).".format(
-                socName, ramGb, model.title
-            )
-        } else {
-            reason
+        val deviceModel = Build.MODEL.orEmpty()
+        val model = LanguageCatalog.modelForTier(tier, socName, deviceModel, ramGb)
+        val finalReason = when (model.profile) {
+            "litert_npu" ->
+                "Detegovaný Google %s NPU (%.1f GB RAM) → %s (hardvérový EdgeTPU NPU cez LiteRT-LM, extrémna rýchlosť a <1 GB CPU RAM).".format(
+                    socName, ramGb, model.title
+                )
+            "litert_gpu" ->
+                "Detegovaný Google Pixel (%s, %.1f GB RAM) → %s (GPU akcelerácia cez LiteRT-LM ML Drift, vysoká rýchlosť a nízka spotreba RAM).".format(
+                    socName, ramGb, model.title
+                )
+            else -> reason
         }
         val freqPart = if (maxMhz > 0) " • max %.2f GHz".format(maxMhz / 1000.0) else ""
         val simdPart = when {
             model.profile == "litert_npu" -> " • Tensor NPU ✓"
+            model.profile == "litert_gpu" -> " • LiteRT GPU ✓"
             hasI8mm -> " • ARMv9 i8mm ✓"
             hasDotProd -> " • NEON dotprod ✓"
             else -> ""

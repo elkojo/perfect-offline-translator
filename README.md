@@ -65,7 +65,17 @@ Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslat
 
 ### Android
 - Download `perfect-offline-translator-v1.5.0-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
-- `llama.cpp`, `Sherpa-ONNX` (ASR + VAD + TTS), `Tesseract 5` OCR, and `pdfbox-android` are all bundled directly inside the APK — no external backend or Google Play Services required.
+- **Dual offline engine bundled inside the APK (zero Google Play Services, GrapheneOS ready):** **Google LiteRT-LM** (Apache-2.0, Tensor G5/G6 EdgeTPU NPU & GPU ML Drift) + **`llama.cpp`** (ARMv9 NEON GGUF) + `Sherpa-ONNX` (ASR + VAD + TTS) + `Tesseract 5` OCR + `pdfbox-android`.
+- **Automatic Pixel / Tensor Model Selection on First Launch:**
+
+| Device / Generation | Tensor SoC | Typical RAM | Auto-Selected Best Offline Model |
+| :--- | :--- | :--- | :--- |
+| **Pixel 11 / 11 Pro / 11 Pro XL / 11 Pro Fold** | **Tensor G6** | 12–16 GB | **🚀 Gemma 4 E2B — Google Tensor G6 NPU (LiteRT-LM)** |
+| **Pixel 10 / 10 Pro / 10 Pro XL / 10 Pro Fold / 10a** | **Tensor G5** | 8–16 GB | **🚀 Gemma 4 E2B — Google Tensor G5 NPU (LiteRT-LM)** |
+| **Pixel 9 / 9 Pro / 9 Pro XL / 9 Pro Fold** & **Pixel 8 Pro** | **Tensor G4 / G3** | 12–16 GB | **⚡ Gemma 4 E4B — LiteRT GPU** *(flagship 4B GPU quality)* |
+| **Pixel 9a, Pixel 8 / 8a, Pixel 7 / 7 Pro / 7a / Fold / Tablet, Pixel 6 / 6 Pro** & **Snapdragon / MediaTek** | **Tensor G4 / G3 / G2 / G1** & others | 8–12 GB | **⚡ Gemma 4 E2B — LiteRT GPU** *(2.23 GB, ~0.7 GB CPU RAM, up to 50 tok/s)* |
+| **Pixel 6a (6 GB)** & older / 4 GB RAM phones | **Tensor G1** & others | 4–6 GB | **🪶 Tencent Hy-MT3 1.8B (GGUF)** *(588 MB–1.35 GB, 102 langs)* or **TranslateGemma 4B** |
+
 - **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
 
 ### Browser Extension (Chrome, Brave, Edge, Firefox)

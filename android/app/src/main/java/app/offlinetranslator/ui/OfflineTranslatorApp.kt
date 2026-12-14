@@ -1695,7 +1695,10 @@ private fun ModelsTab(
         Text(s.recommendedModelsTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         val installedNames = state.installedModels.map { it.name }.toSet()
         val autoId = state.deviceReport?.recommendedModel?.id
-        val visibleSpecs = LanguageCatalog.recommendedModelsForDevice(state.deviceReport?.socName.orEmpty())
+        val visibleSpecs = LanguageCatalog.recommendedModelsForDevice(
+            state.deviceReport?.socName.orEmpty(),
+            android.os.Build.MODEL.orEmpty(),
+        )
         visibleSpecs.forEach { spec ->
             val alreadyInstalled = spec.filename in installedNames
             val isRecommendedForThisPhone = spec.id == autoId
