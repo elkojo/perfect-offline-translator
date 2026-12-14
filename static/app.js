@@ -358,6 +358,7 @@
     });
     populateLanguages();
     populateTones();
+    renderPresets();
     updateCounts();
     renderModels();
     updateDocSummary();
@@ -447,10 +448,84 @@
     localStorage.setItem("ll_model", state.selectedModel);
   }
 
+  const BUILTIN_PRESET_L10N = {
+    "IT / Docs": {
+      en: {
+        name: "IT / Docs",
+        note: "Technical software documentation. Keep function names, API endpoints, and standard IT terminology accurate and natural.",
+      },
+      sk: {
+        name: "IT / Dokumentácia",
+        note: "Technická softvérová dokumentácia. Zachovaj názvy funkcií, API endpointy a bežné IT termíny v prirodzenej odbornej podobe.",
+      },
+    },
+    "Business Email (Formal)": {
+      en: {
+        name: "Business Email (Formal)",
+        note: "Official business communication with a client. Polite, concise, and professional formal register.",
+      },
+      sk: {
+        name: "Biznis e-mail (vykanie)",
+        note: "Oficiálna firemná komunikácia s klientom. Zdvorilé, vecné a profesionálne vykanie.",
+      },
+    },
+    "Legal Contract": {
+      en: {
+        name: "Legal Contract",
+        note: "Contractual or legal document. Maintain strict precision of obligations, clauses, and terminology without simplifying.",
+      },
+      sk: {
+        name: "Právna zmluva",
+        note: "Zmluvný alebo právny dokument. Absolútna presnosť záväzkov, podmienok a pojmov bez zjednodušovania.",
+      },
+    },
+    "Games / Dialogue (Informal)": {
+      en: {
+        name: "Games / Dialogue (Informal)",
+        note: "Natural conversational dialogue between characters in a game or film. Preserve emotion, slang, and pacing.",
+      },
+      sk: {
+        name: "Hry / Dialóg (tykanie)",
+        note: "Prirodzený hovorový dialóg medzi postavami v hre alebo filme. Zachovaj emóciu, slang a tempo reči.",
+      },
+    },
+  };
+  const LEGACY_PRESET_ALIAS = {
+    "IT / Dokumentácia": "IT / Docs",
+    "Biznis e-mail (vykanie)": "Business Email (Formal)",
+    "Právna zmluva": "Legal Contract",
+    "Hry / Dialóg (tykanie)": "Games / Dialogue (Informal)",
+  };
+
+  function localizePreset(p) {
+    const canonical = BUILTIN_PRESET_L10N[p.name] ? p.name : LEGACY_PRESET_ALIAS[p.name];
+    if (canonical && BUILTIN_PRESET_L10N[canonical]) {
+      const entry = BUILTIN_PRESET_L10N[canonical][state.uiLang === "sk" ? "sk" : "en"];
+      return { name: entry.name, tone: p.tone, context_note: entry.note };
+    }
+    return p;
+  }
+
+  function localizeDocProgress(msg) {
+    if (!msg) return t("translating");
+    if (state.uiLang !== "sk") return msg;
+    if (msg === "Translating text document...") return "Prekladám textový dokument...";
+    if (msg === "Done") return "Hotovo";
+    if (msg === "Document translation complete") return "Preklad dokumentu dokončený";
+    if (msg === "Running 100% offline OCR on image...") return "Spúšťam 100 % offline OCR na obrázku...";
+    if (msg === "Translating OCR text locally...") return "Prekladám OCR text lokálne...";
+    if (msg.startsWith("Paragraph ")) return msg.replace("Paragraph ", "Odsek ");
+    if (msg.startsWith("Page ")) return msg.replace("Page ", "Strana ");
+    if (msg.startsWith("Subtitle ")) return msg.replace("Subtitle ", "Titulok ");
+    if (msg.startsWith("OCR scanned PDF page ")) return msg.replace("OCR scanned PDF page ", "OCR naskenovanej strany PDF ");
+    return msg;
+  }
+
   function renderPresets() {
     const wrap = $("preset-chips");
-    wrap.innerHTML = "";
-    state.presets.forEach((p) => {
+    wrap.textContent = "";
+    state.presets.forEach((rawPreset) => {
+      const p = localizePreset(rawPreset);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "chip";
@@ -461,7 +536,7 @@
         $("tone-select").value = p.tone;
         updateContextDot();
         updateDocSummary();
-        showToast(`Profil: ${p.name}`);
+        showToast(`${state.uiLang === "sk" ? "Profil" : "Preset"}: ${p.name}`);
       });
       wrap.appendChild(btn);
     });
@@ -533,7 +608,11 @@
       loadHistory();
       loadSttModels();
     } catch (err) {
-      showBanner(`Chyba pripojenia na lokálny server: ${err.message}`);
+      showBanner(
+        state.uiLang === "sk"
+          ? `Chyba pripojenia na lokálny server: ${err.message}`
+          : `Failed to connect to local server: ${err.message}`
+      );
     }
   }
 
@@ -650,7 +729,7 @@
             const gCount = ev.applied_glossary ? Object.keys(ev.applied_glossary).length : 0;
             if (gCount > 0) {
               const pill = $("applied-glossary-pill");
-              pill.textContent = `Glosár: ${gCount}`;
+              pill.textContent = `${state.uiLang === "sk" ? "Glosár" : "Glossary"}: ${gCount}`;
               pill.title = Object.entries(ev.applied_glossary)
                 .map(([k, v]) => `${k} → ${v}`)
                 .join("\n");
@@ -762,7 +841,8 @@
         const card = document.createElement("div");
         card.className = "alt-card";
         card.innerHTML = `<span class="alt-style"></span><div class="alt-text"></div>`;
-        card.querySelector(".alt-style").textContent = a.style || "Alternatíva";
+        card.querySelector(".alt-style").textContent =
+          a.style || (state.uiLang === "sk" ? "Alternatíva" : "Alternative");
         card.querySelector(".alt-text").textContent = a.translation || "";
         card.addEventListener("click", () => {
           $("target-output").textContent = a.translation;
@@ -788,7 +868,7 @@
       loading.classList.add("hidden");
       content.classList.remove("hidden");
     } catch (err) {
-      loading.textContent = `Chyba: ${err.message}`;
+      loading.textContent = `${state.uiLang === "sk" ? "Chyba" : "Error"}: ${err.message}`;
     }
   }
 
@@ -817,7 +897,8 @@
     $("doc-progress-wrap").classList.remove("hidden");
     $("doc-result-wrap").classList.add("hidden");
     $("doc-progress-bar").style.width = "5%";
-    $("doc-progress-msg").textContent = "Spúšťam offline preklad...";
+    $("doc-progress-msg").textContent =
+      state.uiLang === "sk" ? "Spúšťam offline preklad..." : "Starting offline translation...";
     $("doc-progress-pct").textContent = "5%";
 
     try {
@@ -838,19 +919,33 @@
       const pct = Math.max(5, job.percent || 0);
       $("doc-progress-bar").style.width = `${pct}%`;
       $("doc-progress-pct").textContent = `${pct}%`;
-      $("doc-progress-msg").textContent = job.message || "Prekladám...";
+      $("doc-progress-msg").textContent = localizeDocProgress(job.message);
 
       if (job.status === "done") {
         $("start-doc-btn").disabled = false;
         $("doc-result-wrap").classList.remove("hidden");
-        $("doc-result-meta").textContent = `${job.output_filename} • ${job.source_lang} → ${job.target_lang} • ${job.units_translated} blokov • ${job.model}`;
+        const unitLbl = state.uiLang === "sk" ? "blokov" : "blocks";
+        $("doc-result-meta").textContent = `${job.output_filename} • ${job.source_lang} → ${job.target_lang} • ${job.units_translated} ${unitLbl} • ${job.model}`;
         $("doc-download-link").href = `/api/documents/jobs/${jobId}/download`;
         $("doc-download-link").setAttribute("download", job.output_filename);
         $("doc-preview").textContent = job.preview_text || "";
-        showToast("Dokument preložený!");
+        const noticeEl = $("doc-preview-notice");
+        if (noticeEl) {
+          if (job.preview_truncated) {
+            noticeEl.textContent =
+              state.uiLang === "sk"
+                ? `Zobrazených prvých ${(job.preview_text || "").length.toLocaleString()} z ${(job.total_chars || 0).toLocaleString()} znakov — kompletný preklad získate kliknutím na Stiahnuť.`
+                : `Showing first ${(job.preview_text || "").length.toLocaleString()} of ${(job.total_chars || 0).toLocaleString()} characters — click Download for the full file.`;
+            noticeEl.classList.remove("hidden");
+          } else {
+            noticeEl.textContent = "";
+            noticeEl.classList.add("hidden");
+          }
+        }
+        showToast(state.uiLang === "sk" ? "Dokument preložený!" : "Document translated!");
       } else if (job.status === "error") {
         $("start-doc-btn").disabled = false;
-        showBanner(job.error || "Preklad dokumentu zlyhal");
+        showBanner(job.error || (state.uiLang === "sk" ? "Preklad dokumentu zlyhal" : "Document translation failed"));
       } else {
         setTimeout(() => pollDocJob(jobId), 700);
       }
@@ -922,7 +1017,9 @@
       const data = await r.json();
       const s = data.stats || {};
       $("history-stats-line").textContent =
-        `Záznamy: ${s.history_count || 0} • Obľúbené: ${s.favorites_count || 0} • Pamäť prekladov (TM): ${s.tm_entries || 0}`;
+        state.uiLang === "sk"
+          ? `Záznamy: ${s.history_count || 0} • Obľúbené: ${s.favorites_count || 0} • Pamäť prekladov (TM): ${s.tm_entries || 0}`
+          : `Entries: ${s.history_count || 0} • Favorites: ${s.favorites_count || 0} • Translation Memory (TM): ${s.tm_entries || 0}`;
 
       const list = $("history-list");
       list.innerHTML = "";
@@ -1044,15 +1141,17 @@
           $("model-select").value = m.name;
           renderModels();
           updateDocSummary();
-          showToast(`Aktívny model: ${m.name}`);
+          showToast(`${state.uiLang === "sk" ? "Aktívny model" : "Active model"}: ${m.name}`);
         });
         actionDiv.appendChild(btn);
       } else {
         const sp = document.createElement("span");
         sp.className = "muted small";
         sp.textContent = m.is_cloud
-          ? `Blokované pre ochranu súkromia (${m.remote_host || "cloud"})`
-          : "Určené pre embeddingy";
+          ? (state.uiLang === "sk"
+              ? `Blokované pre ochranu súkromia (${m.remote_host || "cloud"})`
+              : `Blocked for privacy (${m.remote_host || "cloud"})`)
+          : (state.uiLang === "sk" ? "Určené pre embeddingy" : "Embedding model only");
         actionDiv.appendChild(sp);
       }
       card.append(topDiv, metaDiv, actionDiv);
@@ -1098,7 +1197,7 @@
     const pct = $("pull-progress-pct");
     const bar = $("pull-progress-bar");
     box.classList.remove("hidden");
-    msg.textContent = `Sťahujem ${name}...`;
+    msg.textContent = state.uiLang === "sk" ? `Sťahujem ${name}...` : `Downloading ${name}...`;
     pct.textContent = "0%";
     bar.style.width = "3%";
 
@@ -1130,13 +1229,21 @@
           if (ev.done) {
             pct.textContent = "100%";
             bar.style.width = "100%";
-            showToast(`Model ${name} je stiahnutý a pripravený offline!`);
+            showToast(
+              state.uiLang === "sk"
+                ? `Model ${name} je stiahnutý a pripravený offline!`
+                : `Model ${name} downloaded and ready offline!`
+            );
             await refreshModels();
           }
         }
       }
     } catch (err) {
-      showBanner(`Sťahovanie modelu zlyhalo: ${err.message}`);
+      showBanner(
+        state.uiLang === "sk"
+          ? `Sťahovanie modelu zlyhalo: ${err.message}`
+          : `Model download failed: ${err.message}`
+      );
     }
   }
 
@@ -1293,10 +1400,12 @@
   $("save-preset-btn").addEventListener("click", async () => {
     const note = $("context-note-input").value.trim();
     if (!note) {
-      showToast("Najprv zadajte text kontextu.");
+      showToast(state.uiLang === "sk" ? "Najprv zadajte text kontextu." : "Enter context guidance first.");
       return;
     }
-    const name = window.prompt("Názov nového kontextového profilu:");
+    const name = window.prompt(
+      state.uiLang === "sk" ? "Názov nového kontextového profilu:" : "Name for the new context preset:"
+    );
     if (!name || !name.trim()) return;
     await fetch("/api/presets", {
       method: "POST",
@@ -1307,7 +1416,7 @@
     const d = await r.json();
     state.presets = d.presets || [];
     renderPresets();
-    showToast("Kontextový profil uložený");
+    showToast(state.uiLang === "sk" ? "Kontextový profil uložený" : "Context preset saved");
   });
 
   $("source-text").addEventListener("input", () => {
@@ -1339,7 +1448,11 @@
       updateCounts();
       runDetect();
     } catch (_) {
-      showToast("Povoľte prístup ku schránke alebo použite Ctrl+V");
+      showToast(
+        state.uiLang === "sk"
+          ? "Povoľte prístup ku schránke alebo použite Ctrl+V"
+          : "Allow clipboard access or press Ctrl+V"
+      );
     }
   });
 
@@ -2073,7 +2186,7 @@
             }
           } catch (err) {
             if (state.isLiveActive) {
-              $("live-status-text").textContent = `Chyba: ${err.message}`;
+              $("live-status-text").textContent = `${state.uiLang === "sk" ? "Chyba" : "Error"}: ${err.message}`;
             }
           }
         },
@@ -2156,7 +2269,7 @@
       $("gloss-tgt-term").value = "";
       $("gloss-note").value = "";
       loadGlossary();
-      showToast("Pojem pridaný do glosára");
+      showToast(state.uiLang === "sk" ? "Pojem pridaný do glosára" : "Term added to glossary");
     }
   });
   $("glossary-import-toggle").addEventListener("click", () => {
@@ -2178,7 +2291,11 @@
     $("glossary-csv-input").value = "";
     $("glossary-import-box").classList.add("hidden");
     loadGlossary();
-    showToast(`Importovaných pojmov: ${d.imported || 0}`);
+    showToast(
+      state.uiLang === "sk"
+        ? `Importovaných pojmov: ${d.imported || 0}`
+        : `Imported terms: ${d.imported || 0}`
+    );
   });
 
   // History events
@@ -2191,13 +2308,30 @@
       body: JSON.stringify({ keep_favorites: true }),
     });
     loadHistory();
-    showToast("História vyčistená (obľúbené ponechané)");
+    showToast(
+      state.uiLang === "sk"
+        ? "História vyčistená (obľúbené ponechané)"
+        : "History cleared (favorites kept)"
+    );
   });
   $("clear-cache-btn").addEventListener("click", async () => {
     await fetch("/api/cache/clear", { method: "POST" });
     loadHistory();
-    showToast("Pamäť prekladov vyčistená");
+    showToast(state.uiLang === "sk" ? "Pamäť prekladov vyčistená" : "Translation Memory cleared");
   });
+  const docCopyBtn = $("doc-copy-btn");
+  if (docCopyBtn) {
+    docCopyBtn.addEventListener("click", async () => {
+      const txt = $("doc-preview")?.textContent || "";
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast(t("copied"));
+      } catch (_) {
+        showToast(state.uiLang === "sk" ? "Skopírovanie zlyhalo" : "Copy failed");
+      }
+    });
+  }
 
   $("refresh-models-btn").addEventListener("click", refreshModels);
 

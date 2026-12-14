@@ -52,6 +52,7 @@ class DocumentTranslator(
         private const val MAX_ZIP_ENTRIES = 2000
         private const val MAX_ZIP_ENTRY_BYTES = 80L * 1024 * 1024 // 80 MB per XML/entry
         private const val MAX_ZIP_TOTAL_BYTES = 250L * 1024 * 1024 // 250 MB total uncompressed
+        private const val MAX_PREVIEW_CHARS = 250_000
     }
 
     private fun sanitizeFilename(raw: String): String {
@@ -228,7 +229,7 @@ class DocumentTranslator(
         onProgress(totalUnits, totalUnits, "Done")
         val full = outPages.joinToString("\n\n---\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, "text/markdown", totalUnits, resolvedSrc, targetLang, full.take(3000))
+        return AndroidDocResult(outFile, outName, "text/markdown", totalUnits, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
     }
 
     private suspend fun translateImageOcr(
@@ -260,7 +261,7 @@ class DocumentTranslator(
         onProgress(chunks.size.coerceAtLeast(1), chunks.size.coerceAtLeast(1), "Done")
         val full = outChunks.joinToString("\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, "text/plain", chunks.size, resolvedSrc, targetLang, full.take(3000))
+        return AndroidDocResult(outFile, outName, "text/plain", chunks.size, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
     }
 
     private fun splitIntoPdfChunks(text: String, maxChars: Int): List<String> {
@@ -305,17 +306,17 @@ class DocumentTranslator(
         var prevTgt = ""
 
         for ((idx, blk) in blocks.withIndex()) {
-            if (!coroutineContext.isActive) error("Preklad dokumentu zrušený.")
-            onProgress(idx, blocks.size.coerceAtLeast(1), "Odsek ${idx + 1}/${blocks.size}")
+            if (!coroutineContext.isActive) error("Document translation cancelled.")
+            onProgress(idx, blocks.size.coerceAtLeast(1), "Paragraph ${idx + 1}/${blocks.size}")
             val tr = translateUnit(blk.trim(), resolvedSrc, targetLang, prevSrc, prevTgt)
             outBlocks += tr
             prevSrc = blk.takeLast(240)
             prevTgt = tr.takeLast(240)
         }
-        onProgress(blocks.size.coerceAtLeast(1), blocks.size.coerceAtLeast(1), "Hotovo")
+        onProgress(blocks.size.coerceAtLeast(1), blocks.size.coerceAtLeast(1), "Done")
         val full = outBlocks.joinToString("\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, mime, blocks.size, resolvedSrc, targetLang, full.take(3000))
+        return AndroidDocResult(outFile, outName, mime, blocks.size, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
     }
 
     private suspend fun translateDocx(
@@ -328,7 +329,7 @@ class DocumentTranslator(
     ): AndroidDocResult {
         val entries = readZipEntries(bytes)
         val docXmlBytes = entries["word/document.xml"]
-            ?: error("Neplatný .docx súbor (chýba word/document.xml).")
+            ?: error("Invalid .docx file (missing word/document.xml).")
 
         val xmlDoc = parseXml(docXmlBytes)
         val wNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -356,9 +357,9 @@ class DocumentTranslator(
         var prevTgt = ""
 
         for ((idx, pair) in units.withIndex()) {
-            if (!coroutineContext.isActive) error("Preklad dokumentu zrušený.")
+            if (!coroutineContext.isActive) error("Document translation cancelled.")
             val (pEl, original) = pair
-            onProgress(idx, units.size.coerceAtLeast(1), "Odsek ${idx + 1}/${units.size}")
+            onProgress(idx, units.size.coerceAtLeast(1), "Paragraph ${idx + 1}/${units.size}")
             val translated = translateUnit(original, resolvedSrc, targetLang, prevSrc, prevTgt)
 
             // Put translated text in first <w:t> (preserving run & paragraph formatting) and clear remaining <w:t>
@@ -373,9 +374,9 @@ class DocumentTranslator(
             }
             prevSrc = original.takeLast(240)
             prevTgt = translated.takeLast(240)
-            if (preview.sumOf { it.length } < 3000) preview += translated
+            preview += translated
         }
-        onProgress(units.size.coerceAtLeast(1), units.size.coerceAtLeast(1), "Hotovo")
+        onProgress(units.size.coerceAtLeast(1), units.size.coerceAtLeast(1), "Done")
 
         entries["word/document.xml"] = serializeXml(xmlDoc)
         val outBytes = writeZipEntries(entries, storeMimetypeFirst = false)
@@ -387,7 +388,7 @@ class DocumentTranslator(
             unitsTranslated = units.size,
             sourceLang = resolvedSrc,
             targetLang = targetLang,
-            previewText = preview.joinToString("\n\n").take(3000),
+            previewText = preview.joinToString("\n\n").take(MAX_PREVIEW_CHARS),
         )
     }
 
@@ -401,7 +402,7 @@ class DocumentTranslator(
     ): AndroidDocResult {
         val entries = readZipEntries(bytes)
         val contentXmlBytes = entries["content.xml"]
-            ?: error("Neplatný .odt súbor (chýba content.xml).")
+            ?: error("Invalid .odt file (missing content.xml).")
 
         val xmlDoc = parseXml(contentXmlBytes)
         val textNs = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
@@ -429,9 +430,9 @@ class DocumentTranslator(
         var prevTgt = ""
 
         for ((idx, pair) in units.withIndex()) {
-            if (!coroutineContext.isActive) error("Preklad dokumentu zrušený.")
+            if (!coroutineContext.isActive) error("Document translation cancelled.")
             val (el, original) = pair
-            onProgress(idx, units.size.coerceAtLeast(1), "Odsek ${idx + 1}/${units.size}")
+            onProgress(idx, units.size.coerceAtLeast(1), "Paragraph ${idx + 1}/${units.size}")
             val translated = translateUnit(original, resolvedSrc, targetLang, prevSrc, prevTgt)
 
             // Preserve paragraph/heading attributes and first styled <text:span> if present
@@ -446,9 +447,9 @@ class DocumentTranslator(
 
             prevSrc = original.takeLast(240)
             prevTgt = translated.takeLast(240)
-            if (preview.sumOf { it.length } < 3000) preview += translated
+            preview += translated
         }
-        onProgress(units.size.coerceAtLeast(1), units.size.coerceAtLeast(1), "Hotovo")
+        onProgress(units.size.coerceAtLeast(1), units.size.coerceAtLeast(1), "Done")
 
         entries["content.xml"] = serializeXml(xmlDoc)
         val outBytes = writeZipEntries(entries, storeMimetypeFirst = true)
@@ -460,7 +461,7 @@ class DocumentTranslator(
             unitsTranslated = units.size,
             sourceLang = resolvedSrc,
             targetLang = targetLang,
-            previewText = preview.joinToString("\n\n").take(3000),
+            previewText = preview.joinToString("\n\n").take(MAX_PREVIEW_CHARS),
         )
     }
 
@@ -484,12 +485,12 @@ class DocumentTranslator(
             while (entry != null) {
                 val name = entry.name
                 if (name.startsWith("/") || name.startsWith("\\") || name.contains("..")) {
-                    error("Blokovaný nebezpečný ZIP archív (path traversal: $name).")
+                    error("Blocked unsafe ZIP archive (path traversal: $name).")
                 }
                 if (!entry.isDirectory) {
                     entryCount++
                     if (entryCount > MAX_ZIP_ENTRIES) {
-                        error("Archív dokumentu obsahuje príliš veľa položiek (limit $MAX_ZIP_ENTRIES).")
+                        error("Document archive contains too many entries (limit $MAX_ZIP_ENTRIES).")
                     }
                     val baos = ByteArrayOutputStream()
                     val buf = ByteArray(32 * 1024)
@@ -543,7 +544,7 @@ class DocumentTranslator(
         // Explicit XXE / DTD / Billion-Laughs rejection before DOM parsing
         val head = bytes.copyOfRange(0, minOf(bytes.size, 8192)).toString(Charsets.UTF_8)
         if (head.contains("<!DOCTYPE", ignoreCase = true) || head.contains("<!ENTITY", ignoreCase = true)) {
-            error("Blokovaný nebezpečný XML dokument (DOCTYPE/ENTITY zakázané kvôli ochrane proti XXE).")
+            error("Blocked unsafe XML document (DOCTYPE/ENTITY disabled for XXE protection).")
         }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true

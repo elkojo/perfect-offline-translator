@@ -39,19 +39,19 @@
       <div class="topbar-right">
         <a class="web-link-pill" href="https://offlinetranslator.app" target="_blank" rel="noopener noreferrer" title="offlinetranslator.app">offlinetranslator.app</a>
 
-        <button class="btn btn-donate btn-sm" id="donate-btn" type="button" title="Podporiť vývoj (BTC Lightning, XMR, ZEC)">
+        <button class="btn btn-donate btn-sm" id="donate-btn" type="button" title="Support development (BTC Lightning, XMR, ZEC)">
           <span>⚡</span>
           <span data-i18n="donate_btn">Podporiť</span>
         </button>
 
-        <div class="offline-badge" id="offline-status-badge" title="Všetky preklady bežia lokálne na vašom PC">
+        <div class="offline-badge" id="offline-status-badge" title="All translations run 100% locally on your computer">
           <span class="status-dot" id="ollama-dot"></span>
           <span id="offline-badge-text">100% Offline</span>
         </div>
 
         <div class="model-picker-wrap">
           <label for="model-select" class="sr-only">Model</label>
-          <select id="model-select" class="select-compact" title="Lokálny offline AI model"></select>
+          <select id="model-select" class="select-compact" title="Local offline AI model"></select>
         </div>
 
         <button class="icon-btn" id="ui-lang-btn" title="Switch UI language (SK / EN)">EN</button>
@@ -75,7 +75,7 @@
               <span id="detected-badge" class="detected-badge hidden"></span>
             </div>
 
-            <button id="swap-btn" class="swap-btn" title="Vymeniť jazyky (Ctrl+Shift+S)" aria-label="Swap languages">
+            <button id="swap-btn" class="swap-btn" title="Swap languages (Ctrl+Shift+S)" aria-label="Swap languages">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
                 <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
@@ -93,7 +93,7 @@
               <select id="tone-select" class="select-compact"></select>
             </div>
 
-            <label class="checkbox-pill" title="Chráni URL, e-maily, kód v backtickoch a premenné pred poškodením">
+            <label class="checkbox-pill" title="Protects URLs, emails, backtick code, and variables from modification">
               <input type="checkbox" id="preserve-code-cb" checked />
               <span data-i18n="preserve_code">Zachovať kód / URL</span>
             </label>
@@ -104,7 +104,7 @@
               <span id="context-active-dot" class="mini-dot hidden"></span>
             </button>
 
-            <button id="live-toggle-btn" class="btn btn-secondary btn-sm" type="button" title="Živý offline tlmočník (Parakeet-TDT / Whisper)">
+            <button id="live-toggle-btn" class="btn btn-secondary btn-sm" type="button" title="Live offline interpreter (Parakeet-TDT / Whisper)">
               <span>🎙️</span>
               <span data-i18n="live_btn">Live</span>
             </button>
@@ -117,7 +117,7 @@
             <div class="live-title-wrap">
               <span id="live-dot" class="live-dot"></span>
               <strong data-i18n="live_title">Živý offline tlmočník</strong>
-              <span id="live-status-text" class="muted small">Počúvam...</span>
+              <span id="live-status-text" class="muted small">Listening...</span>
             </div>
             <div class="live-controls">
               <label class="checkbox-pill">
@@ -203,7 +203,7 @@
                 <span class="muted" data-i18n="ready_status">Pripravený (100% lokálne)</span>
               </div>
               <div class="pane-actions">
-                <button id="fav-btn" class="icon-btn hidden" title="Pridať do obľúbených" aria-label="Favorite">☆</button>
+                <button id="fav-btn" class="icon-btn hidden" title="Toggle favorite" aria-label="Favorite">☆</button>
                 <button id="alternatives-btn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="alternatives_btn">Alternatívy a nuansy</button>
                 <button id="speak-target-btn" class="btn btn-secondary btn-sm" type="button" title="Prečítať preklad nahlas (100% offline)">🔊 <span data-i18n="speak_btn">Prečítať</span></button>
                 <button id="copy-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="copy">Kopírovať</button>
@@ -270,7 +270,7 @@
 
           <div id="doc-progress-wrap" class="doc-progress hidden">
             <div class="progress-top">
-              <span id="doc-progress-msg">Prekladám...</span>
+              <span id="doc-progress-msg" data-i18n="translating">Translating locally...</span>
               <strong id="doc-progress-pct">0%</strong>
             </div>
             <div class="progress-track"><div id="doc-progress-bar" class="progress-fill"></div></div>
@@ -282,8 +282,12 @@
                 <h3 data-i18n="doc_done">Dokument je preložený</h3>
                 <span class="muted small" id="doc-result-meta"></span>
               </div>
-              <a id="doc-download-link" class="btn btn-primary" href="#" download data-i18n="download_doc">Stiahnuť preložený súbor</a>
+              <div class="row-actions">
+                <button id="doc-copy-btn" class="btn btn-secondary" type="button" data-i18n="copy">Copy</button>
+                <a id="doc-download-link" class="btn btn-primary" href="#" download data-i18n="download_doc">Download translated file</a>
+              </div>
             </div>
+            <div id="doc-preview-notice" class="muted small hidden" style="margin-bottom:0.5rem;"></div>
             <pre id="doc-preview" class="doc-preview"></pre>
           </div>
         </div>
@@ -314,7 +318,7 @@
           </form>
 
           <div id="glossary-import-box" class="import-box hidden">
-            <textarea id="glossary-csv-input" class="text-input" rows="4" placeholder="source_term,target_term,note&#10;machine learning,strojové učenie,IT&#10;pull request,žiadosť o začlenenie,Git"></textarea>
+            <textarea id="glossary-csv-input" class="text-input" rows="4" placeholder="source_term,target_term,note&#10;machine learning,maschinelles Lernen,IT&#10;pull request,Pull-Request,Git"></textarea>
             <div class="row-actions">
               <button id="glossary-import-submit" class="btn btn-primary btn-sm" type="button" data-i18n="run_import">Importovať riadky</button>
             </div>
@@ -380,7 +384,7 @@
 
           <div id="pull-progress-box" class="doc-progress hidden" style="margin-top: 1rem;">
             <div class="progress-top">
-              <span id="pull-progress-msg">Sťahujem model...</span>
+              <span id="pull-progress-msg">Downloading model...</span>
               <strong id="pull-progress-pct"></strong>
             </div>
             <div class="progress-track"><div id="pull-progress-bar" class="progress-fill"></div></div>
@@ -390,7 +394,7 @@
           <p class="muted small" id="stt-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="stt_models_sub">NVIDIA Parakeet-TDT 0.6B v3 a OpenAI Whisper Large-v3-Turbo bežia 100 % lokálne cez Sherpa-ONNX pre diktovanie aj živý preklad.</p>
           <div id="stt-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
             <div class="progress-top">
-              <span id="stt-pull-progress-msg">Sťahujem model reči...</span>
+              <span id="stt-pull-progress-msg">Downloading speech model...</span>
               <strong id="stt-pull-progress-pct"></strong>
             </div>
             <div class="progress-track"><div id="stt-pull-progress-bar" class="progress-fill"></div></div>
@@ -404,7 +408,7 @@
           </div>
           <div id="tts-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
             <div class="progress-top">
-              <span id="tts-pull-progress-msg">Sťahujem hlas...</span>
+              <span id="tts-pull-progress-msg">Downloading voice...</span>
               <strong id="tts-pull-progress-pct"></strong>
             </div>
             <div class="progress-track"><div id="tts-pull-progress-bar" class="progress-fill"></div></div>

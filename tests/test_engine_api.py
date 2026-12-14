@@ -297,6 +297,61 @@ class TestEngineAndApi(unittest.TestCase):
         self.assertEqual(len(adata["alternatives"]), 2)
         self.assertEqual(len(adata["nuances"]), 1)
 
+    def test_document_preview_not_cropped_and_english_defaults(self):
+        # 1. Default seeded context presets must be English (no hardcoded Slovak)
+        presets = self.store.list_presets()
+        names = [p["name"] for p in presets]
+        self.assertIn("IT / Docs", names)
+        self.assertIn("Business Email (Formal)", names)
+        for p in presets:
+            self.assertNotIn("vykanie", p["name"].lower())
+            self.assertNotIn("dokumentácia", p["name"].lower())
+
+        # 2. Translating a long .txt document (>6,000 chars) must keep the COMPLETE text in preview_text
+        #    and emit English progress strings (zero Slovak leakage).
+        long_line = " ".join(f"Sentence_{i}_offline_context" for i in range(1, 320))
+        self.assertGreater(len(long_line), 6000)
+        progress_msgs: list[str] = []
+        res = translate_document(
+            self.engine,
+            filename="long_report.txt",
+            content=long_line.encode("utf-8"),
+            source_lang="en",
+            target_lang="de",
+            model="huihui_ai/Qwen4-abliterated",
+            progress_cb=lambda _c, _t, m: progress_msgs.append(m),
+        )
+        full_out = res.output_bytes.decode("utf-8")
+        self.assertFalse(res.preview_truncated)
+        self.assertEqual(res.preview_text, full_out)
+        self.assertEqual(res.total_chars, len(full_out))
+        self.assertGreater(len(res.preview_text), 6000)
+        self.assertIn("Translating text document...", progress_msgs)
+        self.assertIn("Done", progress_msgs)
+        self.assertFalse(any("Prekladám" in m or "Hotovo" in m for m in progress_msgs))
+
+        # 3. Translating a multi-paragraph .docx (>6,000 chars) must also keep complete preview & English progress
+        doc = Document()
+        for i in range(1, 95):
+            doc.add_paragraph(f"Paragraph {i}: The quick brown fox jumps over the lazy dog completely offline.")
+        buf = io.BytesIO()
+        doc.save(buf)
+        docx_msgs: list[str] = []
+        dres = translate_document(
+            self.engine,
+            filename="big.docx",
+            content=buf.getvalue(),
+            source_lang="en",
+            target_lang="de",
+            model="huihui_ai/Qwen4-abliterated",
+            progress_cb=lambda _c, _t, m: docx_msgs.append(m),
+        )
+        self.assertFalse(dres.preview_truncated)
+        self.assertGreater(len(dres.preview_text), 6000)
+        self.assertIn("Paragraph 1/94", docx_msgs)
+        self.assertIn("Done", docx_msgs)
+        self.assertFalse(any("Odsek" in m or "Hotovo" in m for m in docx_msgs))
+
 
 if __name__ == "__main__":
     unittest.main()

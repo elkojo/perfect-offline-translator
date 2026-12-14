@@ -882,13 +882,15 @@ html, body {
 }
 
 .doc-preview {
-  max-height: 320px;
+  max-height: 520px;
   overflow: auto;
   padding: 1rem;
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
   font-family: inherit;
   font-size: 0.9rem;
 }

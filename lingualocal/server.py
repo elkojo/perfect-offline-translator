@@ -344,7 +344,7 @@ def create_app(
                 job.result = res
                 job.status = "done"
                 job.current = job.total
-                job.message = "Preklad dokumentu dokončený"
+                job.message = "Document translation complete"
             except Exception as exc:
                 job.status = "error"
                 job.error = str(exc)
@@ -375,6 +375,8 @@ def create_app(
             payload["target_lang"] = job.result.target_lang
             payload["model"] = job.result.model
             payload["preview_text"] = job.result.preview_text
+            payload["preview_truncated"] = job.result.preview_truncated
+            payload["total_chars"] = job.result.total_chars
         return jsonify(payload)
 
     @app.route("/api/documents/jobs/<job_id>/download", methods=["GET"])

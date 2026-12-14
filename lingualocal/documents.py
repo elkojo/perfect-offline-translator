@@ -68,6 +68,16 @@ _SRT_TIMESTAMP_RE = re.compile(
 ProgressCallback = Callable[[int, int, str], None]
 
 
+MAX_PREVIEW_CHARS = 500_000
+
+
+def _make_preview(text: str) -> tuple[str, bool, int]:
+    total = len(text)
+    if total <= MAX_PREVIEW_CHARS:
+        return text, False, total
+    return text[:MAX_PREVIEW_CHARS], True, total
+
+
 @dataclass
 class DocumentTranslationResult:
     output_bytes: bytes
@@ -78,6 +88,8 @@ class DocumentTranslationResult:
     target_lang: str
     model: str
     preview_text: str
+    preview_truncated: bool = False
+    total_chars: int = 0
 
 
 def translate_document(
@@ -109,7 +121,7 @@ def translate_document(
     if ext in {".txt", ".md", ".markdown"}:
         text = content.decode("utf-8", errors="replace")
         if progress_cb:
-            progress_cb(0, 1, "Prekladám textový dokument...")
+            progress_cb(0, 1, "Translating text document...")
         res = engine.translate(
             TranslationRequest(
                 text=text,
@@ -123,7 +135,8 @@ def translate_document(
             )
         )
         if progress_cb:
-            progress_cb(1, 1, "Hotovo")
+            progress_cb(1, 1, "Done")
+        preview_text, preview_truncated, total_chars = _make_preview(res.translated_text)
         return DocumentTranslationResult(
             output_bytes=res.translated_text.encode("utf-8"),
             output_filename=f"{out_stem}{ext}",
@@ -132,7 +145,9 @@ def translate_document(
             source_lang=res.source_lang,
             target_lang=res.target_lang,
             model=res.model,
-            preview_text=res.translated_text[:3000],
+            preview_text=preview_text,
+            preview_truncated=preview_truncated,
+            total_chars=total_chars,
         )
 
     if ext == ".docx":
@@ -288,7 +303,7 @@ def _translate_docx(
     for idx, para in enumerate(paragraphs, start=1):
         original = para.text
         if progress_cb:
-            progress_cb(idx - 1, max(total, 1), f"Odsek {idx}/{total}")
+            progress_cb(idx - 1, max(total, 1), f"Paragraph {idx}/{total}")
         translated = _translate_unit_with_context(
             engine,
             text=original,
@@ -313,14 +328,14 @@ def _translate_docx(
 
         prev_src = extract_context_tail(original)
         prev_tgt = extract_context_tail(translated)
-        if len("\n".join(preview_lines)) < 3000:
-            preview_lines.append(translated)
+        preview_lines.append(translated)
 
     if progress_cb:
-        progress_cb(max(total, 1), max(total, 1), "Hotovo")
+        progress_cb(max(total, 1), max(total, 1), "Done")
 
     out_buf = io.BytesIO()
     doc.save(out_buf)
+    preview_text, preview_truncated, total_chars = _make_preview("\n\n".join(preview_lines))
     return DocumentTranslationResult(
         output_bytes=out_buf.getvalue(),
         output_filename=f"{out_stem}.docx",
@@ -329,7 +344,9 @@ def _translate_docx(
         source_lang=resolved_src,
         target_lang=resolved_tgt,
         model=model_name,
-        preview_text="\n\n".join(preview_lines)[:3000],
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
     )
 
 
@@ -353,7 +370,7 @@ def _translate_odt(
 
     with zipfile.ZipFile(io.BytesIO(content), "r") as zin:
         if "content.xml" not in zin.namelist():
-            raise ValueError("Neplatný .odt súbor (chýba content.xml).")
+            raise ValueError("Invalid .odt file (missing content.xml).")
         raw_xml = zin.read("content.xml")
         _assert_safe_xml_bytes(raw_xml)
 
@@ -385,7 +402,7 @@ def _translate_odt(
 
         for idx, (elem, original) in enumerate(units, start=1):
             if progress_cb:
-                progress_cb(idx - 1, max(total, 1), f"Odsek {idx}/{total}")
+                progress_cb(idx - 1, max(total, 1), f"Paragraph {idx}/{total}")
             translated = _translate_unit_with_context(
                 engine,
                 text=original,
@@ -429,11 +446,10 @@ def _translate_odt(
 
             prev_src = extract_context_tail(original)
             prev_tgt = extract_context_tail(translated)
-            if len("\n".join(preview_lines)) < 3000:
-                preview_lines.append(translated)
+            preview_lines.append(translated)
 
         if progress_cb:
-            progress_cb(max(total, 1), max(total, 1), "Hotovo")
+            progress_cb(max(total, 1), max(total, 1), "Done")
 
         updated_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
         out_buf = io.BytesIO()
@@ -449,6 +465,7 @@ def _translate_odt(
                 else:
                     zout.writestr(info, zin.read(info.filename))
 
+    preview_text, preview_truncated, total_chars = _make_preview("\n\n".join(preview_lines))
     return DocumentTranslationResult(
         output_bytes=out_buf.getvalue(),
         output_filename=f"{out_stem}.odt",
@@ -457,7 +474,9 @@ def _translate_odt(
         source_lang=resolved_src,
         target_lang=resolved_tgt,
         model=model_name,
-        preview_text="\n\n".join(preview_lines)[:3000],
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
     )
 
 
@@ -511,7 +530,7 @@ def _translate_pdf(
 
     for idx, (page_num, page_text) in enumerate(non_empty_pages, start=1):
         if progress_cb:
-            progress_cb(idx - 1, total, f"Strana {page_num} ({idx}/{total})")
+            progress_cb(idx - 1, total, f"Page {page_num} ({idx}/{total})")
         translated = _translate_unit_with_context(
             engine,
             text=page_text,
@@ -526,14 +545,15 @@ def _translate_pdf(
             prev_translation=prev_tgt,
             preserve_code=preserve_code,
         )
-        translated_pages.append(f"## Strana {page_num}\n\n{translated}")
+        translated_pages.append(f"## Page {page_num}\n\n{translated}")
         prev_src = extract_context_tail(page_text)
         prev_tgt = extract_context_tail(translated)
 
     if progress_cb:
-        progress_cb(total, total, "Hotovo")
+        progress_cb(total, total, "Done")
 
     full_md = "\n\n---\n\n".join(translated_pages)
+    preview_text, preview_truncated, total_chars = _make_preview(full_md)
     return DocumentTranslationResult(
         output_bytes=full_md.encode("utf-8"),
         output_filename=f"{out_stem}.md",
@@ -542,7 +562,9 @@ def _translate_pdf(
         source_lang=resolved_src,
         target_lang=resolved_tgt,
         model=model_name,
-        preview_text=full_md[:3000],
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
     )
 
 
@@ -580,6 +602,7 @@ def _translate_image(
     )
     if progress_cb:
         progress_cb(2, 2, "Done")
+    preview_text, preview_truncated, total_chars = _make_preview(res.translated_text)
     return DocumentTranslationResult(
         output_bytes=res.translated_text.encode("utf-8"),
         output_filename=f"{out_stem}.txt",
@@ -588,7 +611,9 @@ def _translate_image(
         source_lang=res.source_lang,
         target_lang=res.target_lang,
         model=res.model,
-        preview_text=res.translated_text[:3000],
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
     )
 
 
@@ -650,7 +675,7 @@ def _translate_subtitles(
             continue
         done_cues += 1
         if progress_cb:
-            progress_cb(done_cues - 1, max(cue_total, 1), f"Titulok {done_cues}/{cue_total}")
+            progress_cb(done_cues - 1, max(cue_total, 1), f"Subtitle {done_cues}/{cue_total}")
         cue_text = "\n".join(body)
         translated = _translate_unit_with_context(
             engine,
@@ -671,9 +696,10 @@ def _translate_subtitles(
         prev_tgt = translated
 
     if progress_cb:
-        progress_cb(max(cue_total, 1), max(cue_total, 1), "Hotovo")
+        progress_cb(max(cue_total, 1), max(cue_total, 1), "Done")
 
     final_srt = "\n\n".join(out_blocks)
+    preview_text, preview_truncated, total_chars = _make_preview(final_srt)
     return DocumentTranslationResult(
         output_bytes=final_srt.encode("utf-8"),
         output_filename=f"{out_stem}{ext}",
@@ -682,5 +708,7 @@ def _translate_subtitles(
         source_lang=resolved_src,
         target_lang=resolved_tgt,
         model=model_name,
-        preview_text=final_srt[:3000],
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
     )

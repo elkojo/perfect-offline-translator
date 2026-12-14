@@ -96,36 +96,46 @@ class LocalStorage:
                 );
                 """
             )
-            # Seed useful built-in context presets if empty
+            # Seed useful built-in context presets in English if empty (and migrate untouched legacy Slovak seeds)
+            builtin_defaults = [
+                (
+                    "IT / Docs",
+                    "technical",
+                    "Technical software documentation. Keep function names, API endpoints, and standard IT terminology accurate and natural.",
+                    "IT / Dokumentácia",
+                ),
+                (
+                    "Business Email (Formal)",
+                    "business",
+                    "Official business communication with a client. Polite, concise, and professional formal register.",
+                    "Biznis e-mail (vykanie)",
+                ),
+                (
+                    "Legal Contract",
+                    "legal",
+                    "Contractual or legal document. Maintain strict precision of obligations, clauses, and terminology without simplifying.",
+                    "Právna zmluva",
+                ),
+                (
+                    "Games / Dialogue (Informal)",
+                    "informal",
+                    "Natural conversational dialogue between characters in a game or film. Preserve emotion, slang, and pacing.",
+                    "Hry / Dialóg (tykanie)",
+                ),
+            ]
             count = conn.execute("SELECT COUNT(*) FROM context_presets").fetchone()[0]
             if count == 0:
                 now = _utc_now()
-                defaults = [
-                    (
-                        "IT / Dokumentácia",
-                        "technical",
-                        "Technická softvérová dokumentácia. Zachovaj názvy funkcií, API endpointy a bežné IT termíny v prirodzenej odbornej podobe.",
-                    ),
-                    (
-                        "Biznis e-mail (vykanie)",
-                        "business",
-                        "Oficiálna firemná komunikácia s klientom. Zdvorilé, vecné a profesionálne vykanie.",
-                    ),
-                    (
-                        "Právna zmluva",
-                        "legal",
-                        "Zmluvný alebo právny dokument. Absolútna presnosť záväzkov, podmienok a pojmov bez zjednodušovania.",
-                    ),
-                    (
-                        "Hry / Dialóg (tykanie)",
-                        "informal",
-                        "Prirodzený hovorový dialóg medzi postavami v hre alebo filme. Zachovaj emóciu, slang a tempo reči.",
-                    ),
-                ]
                 conn.executemany(
                     "INSERT OR IGNORE INTO context_presets (name, tone, context_note, created_at) VALUES (?, ?, ?, ?)",
-                    [(n, t, c, now) for n, t, c in defaults],
+                    [(n, t, c, now) for n, t, c, _legacy in builtin_defaults],
                 )
+            else:
+                for en_name, tone, en_note, legacy_sk_name in builtin_defaults:
+                    conn.execute(
+                        "UPDATE context_presets SET name = ?, context_note = ? WHERE name = ?",
+                        (en_name, en_note, legacy_sk_name),
+                    )
 
     # ---- Translation Memory ----
 
