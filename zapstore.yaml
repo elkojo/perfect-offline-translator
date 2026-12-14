@@ -1,13 +1,17 @@
 repository: https://github.com/wilderko/perfect-offline-translator
 website: https://offlinetranslator.app
 name: Perfect Offline Translator
-summary: Context-aware offline AI translator like DeepL — 3 themes, Live Voice, Offline OCR PDFs & Floating Highlight-to-Translate
+summary: Context-aware offline AI translator — Google Tensor NPU & GPU (LiteRT-LM), Live Voice, Offline OCR & Floating Translate
 description: |
   Perfect Offline Translator understands the full context, idioms, and tone of your text — just like DeepL or Google Translate — while running 100% offline, which is its biggest advantage. Zero cloud traffic, zero tracking, works even in Airplane Mode.
 
-  Powered by on-device GGUF models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, ultra-lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB, Qwen3.5) via bundled llama.cpp with ARMv9 NEON acceleration, bundled Sherpa-ONNX (ASR + VAD + TTS), and open-source Tesseract 5 offline OCR (zero Google Play Services — GrapheneOS ready!).
+  Powered by a dual 100% offline engine with ZERO Google Play Services (GrapheneOS ready!):
+  - 🚀 Google LiteRT-LM (Apache-2.0): hardware-accelerated Google Tensor G5/G6 EdgeTPU NPU & Android GPU (ML Drift) running official Gemma 4 E2B / E4B `.litertlm` models (up to 50 tok/s, <1 GB CPU RAM!)
+  - ⚡ llama.cpp ARMv9 NEON: dedicated GGUF models (Google TranslateGemma 4B i1-Q6_K / i1-Q4_K_M, ultra-lightweight Tencent Hy-MT3 1.8B 588 MB–1.35 GB, Qwen3.5)
+  - 🎙️ Bundled Sherpa-ONNX (ASR + VAD + TTS) & open-source Tesseract 5 offline OCR
 
   Highlights:
+  - 🚀 Native Google Tensor G5/G6 NPU & GPU Acceleration (LiteRT-LM): unlocks Pixel's hardware EdgeTPU NPU & mobile GPUs for instant Gemma 4 translations with under 1 GB CPU RAM — 100% offline, zero Play Services
   - 🎨 Redesigned UI with 3 Signature Themes (Carbon OLED black/white, Snow white/black, and Neon Cypherpunk) + first-launch theme picker
   - ⚡ Floating Highlight-to-Translate Overlay: select text in Chrome, Brave, Firefox, or any Android app → tap "Perfect Translate" for an instant floating popup right over your browser (reuses the loaded offline model with 🔊 Listen & 📋 Copy)
   - 👁️ 100% Offline OCR for Scanned PDFs & Photos: automatically reads image-only / non-copyable PDFs (up to 150 MB) and .png/.jpg images via bundled open-source Tesseract 5 OCR across 55 languages

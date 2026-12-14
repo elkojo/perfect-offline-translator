@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -1300,22 +1301,61 @@ private fun DocumentsTab(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Button(onClick = { saveDocPicker.launch(res.outputFilename) }) {
-                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(s.docSaveBtn)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(
+                                onClick = {
+                                    val fullText = try {
+                                        if (res.outputFilename.endsWith(".txt", true) || res.outputFilename.endsWith(".md", true)) {
+                                            res.outputFile.readText(Charsets.UTF_8)
+                                        } else {
+                                            res.previewText
+                                        }
+                                    } catch (_: Throwable) {
+                                        res.previewText
+                                    }
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("Translated document", fullText))
+                                    Toast.makeText(context, s.copiedToast, Toast.LENGTH_SHORT).show()
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(s.copyBtnLabel)
+                            }
+                            Button(
+                                onClick = { saveDocPicker.launch(res.outputFilename) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(s.docSaveBtn)
+                            }
                         }
+                    }
+                    if (res.previewTruncated) {
+                        Text(
+                            if (s.code == "sk") {
+                                "Zobrazených prvých %,d z %,d znakov — kompletný dokument uložte cez tlačidlo Uložiť.".format(res.previewText.length, res.totalChars)
+                            } else {
+                                "Showing first %,d of %,d characters — tap Save for the complete document.".format(res.previewText.length, res.totalChars)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            res.previewText.ifBlank { "—" },
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(10.dp),
-                        )
+                        SelectionContainer {
+                            Text(
+                                res.previewText.ifBlank { "—" },
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1655,19 +1695,24 @@ private fun ModelsTab(
         Text(s.recommendedModelsTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         val installedNames = state.installedModels.map { it.name }.toSet()
         val autoId = state.deviceReport?.recommendedModel?.id
-        LanguageCatalog.recommendedGgufs.forEach { spec ->
+        val visibleSpecs = LanguageCatalog.recommendedModelsForDevice(state.deviceReport?.socName.orEmpty())
+        visibleSpecs.forEach { spec ->
             val alreadyInstalled = spec.filename in installedNames
             val isRecommendedForThisPhone = spec.id == autoId
-            val tierBadge = when (spec.tier) {
-                DeviceTier.FLAGSHIP -> s.tierFlagship
-                DeviceTier.BALANCED -> s.tierBalanced
-                DeviceTier.LITE -> s.tierLite
+            val formatBadge = when {
+                spec.profile == "litert_npu" -> "🚀 LiteRT Tensor NPU"
+                spec.isLiteRt -> "⚡ LiteRT GPU"
+                else -> when (spec.tier) {
+                    DeviceTier.FLAGSHIP -> s.tierFlagship
+                    DeviceTier.BALANCED -> s.tierBalanced
+                    DeviceTier.LITE -> s.tierLite
+                }
             }
-            val desc = when (spec.id) {
-                "translategemma-4b-q6" -> s.tierFlagshipDesc
-                "translategemma-4b-i1" -> s.tierBalancedDesc
-                "hy-mt3-1.8b-q4" -> if (s.code == "sk") spec.descriptionSk else "⚡ Official Tencent Hy-MT3 1.8B (Apache-2.0, 102 languages incl. SK/CZ). 2.4× lighter & faster than Gemma (~1.6 GB RAM)."
-                "hy-mt3-1.8b-iq2" -> if (s.code == "sk") spec.descriptionSk else "🪶 Ultra-light 588 MB 2-bit Hy-MT3 1.8B (102 languages incl. SK/CZ) for low-RAM / small-storage phones (~800 MB RAM)."
+            val desc = when {
+                s.code == "sk" -> spec.descriptionSk
+                spec.descriptionEn.isNotBlank() -> spec.descriptionEn
+                spec.id == "translategemma-4b-q6" -> s.tierFlagshipDesc
+                spec.id == "translategemma-4b-i1" -> s.tierBalancedDesc
                 else -> s.qwen4bDesc
             }
             Card(
@@ -1688,7 +1733,7 @@ private fun ModelsTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(spec.title, fontWeight = FontWeight.Bold)
                             Text(
-                                tierBadge + if (isRecommendedForThisPhone) "  ${s.recommendedForThisPhone}" else "",
+                                formatBadge + if (isRecommendedForThisPhone) "  ${s.recommendedForThisPhone}" else "",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,

@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.5.0 (2026-12-14)
+
+### Added
+- **🚀 Native Google LiteRT-LM Hardware Acceleration on Android (Google Tensor G5/G6 EdgeTPU NPU & GPU ML Drift — Zero Play Services)**:
+  - Bundled official Apache-2.0 **Google LiteRT-LM (`litertlm-android:0.20.1`)** + **Google Tensor NPU Dispatch (`litert-npu-runtime-google-tensor:2.4.1`, `libLiteRtDispatch_GoogleTensor.so`)** with all transitive `com.google.android.play` / `com.google.android.gms` dependencies stripped (`0` Google Play Services, GrapheneOS ready!).
+  - **Automatic Hardware Accelerator Pipeline (`LocalInferenceEngine`)**: `.litertlm` models run directly on **`⚡ Tensor NPU`** (`/dev/edgetpu` on Pixel 10/11) → **`⚡ LiteRT GPU`** (ML Drift / OpenCL on Pixels, Snapdragon, MediaTek) → **`LiteRT CPU`** (XNNPACK), with `ThinkingConfig(enableThinking = false)` for instant, clean translations and live accelerator badge in status/telemetry.
+  - **Official Ungated Apache-2.0 Google Gemma 4 `.litertlm` Catalog**:
+    - **Gemma 4 E2B — Google Tensor G5 NPU (`3.06 GB`, <1 GB CPU RAM)** — automatically detected & recommended on Pixel 10 (`Tensor G5`).
+    - **Gemma 4 E2B — Google Tensor G6 NPU (`3.29 GB`)** — automatically detected & recommended on Pixel 11 (`Tensor G6`).
+    - **Gemma 4 E4B — LiteRT GPU High Quality (`3.16 GB`, 140+ languages)** & **Gemma 4 E2B — LiteRT GPU Fast (`2.23 GB`, ~0.7 GB CPU RAM, up to 50 tok/s)** — works on all Android devices alongside existing `llama.cpp` GGUF models (`TranslateGemma 4B`, `Tencent Hy-MT3 1.8B`, `Qwen3.5 4B`).
+  - Shared `AppRuntime` lets **Highlight-to-Translate (`Perfect Translate`)**, **Live 2-Way Voice Interpreter**, **Document + OCR Translation**, and **Alternatives** all run on the loaded Tensor NPU / GPU LiteRT-LM model seamlessly.
+  - Supports importing local `.litertlm` files offline in addition to `.gguf`.
+- **Android Document Preview Copy Button, Text Selection & Truncation Notice**:
+  - Added a 1-click **Copy** button, free text selection (`SelectionContainer`), and an explicit truncation notice (only for huge documents >250k chars; saved file always contains 100%) on the Android translated document card.
+
 ## v1.4.1 (2026-12-14)
 
 ### Fixed

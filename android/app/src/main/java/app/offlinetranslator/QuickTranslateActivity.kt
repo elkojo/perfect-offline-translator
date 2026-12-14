@@ -185,11 +185,14 @@ private fun QuickTranslateOverlay(
         statusText = s.translatingLocal
         activeJob = scope.launch {
             try {
-                // Ensure offline GGUF model is loaded in shared AppRuntime
+                // Ensure offline LiteRT-LM or GGUF model is loaded in shared AppRuntime
                 if (AppRuntime.inferenceEngine.currentLoadedPath == null) {
                     statusText = s.loadingModel
                     val installed = AppRuntime.modelManager.listInstalledModels()
-                    val picked = installed.firstOrNull()
+                    val savedPath = AppRuntime.prefs(context).getString("active_model_path", null)
+                    val picked = installed.firstOrNull { it.path == savedPath }
+                        ?: installed.firstOrNull { it.isLiteRt }
+                        ?: installed.firstOrNull()
                         ?: error("No offline model installed yet. Open Perfect Offline Translator to download one.")
                     val ok = AppRuntime.modelLoadMutex.withLock {
                         if (AppRuntime.inferenceEngine.currentLoadedPath != null) {

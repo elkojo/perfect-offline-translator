@@ -27,6 +27,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OfflineTranslator">
 
+        <!-- Optional vendor GPU/NPU native libs for Google LiteRT-LM acceleration (zero Play Services) -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+
         <service
             android:name=".engine.ModelDownloadService"
             android:exported="false"

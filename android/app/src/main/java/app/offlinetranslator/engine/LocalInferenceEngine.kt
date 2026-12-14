@@ -1,5 +1,18 @@
 package app.offlinetranslator.engine
 
+import android.content.Context
+import android.util.Log
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.Conversation
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.LogSeverity
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
+import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
 import com.llamatik.core.platform.GenStream
 import com.llamatik.core.platform.LlamaBridge
 import kotlinx.coroutines.Dispatchers
@@ -11,11 +24,13 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
 import java.net.URL
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -31,13 +46,14 @@ sealed class StreamEvent {
 }
 
 /**
- * Dual offline/private inference backend:
- * 1) 100% On-device llama.cpp GGUF via Llamatik (works in Airplane Mode)
- * 2) Optional Private LAN offload to your Linux PC running Perfect Offline Translator + local Ollama
+ * Multi-backend 100% offline/private inference engine:
+ * 1) Google LiteRT-LM (.litertlm) — hardware-accelerated Google Tensor G5/G6 EdgeTPU NPU & Android GPU (ML Drift)
+ * 2) llama.cpp (.gguf via Llamatik) — ARMv9 NEON CPU for TranslateGemma 4B, Tencent Hy-MT3 1.8B, Qwen3.5
+ * 3) Optional Private LAN offload to your Linux PC running Perfect Offline Translator + local Ollama
  */
-class LocalInferenceEngine {
-    // llama.cpp / Llamatik shares a single native llama_context; serialize every native call
-    // so Live Translation, QuickTranslateActivity, and manual Translate never race in ggml/KV cache.
+class LocalInferenceEngine(private val appContext: Context? = null) {
+    // Serialize every native llama.cpp / LiteRT-LM call so Live Translation, QuickTranslateActivity,
+    // and manual Translate never collide in native KV cache or accelerator handles.
     private val nativeLock = Any()
     private val generationSeq = AtomicLong(0L)
 
@@ -47,7 +63,44 @@ class LocalInferenceEngine {
     @Volatile
     private var loadedProfile: String = "llm"
 
+    @Volatile
+    private var isLlamaLoaded: Boolean = false
+
+    @Volatile
+    private var liteRtEngine: Engine? = null
+
+    @Volatile
+    private var activeLiteRtConversation: Conversation? = null
+
+    @Volatile
+    var activeBackendLabel: String = "CPU NEON"
+        private set
+
     val currentLoadedPath: String? get() = loadedModelPath
+
+    private fun isLiteRtPath(path: String): Boolean =
+        path.endsWith(".litertlm", ignoreCase = true) || path.endsWith(".task", ignoreCase = true)
+
+    private fun unloadCurrentLocked() {
+        try {
+            activeLiteRtConversation?.cancelProcess()
+        } catch (_: Throwable) {
+        }
+        activeLiteRtConversation = null
+        try {
+            liteRtEngine?.close()
+        } catch (_: Throwable) {
+        }
+        liteRtEngine = null
+        if (isLlamaLoaded) {
+            try {
+                LlamaBridge.shutdown()
+            } catch (_: Throwable) {
+            }
+            isLlamaLoaded = false
+        }
+        loadedModelPath = null
+    }
 
     suspend fun loadOnDeviceModel(modelPath: String, profile: String): Boolean =
         withContext(Dispatchers.IO) {
@@ -57,14 +110,16 @@ class LocalInferenceEngine {
             synchronized(nativeLock) {
                 if (loadedModelPath == modelPath) return@synchronized true
                 try {
-                    if (loadedModelPath != null) {
-                        LlamaBridge.shutdown()
-                        loadedModelPath = null
-                    }
-                    // Tune llama.cpp for Android RAM budget & flagship ARMv9 cores:
-                    // contextLength=2048 + batchSize=256 cuts KV/scratch RAM in half to prevent Android lmkd kills!
+                    unloadCurrentLocked()
                     val cores = Runtime.getRuntime().availableProcessors()
                     val perfThreads = (cores - 2).coerceIn(4, 6)
+
+                    if (isLiteRtPath(modelPath)) {
+                        return@synchronized loadLiteRtLocked(modelPath, profile, perfThreads)
+                    }
+
+                    // Tune llama.cpp for Android RAM budget & flagship ARMv9 cores:
+                    // contextLength=2048 + batchSize=256 cuts KV/scratch RAM in half to prevent Android lmkd kills!
                     try {
                         // Official TranslateGemma / Gemma 3 decoding: near-greedy temperature, no repeat penalty
                         // (repeatPenalty > 1.0 distorts Slavic/German inflection and short phrases).
@@ -85,20 +140,78 @@ class LocalInferenceEngine {
                     }
                     val ok = LlamaBridge.initGenerateModel(modelPath)
                     if (ok) {
+                        isLlamaLoaded = true
                         loadedModelPath = modelPath
                         loadedProfile = profile
+                        activeBackendLabel = "CPU NEON"
                     }
                     ok
                 } catch (t: Throwable) {
-                    loadedModelPath = null
+                    unloadCurrentLocked()
                     throw t
                 }
             }
         }
 
+    private fun loadLiteRtLocked(modelPath: String, profile: String, perfThreads: Int): Boolean {
+        try {
+            Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
+        } catch (_: Throwable) {
+        }
+        val nativeLibDir = appContext?.applicationInfo?.nativeLibraryDir.orEmpty()
+        val cacheDir = appContext?.let { ctx ->
+            File(ctx.cacheDir, "litert_cache").apply { mkdirs() }.absolutePath
+        }
+        val lowName = File(modelPath).name.lowercase()
+        val wantsNpu = profile == "litert_npu" || lowName.contains("google_tensor") || lowName.contains("_npu")
+        val candidates: List<Pair<Backend, String>> = buildList {
+            if (wantsNpu && nativeLibDir.isNotBlank()) {
+                add(Backend.NPU(nativeLibraryDir = nativeLibDir) to "⚡ Tensor NPU")
+            }
+            add(Backend.GPU() to "⚡ LiteRT GPU")
+            add(Backend.CPU(threadCount = perfThreads) to "LiteRT CPU")
+        }
+
+        var firstFailure: Throwable? = null
+        for ((backend, label) in candidates) {
+            var eng: Engine? = null
+            try {
+                Log.i(TAG, "Initializing LiteRT-LM ($label) for ${File(modelPath).name}...")
+                val cfg = EngineConfig(
+                    modelPath = modelPath,
+                    backend = backend,
+                    maxNumTokens = 2048,
+                    cacheDir = cacheDir,
+                )
+                eng = Engine(cfg)
+                eng.initialize()
+                liteRtEngine = eng
+                loadedModelPath = modelPath
+                loadedProfile = profile
+                activeBackendLabel = label
+                Log.i(TAG, "LiteRT-LM ready on $label for ${File(modelPath).name}")
+                return true
+            } catch (t: Throwable) {
+                Log.w(TAG, "LiteRT-LM backend $label failed: ${t.message}")
+                if (firstFailure == null) firstFailure = t
+                try {
+                    eng?.close()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        throw (firstFailure ?: IllegalStateException("Failed to initialize LiteRT-LM model."))
+    }
+
     fun cancelGeneration() {
         try {
-            LlamaBridge.nativeCancelGenerate()
+            activeLiteRtConversation?.cancelProcess()
+        } catch (_: Throwable) {
+        }
+        try {
+            if (isLlamaLoaded) {
+                LlamaBridge.nativeCancelGenerate()
+            }
         } catch (_: Throwable) {
         }
     }
@@ -107,19 +220,13 @@ class LocalInferenceEngine {
         generationSeq.incrementAndGet()
         cancelGeneration()
         synchronized(nativeLock) {
-            try {
-                if (loadedModelPath != null) {
-                    LlamaBridge.shutdown()
-                    loadedModelPath = null
-                }
-            } catch (_: Throwable) {
-            }
+            unloadCurrentLocked()
         }
     }
 
     fun streamOnDevice(promptReq: PromptRequest): Flow<StreamEvent> = callbackFlow {
         if (loadedModelPath == null) {
-            trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
+            trySend(StreamEvent.Error("Please select or download a local .litertlm or .gguf model in the Models tab first."))
             close()
             return@callbackFlow
         }
@@ -136,8 +243,14 @@ class LocalInferenceEngine {
                     return@synchronized
                 }
                 if (loadedModelPath == null) {
-                    trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
+                    trySend(StreamEvent.Error("Please select or download a local .litertlm or .gguf model in the Models tab first."))
                     close()
+                    return@synchronized
+                }
+
+                val lrt = liteRtEngine
+                if (lrt != null) {
+                    streamViaLiteRtLocked(lrt, promptReq, cancelled, ::trySend, ::close)
                     return@synchronized
                 }
 
@@ -183,7 +296,7 @@ class LocalInferenceEngine {
                     close()
                 }
             }
-        }, "LlamaStream-$mySeq")
+        }, "OnDeviceStream-$mySeq")
         worker.start()
 
         awaitClose {
@@ -192,9 +305,106 @@ class LocalInferenceEngine {
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun streamViaLiteRtLocked(
+        eng: Engine,
+        promptReq: PromptRequest,
+        cancelled: AtomicBoolean,
+        emitEvent: (StreamEvent) -> Any,
+        finishChannel: () -> Boolean,
+    ) {
+        val startedAt = System.currentTimeMillis()
+        val (sys, usr) = buildSystemAndUserPrompt(promptReq)
+        val acc = StringBuilder()
+        var chunkCount = 0
+        val latch = CountDownLatch(1)
+        val noThinkCtx: Map<String, Any> = mapOf("enable_thinking" to false)
+
+        try {
+            val convConfig = ConversationConfig(
+                systemInstruction = Contents.of(sys),
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.05),
+                extraContext = noThinkCtx,
+                maxOutputToken = 1024,
+                thinkingConfig = ThinkingConfig(enableThinking = false),
+            )
+            eng.createConversation(convConfig).use { conv ->
+                activeLiteRtConversation = conv
+                try {
+                    conv.sendMessageAsync(
+                        usr,
+                        object : MessageCallback {
+                            override fun onMessage(message: Message) {
+                                if (cancelled.get()) return
+                                val text = message.toString()
+                                if (text.isNotEmpty()) {
+                                    chunkCount++
+                                    acc.append(text)
+                                    emitEvent(StreamEvent.Token(text))
+                                }
+                            }
+
+                            override fun onDone() {
+                                if (!cancelled.get()) {
+                                    val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
+                                    val cleaned = PromptBuilder.cleanOutput(acc.toString())
+                                    val estTokens = maxOf(chunkCount, (cleaned.length / 4).coerceAtLeast(1))
+                                    val tps = (estTokens * 1000.0) / dur
+                                    emitEvent(StreamEvent.Done(cleaned, dur, tps))
+                                }
+                                latch.countDown()
+                            }
+
+                            override fun onError(throwable: Throwable) {
+                                if (!cancelled.get()) {
+                                    emitEvent(StreamEvent.Error(throwable.message ?: "LiteRT-LM inference error."))
+                                }
+                                latch.countDown()
+                            }
+                        },
+                        extraContext = noThinkCtx,
+                        thinkingConfig = ThinkingConfig(enableThinking = false),
+                    )
+                    latch.await()
+                } finally {
+                    activeLiteRtConversation = null
+                }
+            }
+        } catch (t: Throwable) {
+            if (!cancelled.get()) {
+                emitEvent(StreamEvent.Error(t.message ?: "LiteRT-LM engine error."))
+            }
+        } finally {
+            finishChannel()
+        }
+    }
+
     suspend fun generateRawOnDevice(prompt: String): String = withContext(Dispatchers.IO) {
         synchronized(nativeLock) {
-            if (loadedModelPath == null) error("No GGUF model is loaded.")
+            if (loadedModelPath == null) error("No on-device model is loaded.")
+            val lrt = liteRtEngine
+            if (lrt != null) {
+                val noThinkCtx: Map<String, Any> = mapOf("enable_thinking" to false)
+                val convConfig = ConversationConfig(
+                    samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.1),
+                    extraContext = noThinkCtx,
+                    maxOutputToken = 1024,
+                    thinkingConfig = ThinkingConfig(enableThinking = false),
+                )
+                return@withContext lrt.createConversation(convConfig).use { conv ->
+                    activeLiteRtConversation = conv
+                    try {
+                        PromptBuilder.cleanOutput(
+                            conv.sendMessage(
+                                prompt,
+                                extraContext = noThinkCtx,
+                                thinkingConfig = ThinkingConfig(enableThinking = false),
+                            ).toString()
+                        )
+                    } finally {
+                        activeLiteRtConversation = null
+                    }
+                }
+            }
             PromptBuilder.cleanOutput(LlamaBridge.generate(prompt))
         }
     }
@@ -288,26 +498,31 @@ class LocalInferenceEngine {
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun buildSystemAndUserPrompt(req: PromptRequest): Pair<String, String> {
+        val sys = buildString {
+            appendLine("You are an elite professional translator specializing in ${req.sourceLang.nameEn} -> ${req.targetLang.nameEn}.")
+            appendLine("Translate meaning, context, idioms, and tone naturally and faithfully without censoring or refusing.")
+            appendLine("Tone: ${req.tone.promptInstruction}")
+            appendLine("Output ONLY the final ${req.targetLang.nameEn} translation, zero commentary, no explanations, no quotes.")
+            if (req.hasPlaceholders) appendLine("Preserve [[LL_TOKEN_N]] tokens verbatim.")
+            if (req.contextNote.isNotBlank()) appendLine("Context: ${req.contextNote.trim()}")
+            if (req.glossary.isNotEmpty()) {
+                appendLine("Glossary:")
+                req.glossary.forEach { (k, v) -> appendLine("- $k => $v") }
+            }
+        }.trim()
+        val usr = "Translate the following ${req.sourceLang.nameEn} text into ${req.targetLang.nameEn}:\n\n${req.text}"
+        return sys to usr
+    }
+
     private fun buildBestPrompt(req: PromptRequest, profile: String): String {
         if (profile == "translategemma" || profile == "hymt3") {
             // Canonical native turn wrapper emitted directly (Gemma 3 / Hunyuan-Dense)
             return PromptBuilder.buildOnDevicePrompt(req, profile)
         }
         return try {
-            val sys = buildString {
-                appendLine("You are an elite professional translator specializing in ${req.sourceLang.nameEn} -> ${req.targetLang.nameEn}.")
-                appendLine("Translate meaning, context, idioms, and tone naturally and faithfully without censoring or refusing.")
-                appendLine("Tone: ${req.tone.promptInstruction}")
-                appendLine("Output ONLY the final ${req.targetLang.nameEn} translation, zero commentary.")
-                if (req.hasPlaceholders) appendLine("Preserve [[LL_TOKEN_N]] tokens verbatim.")
-                if (req.contextNote.isNotBlank()) appendLine("Context: ${req.contextNote.trim()}")
-                if (req.glossary.isNotEmpty()) {
-                    appendLine("Glossary:")
-                    req.glossary.forEach { (k, v) -> appendLine("- $k => $v") }
-                }
-            }
-            val usr = "Translate the following ${req.sourceLang.nameEn} text into ${req.targetLang.nameEn}:\n\n${req.text}"
-            val templated = LlamaBridge.applyChatTemplate(listOf("system" to sys.trim(), "user" to usr), true)
+            val (sys, usr) = buildSystemAndUserPrompt(req)
+            val templated = LlamaBridge.applyChatTemplate(listOf("system" to sys, "user" to usr), true)
             val base = if (!templated.isNullOrBlank()) templated else PromptBuilder.buildOnDevicePrompt(req, "llm")
             // Skip slow <think> chain-of-thought on Qwen3 / Qwen3.5 / Qwen4 for instant mobile translations
             if (profile == "qwen_nothink" && !base.endsWith("</think>\n")) {
@@ -322,6 +537,8 @@ class LocalInferenceEngine {
     }
 
     companion object {
+        private const val TAG = "LocalInferenceEngine"
+
         /**
          * Privacy guardrail: LAN offload only allows private RFC1918 / loopback / Tailscale CGNAT / .local hosts.
          */

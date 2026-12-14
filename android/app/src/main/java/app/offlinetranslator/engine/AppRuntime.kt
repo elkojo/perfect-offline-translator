@@ -84,7 +84,7 @@ object AppRuntime {
             NetworkGuard.init(appCtx)
             db = LocalDatabase(appCtx)
             modelManager = ModelManager(appCtx)
-            inferenceEngine = LocalInferenceEngine()
+            inferenceEngine = LocalInferenceEngine(appCtx)
             ttsEngine = OfflineTtsEngine(appCtx)
             sttEngine = OfflineSttEngine(appCtx)
             ocrEngine = OfflineOcrEngine(appCtx)

@@ -416,10 +416,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         val totalRam = modelManager.getDeviceTotalRamBytes()
-        val maxSafeModelBytes = (totalRam * 0.42).toLong()
+        fun maxSafeFor(file: LocalGgufFile): Long =
+            if (file.isLiteRt) (totalRam * 0.58).toLong() else (totalRam * 0.42).toLong()
         fun qualityRank(file: LocalGgufFile): Int {
             val low = file.name.lowercase()
             return when {
+                file.isLiteRt && low.contains("google_tensor") -> 115
+                file.isLiteRt && low.contains("gemma-4-e4b") -> 108
+                file.isLiteRt && low.contains("gemma-4-e2b") -> 105
+                file.isLiteRt -> 102
                 low.contains("translategemma-4b") && low.contains("q6") -> 100
                 low.contains("translategemma-4b") && low.contains("q5") -> 95
                 low.contains("translategemma-4b") && low.contains("q4") -> 90
@@ -439,8 +444,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             compareByDescending<LocalGgufFile> { qualityRank(it) }
                 .thenByDescending { it.sizeBytes }
         )
-        // Prefer the best model that safely fits within the device's total RAM budget (useMmap=true lets Android evict cached background apps)
-        val ramSafe = sorted.firstOrNull { f -> f.sizeBytes <= maxSafeModelBytes }
+        // Prefer the best model that safely fits within the device's total RAM budget
+        val ramSafe = sorted.firstOrNull { f -> f.sizeBytes <= maxSafeFor(f) }
         return ramSafe ?: sorted.first()
     }
 
@@ -478,11 +483,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             return@withLock true
         }
 
-        // On Android, MemAvailable excludes gigabytes of cached background apps that the OS immediately
-        // reclaims when a foreground app maps a GGUF file (useMmap=true). Guard against truly oversized
-        // models using total device RAM (~42% max GGUF size, e.g. ~6.0 GB on 16 GB phones, ~3.2 GB on 8 GB phones).
+        // On Android, LiteRT-LM uses mmap + <1 GB CPU RAM (allow up to 58% total RAM);
+        // GGUF llama.cpp uses ~42% max safe file size relative to total RAM.
         val totalRam = modelManager.getDeviceTotalRamBytes()
-        val maxSafeModelBytes = (totalRam * 0.42).toLong()
+        val maxSafeModelBytes = if (file.isLiteRt) (totalRam * 0.58).toLong() else (totalRam * 0.42).toLong()
         if (file.sizeBytes > maxSafeModelBytes) {
             val totalGb = totalRam / (1024.0 * 1024.0 * 1024.0)
             val sizeGb = file.sizeBytes / (1024.0 * 1024.0 * 1024.0)
@@ -508,7 +512,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         isLoadingModel = false,
                         activeModelPath = file.path,
-                        statusLine = "Ready (100% offline • ${file.name})",
+                        statusLine = "Ready (100% offline • ${engine.activeBackendLabel} • ${file.name})",
                     )
                 }
                 true
@@ -516,7 +520,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update {
                     it.copy(
                         isLoadingModel = false,
-                        errorMessage = "Failed to load ${file.name} (insufficient RAM or unsupported GGUF).",
+                        errorMessage = "Failed to load ${file.name} (insufficient RAM or unsupported model format).",
                     )
                 }
                 false
@@ -552,10 +556,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                             )
                         }
                         val installed = _ui.value.installedModels.firstOrNull { it.path == ds.completedPath }
+                        val wasManual = !ds.isAuto
                         DownloadBus.clearCompletionAndError()
                         if (installed != null) {
-                            // Auto-load newly downloaded model (unless user already switched explicitly to another? Actually auto-load if single or better)
-                            viewModelScope.launch { ensureModelLoaded(targetFile = null, isExplicitSwitch = false) }
+                            viewModelScope.launch {
+                                ensureModelLoaded(
+                                    targetFile = if (wasManual) installed else null,
+                                    isExplicitSwitch = wasManual,
+                                )
+                            }
                         }
                     } else if (ds.error != null) {
                         _ui.update {
@@ -844,6 +853,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         refreshHistory()
                         val sec = "%.2f".format(ev.durationMs / 1000.0)
                         val tps = "%.1f".format(ev.tokensPerSec)
+                        val backendBadge = if (effCur.engineMode == EngineMode.ON_DEVICE_GGUF) "${engine.activeBackendLabel} • " else ""
                         _ui.update {
                             it.copy(
                                 isTranslating = false,
@@ -851,7 +861,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                                 lastTranslatedSource = if (finalOut.isNotBlank()) raw.trim() else "",
                                 lastHistoryId = hid,
                                 lastIsFavorite = false,
-                                statusLine = "${sec}s • $tps tok/s • $effModelLabel",
+                                statusLine = "${sec}s • $tps tok/s • ${backendBadge}$effModelLabel",
                             )
                         }
                     }

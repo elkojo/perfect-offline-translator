@@ -20,6 +20,9 @@ data class LocalGgufFile(
     val sizeBytes: Long,
     val profile: String,
 ) {
+    val isLiteRt: Boolean
+        get() = name.endsWith(".litertlm", ignoreCase = true) || name.endsWith(".task", ignoreCase = true)
+
     val sizeLabel: String
         get() {
             val gb = sizeBytes / (1024.0 * 1024.0 * 1024.0)
@@ -63,6 +66,11 @@ class ModelManager(private val context: Context) {
     fun inferProfile(filename: String): String {
         val low = filename.lowercase()
         return when {
+            low.endsWith(".litertlm") || low.endsWith(".task") -> when {
+                low.contains("google_tensor") || low.contains("tensor_g") || low.contains("_npu") -> "litert_npu"
+                low.contains("-gpu") || low.contains("_gpu") -> "litert_gpu"
+                else -> "litert_auto"
+            }
             low.contains("translategemma") -> "translategemma"
             low.contains("hy-mt") || low.contains("hymt") || low.contains("hunyuan-mt") -> "hymt3"
             low.contains("qwen3") || low.contains("qwen4") -> "qwen_nothink"
@@ -72,7 +80,11 @@ class ModelManager(private val context: Context) {
 
     fun listInstalledModels(): List<LocalGgufFile> {
         return modelsDir.listFiles()
-            ?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) && it.length() > 10_000_000L }
+            ?.filter {
+                it.isFile &&
+                    (it.name.endsWith(".gguf", ignoreCase = true) || it.name.endsWith(".litertlm", ignoreCase = true)) &&
+                    it.length() > 10_000_000L
+            }
             ?.sortedBy { it.name }
             ?.map { f ->
                 LocalGgufFile(f.name, f.absolutePath, f.length(), inferProfile(f.name))
@@ -179,7 +191,7 @@ class ModelManager(private val context: Context) {
     }
 
     /**
-     * Import any user-supplied .gguf model from phone storage (works 100% offline via USB copy).
+     * Import any user-supplied .gguf or .litertlm model from phone storage (works 100% offline via USB copy).
      */
     suspend fun importLocalGguf(
         uri: Uri,
@@ -190,10 +202,14 @@ class ModelManager(private val context: Context) {
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .trim('.')
             .ifBlank { "custom_model.gguf" }
-        val safeName = if (baseOnly.endsWith(".gguf", ignoreCase = true)) baseOnly else "$baseOnly.gguf"
+        val safeName = when {
+            baseOnly.endsWith(".gguf", ignoreCase = true) -> baseOnly
+            baseOnly.endsWith(".litertlm", ignoreCase = true) -> baseOnly
+            else -> "$baseOnly.gguf"
+        }
         val dest = File(modelsDir, safeName)
         if (dest.canonicalFile.parentFile != modelsDir.canonicalFile) {
-            error("Invalid GGUF filename.")
+            error("Invalid model filename.")
         }
         var copied = 0L
         var lastReport = 0L

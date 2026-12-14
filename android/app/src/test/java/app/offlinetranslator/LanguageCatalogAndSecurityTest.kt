@@ -195,4 +195,31 @@ class LanguageCatalogAndSecurityTest {
         assertEquals("eng", ocr.toTessCode("auto"))
         assertTrue(ocr.tessDataUrl("slk").startsWith("https://github.com/tesseract-ocr/tessdata_fast/"))
     }
+
+    @Test
+    fun v15LiteRtTensorNpuAndGpuCatalogVerification() {
+        val g5Models = LanguageCatalog.recommendedModelsForDevice("Tensor G5")
+        val snapModels = LanguageCatalog.recommendedModelsForDevice("SM8750")
+
+        // Pixel 10 (Tensor G5) sees Tensor G5 NPU model and recommends it automatically
+        assertTrue(g5Models.any { it.id == "gemma4-e2b-tensor-g5" })
+        assertTrue(g5Models.none { it.id == "gemma4-e2b-tensor-g6" })
+        assertEquals(
+            "gemma4-e2b-tensor-g5",
+            LanguageCatalog.modelForTier(app.offlinetranslator.engine.DeviceTier.FLAGSHIP, "Tensor G5").id
+        )
+
+        // Snapdragon / generic devices see LiteRT GPU models without incompatible Tensor-only AOT binaries
+        assertTrue(snapModels.none { it.id == "gemma4-e2b-tensor-g5" })
+        assertTrue(snapModels.any { it.id == "gemma4-e2b-litert-gpu" })
+        assertTrue(snapModels.any { it.id == "gemma4-e4b-litert-gpu" })
+
+        // Verify all LiteRT-LM URLs are official HTTPS Apache-2.0 litert-community links
+        val liteRtSpecs = LanguageCatalog.recommendedGgufs.filter { it.isLiteRt }
+        assertTrue(liteRtSpecs.size >= 4)
+        for (spec in liteRtSpecs) {
+            assertTrue(spec.downloadUrl.startsWith("https://huggingface.co/litert-community/"))
+            assertTrue(spec.filename.endsWith(".litertlm"))
+        }
+    }
 }

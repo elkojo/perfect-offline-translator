@@ -18,8 +18,8 @@ android {
         applicationId = "app.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 8
+        versionName = "1.5.0"
     }
 
     splits {
@@ -77,6 +77,15 @@ dependencies {
 
     // On-device offline llama.cpp GGUF inference engine (ARM64 + x86_64)
     implementation("com.llamatik:core:2.6.0")
+
+    // On-device offline Google LiteRT-LM engine + Google Tensor NPU runtime (Apache-2.0, zero Play Services)
+    // Unlocks hardware-accelerated Google Tensor G5/G6 EdgeTPU NPU & GPU (ML Drift) for .litertlm models!
+    // Exclude optional Play AI Delivery & Play Services transitive deps — we download .litertlm directly via HTTPS!
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.1") {
+        exclude(group = "com.google.android.play")
+        exclude(group = "com.google.android.gms")
+    }
+    implementation("com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.4.1")
 
     // On-device offline neural TTS runtime (Sherpa-ONNX v1.13.8: Kokoro-82M + Piper VITS + MMS + espeak-ng)
     implementation(files("libs/sherpa-onnx-static-1.13.8.aar"))

@@ -33,6 +33,8 @@ data class AndroidDocResult(
     val sourceLang: String,
     val targetLang: String,
     val previewText: String,
+    val previewTruncated: Boolean = false,
+    val totalChars: Int = previewText.length,
 )
 
 /**
@@ -229,7 +231,17 @@ class DocumentTranslator(
         onProgress(totalUnits, totalUnits, "Done")
         val full = outPages.joinToString("\n\n---\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, "text/markdown", totalUnits, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
+        return AndroidDocResult(
+            outputFile = outFile,
+            outputFilename = outName,
+            mimeType = "text/markdown",
+            unitsTranslated = totalUnits,
+            sourceLang = resolvedSrc,
+            targetLang = targetLang,
+            previewText = full.take(MAX_PREVIEW_CHARS),
+            previewTruncated = full.length > MAX_PREVIEW_CHARS,
+            totalChars = full.length,
+        )
     }
 
     private suspend fun translateImageOcr(
@@ -261,7 +273,17 @@ class DocumentTranslator(
         onProgress(chunks.size.coerceAtLeast(1), chunks.size.coerceAtLeast(1), "Done")
         val full = outChunks.joinToString("\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, "text/plain", chunks.size, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
+        return AndroidDocResult(
+            outputFile = outFile,
+            outputFilename = outName,
+            mimeType = "text/plain",
+            unitsTranslated = chunks.size,
+            sourceLang = resolvedSrc,
+            targetLang = targetLang,
+            previewText = full.take(MAX_PREVIEW_CHARS),
+            previewTruncated = full.length > MAX_PREVIEW_CHARS,
+            totalChars = full.length,
+        )
     }
 
     private fun splitIntoPdfChunks(text: String, maxChars: Int): List<String> {
@@ -316,7 +338,17 @@ class DocumentTranslator(
         onProgress(blocks.size.coerceAtLeast(1), blocks.size.coerceAtLeast(1), "Done")
         val full = outBlocks.joinToString("\n\n")
         val outFile = File(outDir, outName).apply { writeText(full, Charsets.UTF_8) }
-        return AndroidDocResult(outFile, outName, mime, blocks.size, resolvedSrc, targetLang, full.take(MAX_PREVIEW_CHARS))
+        return AndroidDocResult(
+            outputFile = outFile,
+            outputFilename = outName,
+            mimeType = mime,
+            unitsTranslated = blocks.size,
+            sourceLang = resolvedSrc,
+            targetLang = targetLang,
+            previewText = full.take(MAX_PREVIEW_CHARS),
+            previewTruncated = full.length > MAX_PREVIEW_CHARS,
+            totalChars = full.length,
+        )
     }
 
     private suspend fun translateDocx(
@@ -381,6 +413,7 @@ class DocumentTranslator(
         entries["word/document.xml"] = serializeXml(xmlDoc)
         val outBytes = writeZipEntries(entries, storeMimetypeFirst = false)
         val outFile = File(outDir, outName).apply { writeBytes(outBytes) }
+        val fullPreview = preview.joinToString("\n\n")
         return AndroidDocResult(
             outputFile = outFile,
             outputFilename = outName,
@@ -388,7 +421,9 @@ class DocumentTranslator(
             unitsTranslated = units.size,
             sourceLang = resolvedSrc,
             targetLang = targetLang,
-            previewText = preview.joinToString("\n\n").take(MAX_PREVIEW_CHARS),
+            previewText = fullPreview.take(MAX_PREVIEW_CHARS),
+            previewTruncated = fullPreview.length > MAX_PREVIEW_CHARS,
+            totalChars = fullPreview.length,
         )
     }
 
@@ -454,6 +489,7 @@ class DocumentTranslator(
         entries["content.xml"] = serializeXml(xmlDoc)
         val outBytes = writeZipEntries(entries, storeMimetypeFirst = true)
         val outFile = File(outDir, outName).apply { writeBytes(outBytes) }
+        val fullPreview = preview.joinToString("\n\n")
         return AndroidDocResult(
             outputFile = outFile,
             outputFilename = outName,
@@ -461,7 +497,9 @@ class DocumentTranslator(
             unitsTranslated = units.size,
             sourceLang = resolvedSrc,
             targetLang = targetLang,
-            previewText = preview.joinToString("\n\n").take(MAX_PREVIEW_CHARS),
+            previewText = fullPreview.take(MAX_PREVIEW_CHARS),
+            previewTruncated = fullPreview.length > MAX_PREVIEW_CHARS,
+            totalChars = fullPreview.length,
         )
     }
 
