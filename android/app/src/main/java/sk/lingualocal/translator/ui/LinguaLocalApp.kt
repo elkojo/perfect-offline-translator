@@ -788,8 +788,8 @@ private fun TranslateTab(
                     ) {
                         LanguageCatalog.presets.forEach { p ->
                             AssistChip(
-                                onClick = { vm.applyPreset(p.toneId, p.note) },
-                                label = { Text(p.name) },
+                                onClick = { vm.applyPreset(p.toneId, p.displayNote(s.code)) },
+                                label = { Text(p.displayName(s.code)) },
                             )
                         }
                     }

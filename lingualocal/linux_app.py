@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import locale
 import os
 import shutil
 import subprocess
@@ -82,10 +83,24 @@ _CSS = """
 """
 
 
+def _detect_gtk_ui_lang() -> str:
+    env = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower()
+    if env.startswith("sk"):
+        return "sk"
+    try:
+        loc = (locale.getlocale()[0] or "").lower()
+        if loc.startswith("sk"):
+            return "sk"
+    except Exception:
+        pass
+    return "en"
+
+
 class LinguaLocalWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application) -> None:
         super().__init__(application=app, title="Perfect Offline Translator")
         self.set_default_size(1180, 760)
+        self._ui_lang = _detect_gtk_ui_lang()
 
         self.ollama = OllamaClient()
         self.storage = LocalStorage()
@@ -102,15 +117,23 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self._detect_timer_id: int | None = None
 
         self._lang_codes_src = ["auto"] + [l.code for l in LANGUAGES]
-        self._lang_labels_src = ["✦ Rozpoznať jazyk"] + [l.name_sk for l in LANGUAGES]
+        self._lang_labels_src = [self._t("✦ Detect language", "✦ Rozpoznať jazyk")] + [
+            self._lang_name(l) for l in LANGUAGES
+        ]
         self._lang_codes_tgt = [l.code for l in LANGUAGES]
-        self._lang_labels_tgt = [l.name_sk for l in LANGUAGES]
+        self._lang_labels_tgt = [self._lang_name(l) for l in LANGUAGES]
         self._tone_ids = [t.id for t in TONES]
-        self._tone_labels = [t.label_sk for t in TONES]
+        self._tone_labels = [t.label_sk if self._ui_lang == "sk" else t.label_en for t in TONES]
 
         self._build_ui()
         self._install_shortcuts()
         self._refresh_ollama_async()
+
+    def _t(self, en: str, sk: str) -> str:
+        return sk if self._ui_lang == "sk" else en
+
+    def _lang_name(self, lang) -> str:
+        return lang.name_sk if self._ui_lang == "sk" else lang.name_en
 
     # ---- UI Construction ----
 
@@ -124,26 +147,31 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         title_lbl.add_css_class("heading")
         title_box.append(title_lbl)
 
-        self.status_badge = Gtk.Label(label="Kontrolujem Ollama...")
+        self.status_badge = Gtk.Label(label=self._t("Checking Ollama...", "Kontrolujem Ollama..."))
         self.status_badge.add_css_class("ll-badge-ok")
         title_box.append(self.status_badge)
         header.set_title_widget(title_box)
 
         # Left header actions: Glossary, Document, History
-        btn_glossary = Gtk.Button(label="Glosár")
+        btn_glossary = Gtk.Button(label=self._t("Glossary", "Glosár"))
         btn_glossary.connect("clicked", lambda _: self._open_glossary_dialog())
         header.pack_start(btn_glossary)
 
-        btn_doc = Gtk.Button(label="Dokument")
+        btn_doc = Gtk.Button(label=self._t("Document", "Dokument"))
         btn_doc.connect("clicked", lambda _: self._open_document_dialog())
         header.pack_start(btn_doc)
 
-        btn_hist = Gtk.Button(label="História")
+        btn_hist = Gtk.Button(label=self._t("History", "História"))
         btn_hist.connect("clicked", lambda _: self._open_history_dialog())
         header.pack_start(btn_hist)
 
-        btn_donate = Gtk.Button(label="⚡ Podporiť")
-        btn_donate.set_tooltip_text("Podporiť Perfect Offline Translator (BTC Lightning, Monero XMR, Zcash ZEC)")
+        btn_donate = Gtk.Button(label=self._t("⚡ Donate", "⚡ Podporiť"))
+        btn_donate.set_tooltip_text(
+            self._t(
+                "Support Perfect Offline Translator (BTC Lightning, Monero XMR, Zcash ZEC)",
+                "Podporiť Perfect Offline Translator (BTC Lightning, Monero XMR, Zcash ZEC)",
+            )
+        )
         btn_donate.connect("clicked", lambda _: self._open_donate_dialog())
         header.pack_start(btn_donate)
 
@@ -154,12 +182,17 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         btn_web.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["website"]))
         header.pack_end(btn_web)
 
-        self.model_dropdown = Gtk.DropDown.new_from_strings(["Načítavam modely..."])
-        self.model_dropdown.set_tooltip_text("Lokálny offline Ollama model")
+        self.model_dropdown = Gtk.DropDown.new_from_strings([self._t("Loading models...", "Načítavam modely...")])
+        self.model_dropdown.set_tooltip_text(self._t("Local offline Ollama model", "Lokálny offline Ollama model"))
         header.pack_end(self.model_dropdown)
 
-        btn_models = Gtk.Button(label="Modely")
-        btn_models.set_tooltip_text("Spravovať alebo stiahnuť rýchle offline modely (napr. translategemma:4b)")
+        btn_models = Gtk.Button(label=self._t("Models", "Modely"))
+        btn_models.set_tooltip_text(
+            self._t(
+                "Manage or download offline models (e.g. translategemma:4b)",
+                "Spravovať alebo stiahnuť rýchle offline modely (napr. translategemma:4b)",
+            )
+        )
         btn_models.connect("clicked", lambda _: self._open_models_dialog())
         header.pack_end(btn_models)
 
@@ -183,7 +216,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         toolbar.append(self.detected_lbl)
 
         swap_btn = Gtk.Button(label="⇄")
-        swap_btn.set_tooltip_text("Vymeniť jazyky (Ctrl+Shift+S)")
+        swap_btn.set_tooltip_text(self._t("Swap languages (Ctrl+Shift+S)", "Vymeniť jazyky (Ctrl+Shift+S)"))
         swap_btn.connect("clicked", lambda _: self._swap_languages())
         toolbar.append(swap_btn)
 
@@ -196,7 +229,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         spacer.set_hexpand(True)
         toolbar.append(spacer)
 
-        tone_lbl = Gtk.Label(label="Tón:")
+        tone_lbl = Gtk.Label(label=self._t("Tone:", "Tón:"))
         tone_lbl.add_css_class("ll-muted")
         toolbar.append(tone_lbl)
 
@@ -204,7 +237,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.tone_dropdown.set_selected(0)
         toolbar.append(self.tone_dropdown)
 
-        self.preserve_code_cb = Gtk.CheckButton(label="Zachovať kód/URL")
+        self.preserve_code_cb = Gtk.CheckButton(label=self._t("Protect code/URL", "Zachovať kód/URL"))
         self.preserve_code_cb.set_active(True)
         toolbar.append(self.preserve_code_cb)
 
@@ -213,14 +246,17 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         ctx_bar.add_css_class("ll-context-bar")
         root.append(ctx_bar)
 
-        ctx_lbl = Gtk.Label(label="Kontext:")
+        ctx_lbl = Gtk.Label(label=self._t("Context:", "Kontext:"))
         ctx_lbl.add_css_class("ll-muted")
         ctx_bar.append(ctx_lbl)
 
         self.context_entry = Gtk.Entry()
         self.context_entry.set_hexpand(True)
         self.context_entry.set_placeholder_text(
-            "Voliteľný kontext (napr. e-mail klientovi, dialóg kamarátov, právna zmluva, IT dokumentácia)..."
+            self._t(
+                "Optional context (e.g., client email, casual dialogue, legal contract, IT docs)...",
+                "Voliteľný kontext (napr. e-mail klientovi, dialóg kamarátov, právna zmluva, IT dokumentácia)...",
+            )
         )
         ctx_bar.append(self.context_entry)
 
@@ -255,24 +291,24 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         left_footer.add_css_class("ll-pane-footer")
         left_box.append(left_footer)
 
-        self.count_lbl = Gtk.Label(label="0 znakov • 0 slov")
+        self.count_lbl = Gtk.Label(label=self._t("0 chars • 0 words", "0 znakov • 0 slov"))
         self.count_lbl.add_css_class("ll-muted")
         self.count_lbl.set_hexpand(True)
         self.count_lbl.set_xalign(0.0)
         left_footer.append(self.count_lbl)
 
-        clear_btn = Gtk.Button(label="Vymazať")
+        clear_btn = Gtk.Button(label=self._t("Clear", "Vymazať"))
         clear_btn.add_css_class("flat")
         clear_btn.connect("clicked", lambda _: self._clear_all())
         left_footer.append(clear_btn)
 
-        self.stop_btn = Gtk.Button(label="Zastaviť")
+        self.stop_btn = Gtk.Button(label=self._t("Stop", "Zastaviť"))
         self.stop_btn.add_css_class("destructive-action")
         self.stop_btn.set_visible(False)
         self.stop_btn.connect("clicked", lambda _: self._cancel_translation())
         left_footer.append(self.stop_btn)
 
-        self.translate_btn = Gtk.Button(label="Preložiť (Ctrl+Enter)")
+        self.translate_btn = Gtk.Button(label=self._t("Translate (Ctrl+Enter)", "Preložiť (Ctrl+Enter)"))
         self.translate_btn.add_css_class("suggested-action")
         self.translate_btn.connect("clicked", lambda _: self._start_translation())
         left_footer.append(self.translate_btn)
@@ -296,23 +332,23 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         right_footer.add_css_class("ll-pane-footer")
         right_box.append(right_footer)
 
-        self.telemetry_lbl = Gtk.Label(label="Pripravený (100% lokálne)")
+        self.telemetry_lbl = Gtk.Label(label=self._t("Ready (100% local)", "Pripravený (100% lokálne)"))
         self.telemetry_lbl.add_css_class("ll-muted")
         self.telemetry_lbl.set_hexpand(True)
         self.telemetry_lbl.set_xalign(0.0)
         right_footer.append(self.telemetry_lbl)
 
-        self.alt_btn = Gtk.Button(label="Alternatívy a nuansy")
+        self.alt_btn = Gtk.Button(label=self._t("Alternatives & nuances", "Alternatívy a nuansy"))
         self.alt_btn.add_css_class("flat")
         self.alt_btn.set_visible(False)
         self.alt_btn.connect("clicked", lambda _: self._load_alternatives())
         right_footer.append(self.alt_btn)
 
-        self.speak_btn = Gtk.Button(label="🔊 Prečítať")
+        self.speak_btn = Gtk.Button(label=self._t("🔊 Listen", "🔊 Prečítať"))
         self.speak_btn.connect("clicked", lambda _: self._toggle_speak_translation())
         right_footer.append(self.speak_btn)
 
-        copy_btn = Gtk.Button(label="Kopírovať")
+        copy_btn = Gtk.Button(label=self._t("Copy", "Kopírovať"))
         copy_btn.connect("clicked", lambda _: self._copy_translation())
         right_footer.append(copy_btn)
 
@@ -329,7 +365,9 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.alt_revealer.set_child(alt_outer)
 
         alt_hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        alt_title = Gtk.Label(label="Alternatívne formulácie a kontextové nuansy")
+        alt_title = Gtk.Label(
+            label=self._t("Alternative phrasing & contextual nuances", "Alternatívne formulácie a kontextové nuansy")
+        )
         alt_title.add_css_class("heading")
         alt_title.set_hexpand(True)
         alt_title.set_xalign(0.0)
@@ -408,7 +446,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             self.status_badge.remove_css_class("ll-badge-err")
             self.status_badge.add_css_class("ll-badge-ok")
         else:
-            self.status_badge.set_label("Ollama nebeží (spusti: ollama serve)")
+            self.status_badge.set_label(self._t("Ollama offline (run: ollama serve)", "Ollama nebeží (spusti: ollama serve)"))
             self.status_badge.remove_css_class("ll-badge-ok")
             self.status_badge.add_css_class("ll-badge-err")
 
@@ -417,7 +455,9 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             if default_model in usable:
                 self.model_dropdown.set_selected(usable.index(default_model))
         else:
-            self.model_dropdown.set_model(Gtk.StringList.new(["(Žiadny lokálny model)"]))
+            self.model_dropdown.set_model(
+                Gtk.StringList.new([self._t("(No local model)", "(Žiadny lokálny model)")])
+            )
         return False
 
     # ---- Language Detection & Editing ----
@@ -425,7 +465,9 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
     def _on_source_changed(self, _buf) -> None:
         txt = self._get_source_text()
         words = len(txt.split()) if txt.strip() else 0
-        self.count_lbl.set_label(f"{len(txt)} znakov • {words} slov")
+        self.count_lbl.set_label(
+            f"{len(txt)} {self._t('chars', 'znakov')} • {words} {self._t('words', 'slov')}"
+        )
         self._schedule_detect()
 
     def _schedule_detect(self) -> None:
@@ -446,12 +488,13 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         if res.confidence >= 0.35:
             lang = get_language(res.code)
             self._detected_code = lang.code
-            self.detected_lbl.set_label(f"{lang.name_sk} ({int(res.confidence * 100)}%)")
+            self.detected_lbl.set_label(f"{self._lang_name(lang)} ({int(res.confidence * 100)}%)")
             self.detected_lbl.set_visible(True)
             # Smart target switch if detected == target
             tgt_code = self._lang_codes_tgt[self.tgt_dropdown.get_selected()]
             if tgt_code == lang.code:
-                new_tgt = "en" if lang.code == "sk" else "sk"
+                fallback_tgt = "sk" if self._ui_lang == "sk" else "de"
+                new_tgt = "en" if lang.code != "en" else fallback_tgt
                 if new_tgt in self._lang_codes_tgt:
                     self.tgt_dropdown.set_selected(self._lang_codes_tgt.index(new_tgt))
         else:
@@ -493,7 +536,9 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             return
         clipboard = self.get_clipboard()
         clipboard.set(txt)
-        self.telemetry_lbl.set_label("Preklad skopírovaný do schránky ✓")
+        self.telemetry_lbl.set_label(
+            self._t("Translation copied to clipboard ✓", "Preklad skopírovaný do schránky ✓")
+        )
 
     def _stop_tts(self) -> None:
         proc = self._tts_proc
@@ -504,7 +549,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                 proc.terminate()
             except Exception:
                 pass
-        self.speak_btn.set_label("🔊 Prečítať")
+        self.speak_btn.set_label(self._t("🔊 Listen", "🔊 Prečítať"))
 
     def _toggle_speak_translation(self) -> None:
         if self._tts_playing:
@@ -515,8 +560,8 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             return
         lang = self._lang_codes_tgt[self.tgt_dropdown.get_selected()]
         self._tts_playing = True
-        self.speak_btn.set_label("⏹ Zastaviť")
-        self.telemetry_lbl.set_label("🔊 Syntetizujem offline reč...")
+        self.speak_btn.set_label(self._t("⏹ Stop", "⏹ Zastaviť"))
+        self.telemetry_lbl.set_label(self._t("🔊 Synthesizing offline speech...", "🔊 Syntetizujem offline reč..."))
 
         def _worker():
             wav_path: str | None = None
@@ -529,13 +574,21 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                 os.close(fd)
                 player = shutil.which("pw-play") or shutil.which("paplay") or shutil.which("aplay")
                 if not player:
-                    raise RuntimeError("Nenašiel sa systémový audio prehrávač (pw-play/paplay/aplay).")
-                GLib.idle_add(self.telemetry_lbl.set_label, f"🔊 Prehrávam ({engine_label})")
+                    raise RuntimeError(
+                        self._t(
+                            "No system audio player found (pw-play/paplay/aplay).",
+                            "Nenašiel sa systémový audio prehrávač (pw-play/paplay/aplay).",
+                        )
+                    )
+                GLib.idle_add(
+                    self.telemetry_lbl.set_label,
+                    f"🔊 {self._t('Playing', 'Prehrávam')} ({engine_label})",
+                )
                 proc = subprocess.Popen([player, wav_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 self._tts_proc = proc
                 proc.wait()
             except Exception as exc:
-                GLib.idle_add(self.telemetry_lbl.set_label, f"TTS chyba: {exc}")
+                GLib.idle_add(self.telemetry_lbl.set_label, f"{self._t('TTS error', 'TTS chyba')}: {exc}")
             finally:
                 if wav_path:
                     try:
@@ -562,7 +615,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.alt_btn.set_visible(False)
         self.alt_revealer.set_reveal_child(False)
         self.target_buffer.set_text("")
-        self.telemetry_lbl.set_label("Prekladám 100% lokálne...")
+        self.telemetry_lbl.set_label(self._t("Translating 100% locally...", "Prekladám 100% lokálne..."))
 
         req = TranslationRequest(
             text=text,
@@ -582,20 +635,28 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             try:
                 for ev in self.engine.translate_stream(req):
                     if self._cancel_event.is_set():
-                        GLib.idle_add(self._finish_translation, None, "Zastavené používateľom")
+                        GLib.idle_add(
+                            self._finish_translation,
+                            None,
+                            self._t("Stopped by user", "Zastavené používateľom"),
+                        )
                         return
                     etype = ev.get("type")
                     if etype == "token":
                         acc.append(ev["text"])
                         GLib.idle_add(self._append_target_text, "".join(acc))
                     elif etype == "chunk_start" and ev.get("total", 1) > 1:
-                        msg = f"Prekladám blok {ev['index']}/{ev['total']}..."
+                        msg = (
+                            f"Prekladám blok {ev['index']}/{ev['total']}..."
+                            if self._ui_lang == "sk"
+                            else f"Translating block {ev['index']}/{ev['total']}..."
+                        )
                         GLib.idle_add(self.telemetry_lbl.set_label, msg)
                     elif etype == "done":
                         GLib.idle_add(self._finish_translation, ev["result"], "")
                         return
             except Exception as exc:
-                GLib.idle_add(self._finish_translation, None, f"Chyba: {exc}")
+                GLib.idle_add(self._finish_translation, None, f"{self._t('Error', 'Chyba')}: {exc}")
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -618,12 +679,13 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             self.target_buffer.set_text(result["translated_text"])
             sec = result["duration_ms"] / 1000.0
             if result.get("from_cache"):
-                info = f"⚡ Pamäť prekladov ({result['duration_ms']} ms) • {result['model']}"
+                tm_lbl = self._t("Translation Memory", "Pamäť prekladov")
+                info = f"⚡ {tm_lbl} ({result['duration_ms']} ms) • {result['model']}"
             else:
                 info = f"{sec:.2f}s • {result.get('tokens_per_sec', 0)} tok/s • {result['model']}"
             gcount = len(result.get("applied_glossary") or {})
             if gcount:
-                info += f" • Glosár: {gcount}"
+                info += f" • {self._t('Glossary', 'Glosár')}: {gcount}"
             self.telemetry_lbl.set_label(info)
             if result["translated_text"].strip():
                 self.alt_btn.set_visible(True)
@@ -635,7 +697,15 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         if not self._last_result:
             return
         self._clear_box(self.alt_box)
-        self.alt_box.append(Gtk.Label(label="Analyzujem alternatívy a kontextové nuansy lokálne...", xalign=0.0))
+        self.alt_box.append(
+            Gtk.Label(
+                label=self._t(
+                    "Analyzing alternatives and contextual nuances locally...",
+                    "Analyzujem alternatívy a kontextové nuansy lokálne...",
+                ),
+                xalign=0.0,
+            )
+        )
         self.alt_revealer.set_reveal_child(True)
 
         src_txt = self._get_source_text()
@@ -652,7 +722,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                     target_lang=res["target_lang"],
                     model=model,
                     context_note=ctx_note,
-                    ui_lang="sk",
+                    ui_lang=self._ui_lang,
                 )
                 GLib.idle_add(self._render_alternatives, data, "")
             except Exception as exc:
@@ -663,13 +733,13 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
     def _render_alternatives(self, data: dict[str, Any] | None, err: str) -> bool:
         self._clear_box(self.alt_box)
         if err:
-            self.alt_box.append(Gtk.Label(label=f"Chyba analýzy: {err}", xalign=0.0))
+            self.alt_box.append(Gtk.Label(label=f"{self._t('Analysis error', 'Chyba analýzy')}: {err}", xalign=0.0))
             return False
         for item in (data or {}).get("alternatives", []):
             btn = Gtk.Button()
             btn.add_css_class("ll-card")
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            st = Gtk.Label(label=item.get("style", "Alternatíva"), xalign=0.0)
+            st = Gtk.Label(label=item.get("style", self._t("Alternative", "Alternatíva")), xalign=0.0)
             st.add_css_class("ll-muted")
             tr = Gtk.Label(label=item.get("translation", ""), xalign=0.0, wrap=True)
             box.append(st)
@@ -691,7 +761,11 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
     # ---- Secondary Windows (Glossary, Documents, History, Models) ----
 
     def _open_glossary_dialog(self) -> None:
-        win = Gtk.Window(transient_for=self, modal=True, title="Glosár pojmov (100% Offline)")
+        win = Gtk.Window(
+            transient_for=self,
+            modal=True,
+            title=self._t("Glossary (100% Offline)", "Glosár pojmov (100% Offline)"),
+        )
         win.set_default_size(640, 480)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root.set_margin_start(14)
@@ -701,11 +775,15 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         win.set_child(root)
 
         form = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        src_in = Gtk.Entry(placeholder_text="Zdrojový pojem (napr. deployment)")
+        src_in = Gtk.Entry(
+            placeholder_text=self._t("Source term (e.g. deployment)", "Zdrojový pojem (napr. deployment)")
+        )
         src_in.set_hexpand(True)
-        tgt_in = Gtk.Entry(placeholder_text="Cieľový preklad (napr. nasadenie)")
+        tgt_in = Gtk.Entry(
+            placeholder_text=self._t("Target term", "Cieľový preklad (napr. nasadenie)")
+        )
         tgt_in.set_hexpand(True)
-        add_btn = Gtk.Button(label="+ Pridať")
+        add_btn = Gtk.Button(label=self._t("+ Add", "+ Pridať"))
         add_btn.add_css_class("suggested-action")
         form.append(src_in)
         form.append(tgt_in)
@@ -748,9 +826,14 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         win.present()
 
     def _open_document_dialog(self) -> None:
-        dialog = Gtk.FileDialog(title="Vybrať dokument na offline preklad")
+        dialog = Gtk.FileDialog(title=self._t("Select document to translate offline", "Vybrať dokument na offline preklad"))
         filt = Gtk.FileFilter()
-        filt.set_name("Podporované dokumenty (.docx, .odt, .pdf, .md, .txt, .srt, .vtt)")
+        filt.set_name(
+            self._t(
+                "Supported documents (.docx, .odt, .pdf, .md, .txt, .srt, .vtt, images)",
+                "Podporované dokumenty (.docx, .odt, .pdf, .md, .txt, .srt, .vtt, obrázky)",
+            )
+        )
         for ext in sorted(SUPPORTED_EXTENSIONS):
             filt.add_pattern(f"*{ext}")
         filters = Gio.ListStore.new(Gtk.FileFilter)
@@ -767,7 +850,11 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             return
         src_path = Path(gfile.get_path())
 
-        win = Gtk.Window(transient_for=self, modal=True, title=f"Preklad dokumentu: {src_path.name}")
+        win = Gtk.Window(
+            transient_for=self,
+            modal=True,
+            title=f"{self._t('Document translation', 'Preklad dokumentu')}: {src_path.name}",
+        )
         win.set_default_size(520, 220)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_start(16)
@@ -776,7 +863,11 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         box.set_margin_bottom(16)
         win.set_child(box)
 
-        lbl = Gtk.Label(label=f"Prekladám {src_path.name} lokálne...", xalign=0.0, wrap=True)
+        lbl = Gtk.Label(
+            label=self._t(f"Translating {src_path.name} locally...", f"Prekladám {src_path.name} lokálne..."),
+            xalign=0.0,
+            wrap=True,
+        )
         bar = Gtk.ProgressBar(show_text=True)
         box.append(lbl)
         box.append(bar)
@@ -813,15 +904,25 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                 GLib.idle_add(bar.set_fraction, 1.0)
                 GLib.idle_add(
                     lbl.set_label,
-                    f"Hotovo! Uložené ako:\n{out_path}\n({doc_res.units_translated} blokov • model {doc_res.model})",
+                    self._t(
+                        f"Done! Saved as:\n{out_path}\n({doc_res.units_translated} blocks • model {doc_res.model})",
+                        f"Hotovo! Uložené ako:\n{out_path}\n({doc_res.units_translated} blokov • model {doc_res.model})",
+                    ),
                 )
             except Exception as exc:
-                GLib.idle_add(lbl.set_label, f"Chyba prekladu dokumentu: {exc}")
+                GLib.idle_add(
+                    lbl.set_label,
+                    f"{self._t('Document translation error', 'Chyba prekladu dokumentu')}: {exc}",
+                )
 
         threading.Thread(target=_worker, daemon=True).start()
 
     def _open_history_dialog(self) -> None:
-        win = Gtk.Window(transient_for=self, modal=True, title="Lokálna história prekladov")
+        win = Gtk.Window(
+            transient_for=self,
+            modal=True,
+            title=self._t("Local translation history", "Lokálna história prekladov"),
+        )
         win.set_default_size(700, 500)
         scroll = Gtk.ScrolledWindow()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -864,7 +965,11 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         self.context_entry.set_text(item.get("context_note") or "")
 
     def _open_models_dialog(self) -> None:
-        win = Gtk.Window(transient_for=self, modal=True, title="Lokálne offline modely (Ollama)")
+        win = Gtk.Window(
+            transient_for=self,
+            modal=True,
+            title=self._t("Local offline models (Ollama)", "Lokálne offline modely (Ollama)"),
+        )
         win.set_default_size(640, 480)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root.set_margin_start(14)
@@ -874,8 +979,12 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         win.set_child(root)
 
         tip = Gtk.Label(
-            label="Pre bleskový offline preklad na CPU odporúčame stiahnuť špecializovaný model (napr. translategemma:4b). "
-            "Internet sa použije len raz pri stiahnutí váh.",
+            label=self._t(
+                "For fast offline translation on CPU, download a dedicated model (e.g. translategemma:4b). "
+                "Internet is only used once while downloading weights.",
+                "Pre bleskový offline preklad na CPU odporúčame stiahnuť špecializovaný model (napr. translategemma:4b). "
+                "Internet sa použije len raz pri stiahnutí váh.",
+            ),
             xalign=0.0,
             wrap=True,
         )
@@ -892,13 +1001,15 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             row.add_css_class("ll-card")
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
             info.append(Gtk.Label(label=f"{rm.name} ({rm.size_label})", xalign=0.0))
-            note = Gtk.Label(label=rm.note_sk, xalign=0.0, wrap=True)
+            note = Gtk.Label(label=rm.note_sk if self._ui_lang == "sk" else rm.note_en, xalign=0.0, wrap=True)
             note.add_css_class("ll-muted")
             info.append(note)
             row.append(info)
 
             is_inst = rm.name in installed or f"{rm.name}:latest" in installed
-            btn = Gtk.Button(label="Nainštalovaný" if is_inst else "Stiahnuť")
+            btn = Gtk.Button(
+                label=self._t("Installed", "Nainštalovaný") if is_inst else self._t("Download", "Stiahnuť")
+            )
             btn.set_sensitive(not is_inst)
             if not is_inst:
                 btn.add_css_class("suggested-action")
@@ -913,7 +1024,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
     def _pull_model_in_dialog(self, name: str, btn: Gtk.Button, lbl: Gtk.Label, bar: Gtk.ProgressBar) -> None:
         btn.set_sensitive(False)
         bar.set_visible(True)
-        lbl.set_label(f"Sťahujem {name}...")
+        lbl.set_label(self._t(f"Downloading {name}...", f"Sťahujem {name}..."))
 
         def _worker():
             try:
@@ -921,18 +1032,25 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
                     GLib.idle_add(lbl.set_label, f"{name}: {ev.get('status', '')}")
                     if ev.get("percent") is not None:
                         GLib.idle_add(bar.set_fraction, ev["percent"] / 100.0)
-                GLib.idle_add(lbl.set_label, f"Hotovo! {name} je pripravený 100% offline.")
+                GLib.idle_add(
+                    lbl.set_label,
+                    self._t(f"Done! {name} is ready 100% offline.", f"Hotovo! {name} je pripravený 100% offline."),
+                )
                 GLib.idle_add(bar.set_fraction, 1.0)
-                GLib.idle_add(btn.set_label, "Nainštalovaný")
+                GLib.idle_add(btn.set_label, self._t("Installed", "Nainštalovaný"))
                 self._refresh_ollama_async()
             except Exception as exc:
-                GLib.idle_add(lbl.set_label, f"Chyba sťahovania: {exc}")
+                GLib.idle_add(lbl.set_label, f"{self._t('Download error', 'Chyba sťahovania')}: {exc}")
                 GLib.idle_add(btn.set_sensitive, True)
 
         threading.Thread(target=_worker, daemon=True).start()
 
     def _open_donate_dialog(self) -> None:
-        win = Gtk.Window(transient_for=self, modal=True, title="⚡ Podporiť Perfect Offline Translator")
+        win = Gtk.Window(
+            transient_for=self,
+            modal=True,
+            title=self._t("⚡ Donate to Perfect Offline Translator", "⚡ Podporiť Perfect Offline Translator"),
+        )
         win.set_default_size(640, 440)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         root.set_margin_start(16)
@@ -942,8 +1060,12 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         win.set_child(root)
 
         intro = Gtk.Label(
-            label="Perfect Offline Translator je 100 % zadarmo, open-source a bez telemetrie.\n"
-            "Podporte nezávislý vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero (XMR) alebo Zcash (ZEC shielded):",
+            label=self._t(
+                "Perfect Offline Translator is 100% free, open-source, and zero-telemetry.\n"
+                "Support independent development privately via Bitcoin Lightning (AlbyHub), Monero (XMR), or Zcash (ZEC shielded):",
+                "Perfect Offline Translator je 100 % zadarmo, open-source a bez telemetrie.\n"
+                "Podporte nezávislý vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero (XMR) alebo Zcash (ZEC shielded):",
+            ),
             xalign=0.0,
             wrap=True,
         )
@@ -954,7 +1076,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
 
         def _copy(val: str, name: str) -> None:
             self.get_clipboard().set(val)
-            status_lbl.set_label(f"✓ Skopírované: {name}")
+            status_lbl.set_label(f"✓ {self._t('Copied', 'Skopírované')}: {name}")
 
         coins = [
             ("⚡ Bitcoin Lightning (AlbyHub)", PROJECT_INFO["lightning_address"]),
@@ -967,7 +1089,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
             hdr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             lbl = Gtk.Label(label=title, xalign=0.0, hexpand=True)
             lbl.add_css_class("heading")
-            copy_btn = Gtk.Button(label="Kopírovať")
+            copy_btn = Gtk.Button(label=self._t("Copy", "Kopírovať"))
             copy_btn.connect("clicked", lambda _b, v=addr, n=title: _copy(v, n))
             hdr.append(lbl)
             hdr.append(copy_btn)
@@ -983,7 +1105,7 @@ class LinguaLocalWindow(Gtk.ApplicationWindow):
         links_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         web_btn = Gtk.Button(label=f"🌐 {PROJECT_INFO['website']}")
         web_btn.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["website"]))
-        gh_btn = Gtk.Button(label="GitHub zdrojový kód")
+        gh_btn = Gtk.Button(label=self._t("GitHub source code", "GitHub zdrojový kód"))
         gh_btn.connect("clicked", lambda _: webbrowser.open(PROJECT_INFO["github"]))
         links_row.append(web_btn)
         links_row.append(gh_btn)

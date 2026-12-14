@@ -872,7 +872,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelTranslation() {
         translateJob?.cancel()
         engine.cancelGeneration()
-        _ui.update { it.copy(isTranslating = false, statusLine = "Zastavené") }
+        val s = AppStringsCatalog.resolve(_ui.value.uiLang)
+        _ui.update { it.copy(isTranslating = false, statusLine = s.stopped) }
     }
 
     fun analyzeAlternatives() {
@@ -898,7 +899,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 if (altArr != null) {
                     for (i in 0 until altArr.length()) {
                         val o = altArr.getJSONObject(i)
-                        alts += AlternativeItem(o.optString("style", "Alternatíva"), o.optString("translation"))
+                        alts += AlternativeItem(o.optString("style", "Alternative"), o.optString("translation"))
                     }
                 }
                 val nu = mutableListOf<NuanceItem>()
@@ -911,7 +912,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _ui.update { it.copy(isLoadingAlternatives = false, alternatives = alts, nuances = nu) }
             } catch (t: Throwable) {
-                _ui.update { it.copy(isLoadingAlternatives = false, errorMessage = "Analýza zlyhala: ${t.message}") }
+                val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
+                val prefix = if (isSk) "Analýza zlyhala" else "Analysis failed"
+                _ui.update { it.copy(isLoadingAlternatives = false, errorMessage = "$prefix: ${t.message}") }
             }
         }
     }
@@ -944,8 +947,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val cur = _ui.value
         val uri = cur.selectedDocUri ?: return
         if (cur.isTranslatingDoc) return
+        val s = AppStringsCatalog.resolve(cur.uiLang)
         if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && cur.installedModels.isEmpty()) {
-            _ui.update { it.copy(docError = "Najprv počkajte na dokončenie stiahnutia offline modelu.") }
+            _ui.update { it.copy(docError = s.docNeedModel) }
             return
         }
 
@@ -954,7 +958,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 isTranslatingDoc = true,
                 docProgress = 0.02f,
-                docProgressLabel = "Pripravujem model a dokument ${cur.selectedDocName}...",
+                docProgressLabel = if (s.code == "sk")
+                    "Pripravujem model a dokument ${cur.selectedDocName}..."
+                else
+                    "Preparing model and document ${cur.selectedDocName}...",
                 docResult = null,
                 docError = null,
             )
@@ -965,7 +972,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 if (cur.engineMode == EngineMode.ON_DEVICE_GGUF && (_ui.value.activeModelPath == null || engine.currentLoadedPath == null)) {
                     val loaded = ensureModelLoaded(targetFile = null, isExplicitSwitch = false)
                     if (!loaded) {
-                        error(_ui.value.errorMessage ?: "Nepodarilo sa automaticky načítať offline model.")
+                        error(_ui.value.errorMessage ?: "Failed to auto-load offline model.")
                     }
                 }
                 val tone = LanguageCatalog.findTone(cur.toneId)
@@ -990,21 +997,23 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         _ui.update { it.copy(docProgress = pct, docProgressLabel = "$label (${(pct * 100).toInt()}%)") }
                     },
                 )
+                val doneStrings = AppStringsCatalog.resolve(_ui.value.uiLang)
                 _ui.update {
                     it.copy(
                         isTranslatingDoc = false,
                         docProgress = 1f,
-                        docProgressLabel = "Hotovo • ${res.unitsTranslated} odsekov (${res.sourceLang} → ${res.targetLang})",
+                        docProgressLabel = "${doneStrings.docDoneTitle} • ${res.unitsTranslated} ${doneStrings.docUnits} (${res.sourceLang} → ${res.targetLang})",
                         docResult = res,
                     )
                 }
             } catch (t: Throwable) {
                 val cancelled = t is kotlinx.coroutines.CancellationException
+                val errStrings = AppStringsCatalog.resolve(_ui.value.uiLang)
                 _ui.update {
                     it.copy(
                         isTranslatingDoc = false,
-                        docProgressLabel = if (cancelled) "Zastavené" else "",
-                        docError = if (cancelled) null else (t.message ?: "Preklad dokumentu zlyhal."),
+                        docProgressLabel = if (cancelled) errStrings.stopped else "",
+                        docError = if (cancelled) null else (t.message ?: "Document translation failed."),
                     )
                 }
             }
@@ -1014,19 +1023,21 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelDocumentTranslation() {
         docJob?.cancel()
         engine.cancelGeneration()
-        _ui.update { it.copy(isTranslatingDoc = false, docProgressLabel = "Zastavené") }
+        val s = AppStringsCatalog.resolve(_ui.value.uiLang)
+        _ui.update { it.copy(isTranslatingDoc = false, docProgressLabel = s.stopped) }
     }
 
     fun saveTranslatedDocumentTo(targetUri: Uri, onDone: (Boolean, String) -> Unit) {
         val result = _ui.value.docResult ?: return
+        val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
         viewModelScope.launch {
             try {
                 getApplication<Application>().contentResolver.openOutputStream(targetUri)?.use { out ->
                     result.outputFile.inputStream().use { inp -> inp.copyTo(out) }
-                } ?: error("Nepodarilo sa zapísať výstupný súbor.")
-                onDone(true, "Uložené: ${result.outputFilename}")
+                } ?: error("Failed to write output file.")
+                onDone(true, if (isSk) "Uložené: ${result.outputFilename}" else "Saved: ${result.outputFilename}")
             } catch (t: Throwable) {
-                onDone(false, "Chyba ukladania: ${t.message}")
+                onDone(false, if (isSk) "Chyba ukladania: ${t.message}" else "Save error: ${t.message}")
             }
         }
     }
@@ -1133,11 +1144,20 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importLocalGguf(uri: Uri) {
+        val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
         viewModelScope.launch {
-            _ui.update { it.copy(downloadingModelId = "import", downloadLabel = "Kopírujem lokálny .gguf súbor...") }
+            _ui.update {
+                it.copy(
+                    downloadingModelId = "import",
+                    downloadLabel = if (isSk) "Kopírujem lokálny .gguf súbor..." else "Copying local .gguf file...",
+                )
+            }
             try {
                 val dest = modelManager.importLocalGguf(uri) { bytes ->
-                    _ui.update { it.copy(downloadLabel = "Kopírujem GGUF: ${bytes / (1024 * 1024)} MB") }
+                    val mb = bytes / (1024 * 1024)
+                    _ui.update {
+                        it.copy(downloadLabel = if (isSk) "Kopírujem GGUF: $mb MB" else "Copying GGUF: $mb MB")
+                    }
                 }
                 refreshInstalledModels()
                 _ui.update { it.copy(downloadingModelId = null, downloadLabel = "") }
@@ -1864,7 +1884,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearTranslationMemory() {
         db.clearTm()
-        _ui.update { it.copy(statusLine = "Pamäť prekladov vyčistená") }
+        val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
+        _ui.update {
+            it.copy(statusLine = if (isSk) "Pamäť prekladov vyčistená" else "Translation Memory cleared")
+        }
     }
 
     fun restoreFromHistory(item: HistoryItem) {

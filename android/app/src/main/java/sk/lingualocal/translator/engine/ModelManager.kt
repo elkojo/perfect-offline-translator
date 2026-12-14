@@ -100,7 +100,7 @@ class ModelManager(private val context: Context) {
         val existingBytes = if (tmp.exists()) tmp.length() else 0L
         val needed = (spec.sizeBytesEstimate - existingBytes).coerceAtLeast(0L) + 150_000_000L
         if (getAvailableStorageBytes() < needed) {
-            error("Nedostatok voľného miesta v úložisku pre ${spec.title} (potrebných cca ${spec.sizeLabel}).")
+            error("Not enough free space for ${spec.title} (~${spec.sizeLabel} required).")
         }
 
         var urlStr = spec.downloadUrl
@@ -109,7 +109,7 @@ class ModelManager(private val context: Context) {
         while (true) {
             val parsedUrl = URL(urlStr)
             if (!parsedUrl.protocol.equals("https", ignoreCase = true)) {
-                error("Blokované z bezpečnostných dôvodov: sťahovanie modelov vyžaduje HTTPS ($urlStr).")
+                error("Blocked for security: model downloads require HTTPS ($urlStr).")
             }
             conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
@@ -125,7 +125,7 @@ class ModelManager(private val context: Context) {
                 val loc = conn.getHeaderField("Location") ?: break
                 conn.disconnect()
                 urlStr = URL(URL(urlStr), loc).toString()
-                if (++redirects > 10) error("Príliš veľa presmerovaní pri sťahovaní modelu.")
+                if (++redirects > 10) error("Too many redirects while downloading model.")
             } else {
                 break
             }
@@ -134,7 +134,7 @@ class ModelManager(private val context: Context) {
         val respCode = conn.responseCode
         if (respCode !in 200..299 && respCode != 206) {
             conn.disconnect()
-            error("Sťahovanie zlyhalo (HTTP $respCode)")
+            error("Download failed (HTTP $respCode)")
         }
 
         val resuming = (respCode == 206 && existingBytes > 0L)
@@ -167,11 +167,11 @@ class ModelManager(private val context: Context) {
             }
             if (!coroutineContext.isActive) {
                 // Keep .part file so next attempt resumes cleanly!
-                error("Sťahovanie pozastavené.")
+                error("Download paused.")
             }
             onProgress(downloaded, total)
             if (target.exists()) target.delete()
-            if (!tmp.renameTo(target)) error("Nepodarilo sa uložiť stiahnutý GGUF súbor.")
+            if (!tmp.renameTo(target)) error("Failed to save downloaded GGUF file.")
             target
         } finally {
             conn.disconnect()
@@ -193,7 +193,7 @@ class ModelManager(private val context: Context) {
         val safeName = if (baseOnly.endsWith(".gguf", ignoreCase = true)) baseOnly else "$baseOnly.gguf"
         val dest = File(modelsDir, safeName)
         if (dest.canonicalFile.parentFile != modelsDir.canonicalFile) {
-            error("Neplatný názov GGUF súboru.")
+            error("Invalid GGUF filename.")
         }
         var copied = 0L
         var lastReport = 0L
@@ -212,7 +212,7 @@ class ModelManager(private val context: Context) {
                     }
                 }
             }
-        } ?: error("Nepodarilo sa otvoriť vybraný GGUF súbor.")
+        } ?: error("Failed to open selected GGUF file.")
         onProgress(copied)
         dest
     }

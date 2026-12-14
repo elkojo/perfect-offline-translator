@@ -327,8 +327,8 @@ class OllamaClient:
             with client.stream("POST", f"{self.base_url}/api/pull", json=payload) as resp:
                 if resp.status_code == 412:
                     raise OllamaConnectionError(
-                        f"Model {model_name!r} vyžaduje novšiu verziu Ollamy. "
-                        "Aktualizujte ju príkazom: curl -fsSL https://ollama.com/install.sh | sh"
+                        f"Model {model_name!r} requires a newer version of Ollama. "
+                        "Update with: curl -fsSL https://ollama.com/install.sh | sh"
                     )
                 if resp.status_code >= 400:
                     body = resp.read().decode("utf-8", errors="replace")

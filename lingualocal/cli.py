@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         if args.alternatives and final_res and final_res.get("translated_text"):
-            print("\n--- Alternatívy a kontextové nuansy ---", file=sys.stderr)
+            print("\n--- Alternatives & Contextual Nuances ---", file=sys.stderr)
             alt = engine.analyze_alternatives(
                 source_text=input_text,
                 primary_translation=final_res["translated_text"],

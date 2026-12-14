@@ -119,7 +119,7 @@ class LocalInferenceEngine {
 
     fun streamOnDevice(promptReq: PromptRequest): Flow<StreamEvent> = callbackFlow {
         if (loadedModelPath == null) {
-            trySend(StreamEvent.Error("Najprv vyberte alebo stiahnite lokálny .gguf model v záložke Modely."))
+            trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
             close()
             return@callbackFlow
         }
@@ -136,7 +136,7 @@ class LocalInferenceEngine {
                     return@synchronized
                 }
                 if (loadedModelPath == null) {
-                    trySend(StreamEvent.Error("Najprv vyberte alebo stiahnite lokálny .gguf model v záložke Modely."))
+                    trySend(StreamEvent.Error("Please select or download a local .gguf model in the Models tab first."))
                     close()
                     return@synchronized
                 }
@@ -170,7 +170,7 @@ class LocalInferenceEngine {
 
                             override fun onError(message: String) {
                                 if (!cancelled.get()) {
-                                    trySend(StreamEvent.Error(message.ifBlank { "Chyba lokálnej inferencie." }))
+                                    trySend(StreamEvent.Error(message.ifBlank { "Local inference error." }))
                                 }
                                 close()
                             }
@@ -178,7 +178,7 @@ class LocalInferenceEngine {
                     )
                 } catch (t: Throwable) {
                     if (!cancelled.get()) {
-                        trySend(StreamEvent.Error(t.message ?: "Chyba on-device GGUF enginu."))
+                        trySend(StreamEvent.Error(t.message ?: "On-device GGUF engine error."))
                     }
                     close()
                 }
@@ -194,7 +194,7 @@ class LocalInferenceEngine {
 
     suspend fun generateRawOnDevice(prompt: String): String = withContext(Dispatchers.IO) {
         synchronized(nativeLock) {
-            if (loadedModelPath == null) error("Žiadny GGUF model nie je načítaný.")
+            if (loadedModelPath == null) error("No GGUF model is loaded.")
             PromptBuilder.cleanOutput(LlamaBridge.generate(prompt))
         }
     }
@@ -247,7 +247,7 @@ class LocalInferenceEngine {
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             if (conn.responseCode !in 200..299) {
                 val errBody = conn.errorStream?.bufferedReader()?.readText().orEmpty()
-                emit(StreamEvent.Error("LAN PC server chyba (${conn.responseCode}): $errBody"))
+                emit(StreamEvent.Error("LAN PC server error (${conn.responseCode}): $errBody"))
                 return@flow
             }
             val acc = StringBuilder()
@@ -273,7 +273,7 @@ class LocalInferenceEngine {
                             return@flow
                         }
                         "error" -> {
-                            emit(StreamEvent.Error(ev.optString("error", "LAN chyba")))
+                            emit(StreamEvent.Error(ev.optString("error", "LAN error")))
                             return@flow
                         }
                     }
@@ -282,7 +282,7 @@ class LocalInferenceEngine {
             val dur = (System.currentTimeMillis() - startedAt).coerceAtLeast(1L)
             emit(StreamEvent.Done(acc.toString(), dur, finalTps))
         } catch (t: Throwable) {
-            emit(StreamEvent.Error("Nedá sa pripojiť na váš Linux PC ($base): ${t.message}"))
+            emit(StreamEvent.Error("Cannot connect to your local LAN server ($base): ${t.message}"))
         } finally {
             conn.disconnect()
         }
@@ -329,24 +329,24 @@ class LocalInferenceEngine {
             val uri = try {
                 URI(urlStr)
             } catch (_: Throwable) {
-                error("Neplatná adresa lokálneho servera.")
+                error("Invalid local server URL.")
             }
             val scheme = uri.scheme?.lowercase()
             if (scheme != "http" && scheme != "https") {
-                error("Povolené sú iba protokoly HTTP/HTTPS pre súkromný LAN server.")
+                error("Only HTTP/HTTPS protocols are allowed for private LAN server.")
             }
             val host = uri.host?.lowercase()
-                ?: error("Neplatná adresa lokálneho servera.")
+                ?: error("Invalid local server URL.")
             if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local") || host.endsWith(".lan")) {
                 return
             }
             val addrs = try {
                 InetAddress.getAllByName(host)
             } catch (_: Throwable) {
-                error("Neplatný LAN host: $host")
+                error("Invalid LAN host: $host")
             }
             if (addrs.isEmpty()) {
-                error("Neplatný LAN host: $host")
+                error("Invalid LAN host: $host")
             }
             val allPrivate = addrs.all { addr ->
                 val bytes = addr.address
@@ -354,7 +354,7 @@ class LocalInferenceEngine {
                     (bytes.size == 4 && (bytes[0].toInt() and 0xFF) == 100 && (bytes[1].toInt() and 0xC0) == 64)
             }
             if (!allPrivate) {
-                error("Blokované z bezpečnostných dôvodov: '$host' nie je súkromná LAN adresa. Verejný cloud je zakázaný.")
+                error("Blocked for privacy: '$host' is not a private LAN address. Public cloud hosts are forbidden.")
             }
         }
     }

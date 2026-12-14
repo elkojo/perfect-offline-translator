@@ -14,10 +14,15 @@ data class ToneProfile(
 )
 
 data class ContextPreset(
-    val name: String,
+    val nameEn: String,
+    val nameSk: String,
     val toneId: String,
-    val note: String,
-)
+    val noteEn: String,
+    val noteSk: String,
+) {
+    fun displayName(uiLangCode: String): String = if (uiLangCode == "sk") nameSk else nameEn
+    fun displayNote(uiLangCode: String): String = if (uiLangCode == "sk") noteSk else noteEn
+}
 
 data class RecommendedGguf(
     val id: String,
@@ -147,10 +152,34 @@ object LanguageCatalog {
     fun findTone(id: String): ToneProfile = tones.firstOrNull { it.id == id } ?: tones.first()
 
     val presets: List<ContextPreset> = listOf(
-        ContextPreset("IT / Tech", "technical", "Technická dokumentácia a IT terminológia."),
-        ContextPreset("E-mail (vykanie)", "business", "Oficiálna firemná komunikácia s vykaním."),
-        ContextPreset("Zmluva", "legal", "Právny/zmluvný text s maximálnou presnosťou."),
-        ContextPreset("Dialóg (tykanie)", "informal", "Prirodzený hovorový dialóg medzi priateľmi."),
+        ContextPreset(
+            nameEn = "IT / Docs",
+            nameSk = "IT / Tech",
+            toneId = "technical",
+            noteEn = "Technical software documentation and IT terminology.",
+            noteSk = "Technická dokumentácia a IT terminológia.",
+        ),
+        ContextPreset(
+            nameEn = "Business Email",
+            nameSk = "E-mail (vykanie)",
+            toneId = "business",
+            noteEn = "Official business correspondence with formal register.",
+            noteSk = "Oficiálna firemná komunikácia s vykaním.",
+        ),
+        ContextPreset(
+            nameEn = "Legal Contract",
+            nameSk = "Zmluva",
+            toneId = "legal",
+            noteEn = "Legal or contractual text requiring maximum semantic fidelity.",
+            noteSk = "Právny/zmluvný text s maximálnou presnosťou.",
+        ),
+        ContextPreset(
+            nameEn = "Casual Dialogue",
+            nameSk = "Dialóg (tykanie)",
+            toneId = "informal",
+            noteEn = "Natural everyday conversation between friends.",
+            noteSk = "Prirodzený hovorový dialóg medzi priateľmi.",
+        ),
     )
 
     /**

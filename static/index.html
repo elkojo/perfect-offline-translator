@@ -20,19 +20,19 @@
           </div>
           <div>
             <span class="brand-name">Perfect Offline Translator</span>
-            <span class="brand-sub" data-i18n="tagline">Kontextový Offline Prekladač</span>
+            <span class="brand-sub" data-i18n="tagline">Context-Aware Offline Translator</span>
           </div>
         </div>
 
         <nav class="nav-tabs" role="tablist">
           <button class="nav-tab active" data-tab="text" role="tab" aria-selected="true" data-i18n="tab_text">Text</button>
-          <button class="nav-tab" data-tab="documents" role="tab" aria-selected="false" data-i18n="tab_documents">Dokumenty</button>
+          <button class="nav-tab" data-tab="documents" role="tab" aria-selected="false" data-i18n="tab_documents">Documents</button>
           <button class="nav-tab" data-tab="glossary" role="tab" aria-selected="false">
-            <span data-i18n="tab_glossary">Glosár</span>
+            <span data-i18n="tab_glossary">Glossary</span>
             <span class="pill-count" id="glossary-count-badge">0</span>
           </button>
-          <button class="nav-tab" data-tab="history" role="tab" aria-selected="false" data-i18n="tab_history">História</button>
-          <button class="nav-tab" data-tab="models" role="tab" aria-selected="false" data-i18n="tab_models">Modely</button>
+          <button class="nav-tab" data-tab="history" role="tab" aria-selected="false" data-i18n="tab_history">History</button>
+          <button class="nav-tab" data-tab="models" role="tab" aria-selected="false" data-i18n="tab_models">Models</button>
         </nav>
       </div>
 
@@ -41,7 +41,7 @@
 
         <button class="btn btn-donate btn-sm" id="donate-btn" type="button" title="Support development (BTC Lightning, XMR, ZEC)">
           <span>⚡</span>
-          <span data-i18n="donate_btn">Podporiť</span>
+          <span data-i18n="donate_btn">Donate</span>
         </button>
 
         <div class="offline-badge" id="offline-status-badge" title="All translations run 100% locally on your computer">
@@ -89,18 +89,18 @@
 
           <div class="style-controls">
             <div class="control-item">
-              <label for="tone-select" data-i18n="tone_label">Tón:</label>
+              <label for="tone-select" data-i18n="tone_label">Tone:</label>
               <select id="tone-select" class="select-compact"></select>
             </div>
 
             <label class="checkbox-pill" title="Protects URLs, emails, backtick code, and variables from modification">
               <input type="checkbox" id="preserve-code-cb" checked />
-              <span data-i18n="preserve_code">Zachovať kód / URL</span>
+              <span data-i18n="preserve_code">Protect code / URLs</span>
             </label>
 
             <button id="toggle-context-btn" class="btn btn-ghost btn-sm" type="button">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-              <span data-i18n="context_btn">Kontext</span>
+              <span data-i18n="context_btn">Context</span>
               <span id="context-active-dot" class="mini-dot hidden"></span>
             </button>
 
@@ -116,19 +116,19 @@
           <div class="live-head">
             <div class="live-title-wrap">
               <span id="live-dot" class="live-dot"></span>
-              <strong data-i18n="live_title">Živý offline tlmočník</strong>
+              <strong data-i18n="live_title">Live Offline Interpreter</strong>
               <span id="live-status-text" class="muted small">Listening...</span>
             </div>
             <div class="live-controls">
               <label class="checkbox-pill">
                 <input type="checkbox" id="live-autospeak-cb" checked />
-                <span data-i18n="live_autospeak">Automaticky čítať</span>
+                <span data-i18n="live_autospeak">Auto-speak</span>
               </label>
               <label class="checkbox-pill">
                 <input type="checkbox" id="live-twoway-cb" checked />
-                <span data-i18n="live_twoway">2-smerný auto</span>
+                <span data-i18n="live_twoway">2-way auto</span>
               </label>
-              <button id="live-stop-btn" class="btn btn-danger btn-xs" type="button" data-i18n="stop">Zastaviť</button>
+              <button id="live-stop-btn" class="btn btn-danger btn-xs" type="button" data-i18n="stop">Stop</button>
             </div>
           </div>
           <div class="live-rms-track"><div id="live-rms-fill" class="live-rms-fill"></div></div>
@@ -139,10 +139,10 @@
         <div id="context-drawer" class="context-drawer card hidden">
           <div class="context-header">
             <div>
-              <strong data-i18n="context_title">Kontext a inštrukcie pre preklad</strong>
-              <span class="muted" data-i18n="context_hint">Pomôž modelu pochopiť situáciu, cieľovú skupinu, pohlavie hovoriaceho alebo odbor.</span>
+              <strong data-i18n="context_title">Translation context &amp; guidance</strong>
+              <span class="muted" data-i18n="context_hint">Help the model understand the situation, audience, speaker gender, or domain.</span>
             </div>
-            <button id="save-preset-btn" class="btn btn-ghost btn-xs" type="button" data-i18n="save_preset">+ Uložiť profil</button>
+            <button id="save-preset-btn" class="btn btn-ghost btn-xs" type="button" data-i18n="save_preset">+ Save preset</button>
           </div>
           <div class="preset-chips" id="preset-chips"></div>
           <div class="context-input-row">
@@ -153,7 +153,7 @@
               data-i18n-placeholder="context_placeholder"
               placeholder="e.g., Dialogue between two engineers, informal tone; translate 'branch' as 'vetva'..."
             />
-            <button id="clear-context-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
+            <button id="clear-context-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Clear</button>
           </div>
         </div>
 
@@ -172,19 +172,19 @@
             </div>
             <div class="pane-footer">
               <div class="pane-meta">
-                <span id="char-count">0 znakov</span>
+                <span id="char-count">0 chars</span>
                 <span class="sep">•</span>
-                <span id="word-count">0 slov</span>
+                <span id="word-count">0 words</span>
                 <span id="applied-glossary-pill" class="info-chip hidden"></span>
               </div>
               <div class="pane-actions">
                 <button id="dictate-btn" class="btn btn-ghost btn-sm" type="button" data-i18n-title="dictate_tooltip" title="Dictate by voice (100% offline)">🎤</button>
                 <button id="speak-source-btn" class="btn btn-ghost btn-sm" type="button" data-i18n-title="speak_src_tooltip" title="Read source text aloud (100% offline)">🔊</button>
-                <button id="paste-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="paste">Vložiť</button>
-                <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Vymazať</button>
-                <button id="stop-btn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="stop">Zastaviť</button>
+                <button id="paste-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="paste">Paste</button>
+                <button id="clear-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear">Clear</button>
+                <button id="stop-btn" class="btn btn-danger btn-sm hidden" type="button" data-i18n="stop">Stop</button>
                 <button id="translate-btn" class="btn btn-primary" type="button">
-                  <span data-i18n="translate_btn">Preložiť</span>
+                  <span data-i18n="translate_btn">Translate</span>
                   <kbd>Ctrl+↵</kbd>
                 </button>
               </div>
@@ -195,18 +195,18 @@
           <div class="editor-pane card target-pane">
             <div class="pane-body">
               <div id="target-output" class="output-area" tabindex="0" aria-live="polite">
-                <span class="placeholder-text" data-i18n="output_placeholder">Tu sa zobrazí kontextový preklad v reálnom čase...</span>
+                <span class="placeholder-text" data-i18n="output_placeholder">Context-aware translation will stream here...</span>
               </div>
             </div>
             <div class="pane-footer">
               <div class="pane-meta" id="translation-telemetry">
-                <span class="muted" data-i18n="ready_status">Pripravený (100% lokálne)</span>
+                <span class="muted" data-i18n="ready_status">Ready (100% local)</span>
               </div>
               <div class="pane-actions">
                 <button id="fav-btn" class="icon-btn hidden" title="Toggle favorite" aria-label="Favorite">☆</button>
-                <button id="alternatives-btn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="alternatives_btn">Alternatívy a nuansy</button>
-                <button id="speak-target-btn" class="btn btn-secondary btn-sm" type="button" title="Prečítať preklad nahlas (100% offline)">🔊 <span data-i18n="speak_btn">Prečítať</span></button>
-                <button id="copy-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="copy">Kopírovať</button>
+                <button id="alternatives-btn" class="btn btn-ghost btn-sm hidden" type="button" data-i18n="alternatives_btn">Alternatives &amp; nuances</button>
+                <button id="speak-target-btn" class="btn btn-secondary btn-sm" type="button" title="Read translation aloud (100% offline)">🔊 <span data-i18n="speak_btn">Listen</span></button>
+                <button id="copy-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="copy">Copy</button>
               </div>
             </div>
           </div>
@@ -216,19 +216,19 @@
         <div id="alternatives-panel" class="card alternatives-panel hidden">
           <div class="section-header">
             <div>
-              <h3 data-i18n="alt_title">Alternatívne formulácie a kontextové nuansy</h3>
-              <p class="muted small" data-i18n="alt_sub">Kliknutím na alternatívu ju prevezmete ako hlavný preklad.</p>
+              <h3 data-i18n="alt_title">Alternative phrasing &amp; contextual nuances</h3>
+              <p class="muted small" data-i18n="alt_sub">Click any alternative to adopt it as the main translation.</p>
             </div>
             <button id="close-alternatives-btn" class="btn btn-ghost btn-xs" type="button">✕</button>
           </div>
-          <div id="alternatives-loading" class="loading-inline hidden" data-i18n="alt_loading">Analyzujem kontext, idiómy a alternatívy lokálne...</div>
+          <div id="alternatives-loading" class="loading-inline hidden" data-i18n="alt_loading">Analyzing context, idioms, and alternatives locally...</div>
           <div id="alternatives-content" class="alternatives-grid">
             <div>
-              <h4 class="subhead" data-i18n="alt_list_heading">Alternatívne preklady</h4>
+              <h4 class="subhead" data-i18n="alt_list_heading">Alternative translations</h4>
               <div id="alternatives-list" class="alt-list"></div>
             </div>
             <div>
-              <h4 class="subhead" data-i18n="nuances_heading">Vysvetlenie kontextu a idiómov</h4>
+              <h4 class="subhead" data-i18n="nuances_heading">Context &amp; idiom notes</h4>
               <div id="nuances-list" class="nuance-list"></div>
             </div>
           </div>
@@ -240,14 +240,14 @@
         <div class="card doc-card">
           <div class="section-header">
             <div>
-              <h2 data-i18n="doc_title">Offline preklad dokumentov</h2>
-              <p class="muted" data-i18n="doc_sub">Podporuje .docx a .odt (so zachovaním štýlov a tabuliek), .pdf (do 150 MB), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.</p>
+              <h2 data-i18n="doc_title">Offline document translation</h2>
+              <p class="muted" data-i18n="doc_sub">Supports .docx and .odt (preserving styles &amp; tables), .pdf (text &amp; scanned OCR up to 150 MB), images (.png/.jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.</p>
             </div>
           </div>
 
           <div class="doc-settings-bar">
             <div class="muted small">
-              <span data-i18n="doc_uses_current">Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu z hornej lišty:</span>
+              <span data-i18n="doc_uses_current">Uses the current language pair, tone, context, glossary, and model from the top bar:</span>
               <strong id="doc-active-summary"></strong>
             </div>
           </div>
@@ -265,7 +265,7 @@
               <strong id="doc-filename"></strong>
               <span class="muted small" id="doc-filesize"></span>
             </div>
-            <button id="start-doc-btn" class="btn btn-primary" type="button" data-i18n="translate_doc_btn">Preložiť dokument</button>
+            <button id="start-doc-btn" class="btn btn-primary" type="button" data-i18n="translate_doc_btn">Translate document</button>
           </div>
 
           <div id="doc-progress-wrap" class="doc-progress hidden">
@@ -279,7 +279,7 @@
           <div id="doc-result-wrap" class="doc-result hidden">
             <div class="doc-result-header">
               <div>
-                <h3 data-i18n="doc_done">Dokument je preložený</h3>
+                <h3 data-i18n="doc_done">Document translated</h3>
                 <span class="muted small" id="doc-result-meta"></span>
               </div>
               <div class="row-actions">
@@ -298,8 +298,8 @@
         <div class="card panel-card">
           <div class="section-header">
             <div>
-              <h2 data-i18n="glossary_title">Slovník pojmov (Glosár)</h2>
-              <p class="muted" data-i18n="glossary_sub">Vynúťte presný preklad odborných výrazov, firemných názvov alebo terminológie — rovnako ako v DeepL Glossary.</p>
+              <h2 data-i18n="glossary_title">Glossary</h2>
+              <p class="muted" data-i18n="glossary_sub">Enforce exact translations for technical terms, brand names, or domain terminology — just like DeepL Glossary.</p>
             </div>
             <div class="row-actions">
               <button id="glossary-import-toggle" class="btn btn-ghost btn-sm" type="button" data-i18n="import_csv">Import CSV</button>
@@ -312,15 +312,15 @@
             <span class="arrow">→</span>
             <select id="gloss-tgt-lang" class="select-compact"></select>
             <input type="text" id="gloss-src-term" class="text-input" data-i18n-placeholder="gloss_src_ph" placeholder="Source term (e.g. deployment)" required />
-            <input type="text" id="gloss-tgt-term" class="text-input" data-i18n-placeholder="gloss_tgt_ph" placeholder="Target term (e.g. nasadenie)" required />
+            <input type="text" id="gloss-tgt-term" class="text-input" data-i18n-placeholder="gloss_tgt_ph" placeholder="Target term" required />
             <input type="text" id="gloss-note" class="text-input" data-i18n-placeholder="gloss_note_ph" placeholder="Note (optional)" />
-            <button type="submit" class="btn btn-primary btn-sm" data-i18n="add_term">+ Pridať</button>
+            <button type="submit" class="btn btn-primary btn-sm" data-i18n="add_term">+ Add</button>
           </form>
 
           <div id="glossary-import-box" class="import-box hidden">
             <textarea id="glossary-csv-input" class="text-input" rows="4" placeholder="source_term,target_term,note&#10;machine learning,maschinelles Lernen,IT&#10;pull request,Pull-Request,Git"></textarea>
             <div class="row-actions">
-              <button id="glossary-import-submit" class="btn btn-primary btn-sm" type="button" data-i18n="run_import">Importovať riadky</button>
+              <button id="glossary-import-submit" class="btn btn-primary btn-sm" type="button" data-i18n="run_import">Import rows</button>
             </div>
           </div>
 
@@ -328,11 +328,11 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th data-i18n="col_active">Aktívne</th>
-                  <th data-i18n="col_pair">Jazyky</th>
-                  <th data-i18n="col_source">Zdrojový pojem</th>
-                  <th data-i18n="col_target">Cieľový pojem</th>
-                  <th data-i18n="col_note">Poznámka</th>
+                  <th data-i18n="col_active">Active</th>
+                  <th data-i18n="col_pair">Languages</th>
+                  <th data-i18n="col_source">Source term</th>
+                  <th data-i18n="col_target">Target term</th>
+                  <th data-i18n="col_note">Note</th>
                   <th></th>
                 </tr>
               </thead>
@@ -347,17 +347,17 @@
         <div class="card panel-card">
           <div class="section-header">
             <div>
-              <h2 data-i18n="history_title">Lokálna história a Pamäť prekladov</h2>
+              <h2 data-i18n="history_title">Local History &amp; Translation Memory</h2>
               <p class="muted" id="history-stats-line"></p>
             </div>
             <div class="row-actions">
               <input type="search" id="history-search" class="text-input search-input" data-i18n-placeholder="history_search_ph" placeholder="Search translations..." />
               <label class="checkbox-pill">
                 <input type="checkbox" id="history-fav-only" />
-                <span data-i18n="fav_only">Len obľúbené ★</span>
+                <span data-i18n="fav_only">Favorites only ★</span>
               </label>
-              <button id="clear-cache-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_tm">Vyčistiť TM cache</button>
-              <button id="clear-history-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_history">Vyčistiť históriu</button>
+              <button id="clear-cache-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_tm">Clear TM cache</button>
+              <button id="clear-history-btn" class="btn btn-ghost btn-sm" type="button" data-i18n="clear_history">Clear history</button>
             </div>
           </div>
           <div id="history-list" class="history-list"></div>
@@ -369,17 +369,17 @@
         <div class="card panel-card">
           <div class="section-header">
             <div>
-              <h2 data-i18n="models_title">Lokálne offline modely (Ollama)</h2>
-              <p class="muted" data-i18n="models_sub">LinguaLocal prísne blokuje cloudové modely (:cloud) a spúšťa preklad výhradne lokálne na vašom hardvéri.</p>
+              <h2 data-i18n="models_title">Local Offline Models (Ollama)</h2>
+              <p class="muted" data-i18n="models_sub">Strictly blocks cloud proxy models (:cloud) and runs translation exclusively on your local hardware.</p>
             </div>
-            <button id="refresh-models-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="refresh">Obnoviť zoznam</button>
+            <button id="refresh-models-btn" class="btn btn-secondary btn-sm" type="button" data-i18n="refresh">Refresh list</button>
           </div>
 
-          <h3 class="subhead" data-i18n="installed_models">Nainštalované modely</h3>
+          <h3 class="subhead" data-i18n="installed_models">Installed models</h3>
           <div id="installed-models-grid" class="models-grid"></div>
 
-          <h3 class="subhead" style="margin-top: 1.75rem;" data-i18n="recommended_models">Odporúčané offline prekladové modely</h3>
-          <p class="muted small" style="margin-bottom: 0.75rem;" data-i18n="pull_note">Jednorazové stiahnutie modelu vyžaduje internet; po stiahnutí funguje model 100% offline natrvalo.</p>
+          <h3 class="subhead" style="margin-top: 1.75rem;" data-i18n="recommended_models">Recommended offline translation models</h3>
+          <p class="muted small" style="margin-bottom: 0.75rem;" data-i18n="pull_note">One-time download requires internet; afterwards the model runs 100% offline permanently.</p>
           <div id="recommended-models-grid" class="models-grid"></div>
 
           <div id="pull-progress-box" class="doc-progress hidden" style="margin-top: 1rem;">
@@ -390,8 +390,8 @@
             <div class="progress-track"><div id="pull-progress-bar" class="progress-fill"></div></div>
           </div>
 
-          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="stt_models_title">🎤 Offline rozpoznávanie reči (ASR / Live tlmočník)</h3>
-          <p class="muted small" id="stt-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="stt_models_sub">NVIDIA Parakeet-TDT 0.6B v3 a OpenAI Whisper Large-v3-Turbo bežia 100 % lokálne cez Sherpa-ONNX pre diktovanie aj živý preklad.</p>
+          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="stt_models_title">🎤 Offline Speech Recognition (ASR / Live Interpreter)</h3>
+          <p class="muted small" id="stt-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="stt_models_sub">NVIDIA Parakeet-TDT 0.6B v3 &amp; OpenAI Whisper Large-v3-Turbo run 100% locally via Sherpa-ONNX for dictation and live translation.</p>
           <div id="stt-pull-progress-box" class="doc-progress hidden" style="margin-bottom: 0.85rem;">
             <div class="progress-top">
               <span id="stt-pull-progress-msg">Downloading speech model...</span>
@@ -401,8 +401,8 @@
           </div>
           <div id="stt-models-grid" class="models-grid"></div>
 
-          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="tts_voices_title">🔊 Offline neurónové hlasy (Text-to-Speech)</h3>
-          <p class="muted small" id="tts-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="tts_voices_sub">Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) beží 100 % offline. Stiahnite si hlasy pre jazyky, ktoré chcete počúvať.</p>
+          <h3 class="subhead" style="margin-top: 2rem;" data-i18n="tts_voices_title">🔊 Offline Neural Voices (Text-to-Speech)</h3>
+          <p class="muted small" id="tts-runtime-note" style="margin-bottom: 0.75rem;" data-i18n="tts_voices_sub">Sherpa-ONNX (Kokoro-82M + Piper VITS + Coqui/MMS) runs 100% offline. Download voices for the languages you want to hear.</p>
           <div style="margin-bottom: 0.75rem;">
             <input type="search" id="tts-voice-search" class="text-input search-input" data-i18n-placeholder="tts_search_ph" placeholder="Filter voices (English, Slovak, German, Kokoro)..." />
           </div>
@@ -544,10 +544,10 @@
   <div id="donate-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="donate-modal-title">
     <div class="modal-card card">
       <div class="modal-head">
-        <h2 id="donate-modal-title" data-i18n="donate_title">⚡ Podporte Perfect Offline Translator</h2>
+        <h2 id="donate-modal-title" data-i18n="donate_title">⚡ Support Perfect Offline Translator</h2>
         <button id="donate-close-btn" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
-      <p class="muted small" data-i18n="donate_sub">100 % zadarmo, open-source a bez telemetrie. Podporte vývoj súkromne cez Bitcoin Lightning (AlbyHub), Monero alebo Zcash:</p>
+      <p class="muted small" data-i18n="donate_sub">100% free, open-source, and zero telemetry. Support independent development privately via Bitcoin Lightning (AlbyHub), Monero, or Zcash:</p>
       <div class="donate-tabs" role="tablist">
         <button class="donate-tab active" type="button" data-coin="ln">⚡ BTC Lightning</button>
         <button class="donate-tab" type="button" data-coin="xmr">Monero (XMR)</button>
@@ -560,8 +560,8 @@
         <div class="donate-coin-label" id="donate-coin-label">⚡ Bitcoin Lightning (AlbyHub)</div>
         <code class="donate-address-box" id="donate-address-box">liberationtravel@getalby.com</code>
         <div class="row-actions" style="justify-content:center; margin-top:0.75rem;">
-          <button id="donate-copy-btn" class="btn btn-primary btn-sm" type="button" data-i18n="copy_address">Kopírovať adresu</button>
-          <a id="donate-wallet-link" class="btn btn-secondary btn-sm" href="lightning:LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7" data-i18n="open_wallet">Otvoriť peňaženku</a>
+          <button id="donate-copy-btn" class="btn btn-primary btn-sm" type="button" data-i18n="copy_address">Copy Address</button>
+          <a id="donate-wallet-link" class="btn btn-secondary btn-sm" href="lightning:LNURL1DP68GURN8GHJ7EM9W3SKCCNE9E3K7MF09EMK2MRV944KUMMHDCHKCMN4WFK8QTMVD93X2UNPW35K7MN5WFSHVETV05X2E7" data-i18n="open_wallet">Open Wallet</a>
         </div>
       </div>
       <div class="modal-foot">

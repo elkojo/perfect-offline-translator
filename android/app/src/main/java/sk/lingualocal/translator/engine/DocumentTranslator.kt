@@ -501,7 +501,7 @@ class DocumentTranslator(
                         entryBytes += n
                         totalUncompressed += n
                         if (entryBytes > MAX_ZIP_ENTRY_BYTES || totalUncompressed > MAX_ZIP_TOTAL_BYTES) {
-                            error("Archív dokumentu presahuje bezpečnostný limit dekompresie (ochrana proti ZIP bombe).")
+                            error("Document archive exceeds decompression safety limit (ZIP bomb protection).")
                         }
                         baos.write(buf, 0, n)
                     }

@@ -107,7 +107,7 @@ class OfflineTtsEngine(private val context: Context) {
         while (true) {
             val parsed = URL(urlStr)
             if (!parsed.protocol.equals("https", ignoreCase = true)) {
-                error("Sťahovanie hlasu vyžaduje HTTPS.")
+                error("Voice download requires HTTPS.")
             }
             conn = (parsed.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
@@ -120,7 +120,7 @@ class OfflineTtsEngine(private val context: Context) {
                 val loc = conn.getHeaderField("Location") ?: break
                 conn.disconnect()
                 urlStr = URL(URL(urlStr), loc).toString()
-                if (++redirects > 10) error("Príliš veľa presmerovaní pri sťahovaní hlasu.")
+                if (++redirects > 10) error("Too many redirects while downloading voice.")
             } else {
                 break
             }
@@ -129,7 +129,7 @@ class OfflineTtsEngine(private val context: Context) {
         val respCode = conn.responseCode
         if (respCode !in 200..299) {
             conn.disconnect()
-            error("Sťahovanie hlasu zlyhalo (HTTP $respCode)")
+            error("Voice download failed (HTTP $respCode)")
         }
 
         val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: pack.sizeBytesEstimate
@@ -211,14 +211,14 @@ class OfflineTtsEngine(private val context: Context) {
                     var entry = tis.nextEntry
                     val buf = ByteArray(64 * 1024)
                     while (entry != null) {
-                        if (++entryCount > maxEntries) error("Archív hlasu prekročil limit súborov.")
+                        if (++entryCount > maxEntries) error("Voice archive exceeded maximum entry limit.")
                         val name = entry.name
                         if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
-                            error("Neplatná cesta v archíve: $name")
+                            error("Invalid path in voice archive: $name")
                         }
                         val outFile = File(destRoot, name)
                         if (!outFile.canonicalPath.startsWith(canonicalRoot) && outFile.canonicalPath != destRoot.canonicalPath) {
-                            error("Zip-Slip ochrana zablokovala cestu: $name")
+                            error("Zip-Slip protection blocked path: $name")
                         }
                         if (entry.isDirectory) {
                             outFile.mkdirs()
@@ -230,7 +230,7 @@ class OfflineTtsEngine(private val context: Context) {
                                     if (n <= 0) break
                                     totalWritten += n
                                     if (totalWritten > maxTotalBytes) {
-                                        error("Archív hlasu prekročil bezpečnostný limit veľkosti.")
+                                        error("Voice archive exceeded safety size limit.")
                                     }
                                     fos.write(buf, 0, n)
                                 }
@@ -472,7 +472,7 @@ class OfflineTtsEngine(private val context: Context) {
         val modelCfg = when (pack.type) {
             TtsVoiceType.KOKORO_MULTI -> {
                 val voicesBin = File(dir, "voices.bin")
-                if (!voicesBin.isFile) error("Chýba voices.bin pre Kokoro.")
+                if (!voicesBin.isFile) error("Missing voices.bin for Kokoro voice.")
                 val dictDir = File(dir, "dict").takeIf { it.isDirectory }?.absolutePath ?: ""
                 val lexicons = listOf("lexicon-us-en.txt", "lexicon-zh.txt")
                     .map { File(dir, it) }
