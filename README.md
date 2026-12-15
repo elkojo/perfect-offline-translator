@@ -99,13 +99,18 @@ nix run github:wilderko/perfect-offline-translator#webui    # Local Web UI serve
 nix run github:wilderko/perfect-offline-translator#cli      # CLI
 ```
 
-### macOS (Apple Silicon & Intel)
+### macOS (Apple Silicon `.dmg` & Universal App Bundle)
+**Easiest on Apple Silicon (M1–M5, zero Python required):**
+1. Download **`Perfect-Offline-Translator-macos-arm64.dmg`** from GitHub Releases, open it, and drag **`Perfect Offline Translator.app`** into `/Applications`.
+2. *(First launch of an unsigned open-source app on macOS: right-click → Open, or allow in System Settings → Privacy & Security → Open Anyway.)*
+
+**Or script installer (Apple Silicon & Intel):**
 ```bash
 unzip perfect-offline-translator-v1.5.3-macos.zip
 cd perfect-offline-translator-v1.5.3-macos
 ./macos/install-macos.sh
 ```
-Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
+Compiles a native Mach-O launcher, ad-hoc signs `Perfect Offline Translator.app` into `/Applications`, sets up Python 3.10+ venv, runs a launch smoke test, and pulls `translategemma:12b` locally into Ollama.
 
 ### Windows 10 / 11 (Portable ZIP — Zero Install, or Standalone `.exe`)
 **Easiest — Portable ZIP (unzip & double-click, zero Python, zero installer, zero admin rights, USB-ready):**
