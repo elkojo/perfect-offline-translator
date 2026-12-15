@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Perfect Offline Translator</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <style>
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: #08080b;
+      color: #f4f4f5;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: #111116;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      padding: 32px;
+    }
+    h1 { margin-top: 0; font-size: 28px; color: #ffffff; }
+    h2 { margin-top: 28px; font-size: 18px; color: #4ade80; }
+    p, li { color: #d4d4d8; }
+    code {
+      background: #1c1c24;
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #86efac;
+      font-size: 0.92em;
+    }
+    a { color: #4ade80; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.14);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="badge">100% OFFLINE • ZERO DATA COLLECTION</div>
+    <h1>Privacy Policy — Perfect Offline Translator</h1>
+    <p><strong>Effective date:</strong> December 15, 2026</p>
+    <p>
+      <strong>Perfect Offline Translator</strong> (including the Desktop apps, Android app, and the
+      Firefox / Chrome / Brave / Edge Browser Extension) is built on a strict
+      <strong>zero-cloud, zero-telemetry</strong> architecture.
+    </p>
+
+    <h2>1. Zero Data Collection</h2>
+    <ul>
+      <li>We do <strong>not</strong> collect, store, log, sell, or transmit any personal data, browsing history, highlighted text, translations, IP addresses, analytics, or crash reports.</li>
+      <li>There are <strong>no</strong> remote backend servers, no third-party SDKs, no ads, and no tracking scripts.</li>
+    </ul>
+
+    <h2>2. Browser Extension Network &amp; Permissions Scope</h2>
+    <ul>
+      <li><strong>Loopback-Only Network Access:</strong> The browser extension's <code>host_permissions</code> are strictly limited to <code>http://127.0.0.1/*</code> and <code>http://localhost/*</code>. Any non-loopback server URL is programmatically blocked before any network request can be issued.</li>
+      <li><strong>Selected Text Processing:</strong> Text you highlight and explicitly translate is sent exclusively over your machine's loopback interface (<code>127.0.0.1</code>) to your own locally running Perfect Offline Translator desktop app. No bytes ever leave your computer.</li>
+      <li><strong>Local Storage (<code>storage</code>):</strong> Used solely to store your local preferences (target language, secondary auto-flip language, theme, loopback URL, and shortcut toggles) inside your browser profile.</li>
+      <li><strong>Context Menu (<code>contextMenus</code>):</strong> Used solely to add the right-click <em>Offline Translate</em> entry on highlighted text.</li>
+    </ul>
+
+    <h2>3. Open Source &amp; Verifiability</h2>
+    <p>
+      The complete source code is publicly auditable under the MIT License at
+      <a href="https://github.com/wilderko/perfect-offline-translator" target="_blank" rel="noopener noreferrer">github.com/wilderko/perfect-offline-translator</a>.
+    </p>
+
+    <h2>4. Contact</h2>
+    <p>
+      Questions or security reports: <a href="mailto:info@offlinetranslator.app">info@offlinetranslator.app</a><br />
+      Homepage: <a href="https://offlinetranslator.app">https://offlinetranslator.app</a>
+    </p>
+  </main>
+</body>
+</html>

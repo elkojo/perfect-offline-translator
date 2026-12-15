@@ -31,18 +31,52 @@ class BrowserExtensionTests(unittest.TestCase):
         # Supports both Chrome service_worker and Firefox event-page scripts
         self.assertEqual(manifest["background"]["service_worker"], "background.js")
         self.assertEqual(manifest["background"]["scripts"], ["background.js"])
-        # Firefox gecko settings & zero data collection declaration
+        # Firefox gecko settings & zero data collection declaration (AMO strict_min_version >= 140)
         gecko = manifest["browser_specific_settings"]["gecko"]
         self.assertEqual(gecko["id"], "offline-translator@offlinetranslator.app")
+        self.assertEqual(gecko["strict_min_version"], "140.0")
         self.assertEqual(gecko["data_collection_permissions"]["required"], ["none"])
+        self.assertEqual(manifest["browser_specific_settings"]["gecko_android"]["strict_min_version"], "142.0")
         # All icon files referenced exist on disk
         for icon_path in manifest["icons"].values():
             self.assertTrue((EXT_DIR / icon_path).is_file(), f"Missing icon: {icon_path}")
-        # Content scripts exclude our own local translator UI
+        # Content scripts exclude our own local translator UI and avoid unnecessary file:// access
         cs = manifest["content_scripts"][0]
         self.assertIn("languages.js", cs["js"])
         self.assertIn("content.js", cs["js"])
+        self.assertEqual(cs["matches"], ["http://*/*", "https://*/*"])
         self.assertIn("http://127.0.0.1:8765/*", cs["exclude_matches"])
+
+    def test_cors_and_private_network_access_headers(self) -> None:
+        import tempfile
+        from offlinetranslator.server import create_app
+        from offlinetranslator.storage import LocalStorage
+
+        with tempfile.TemporaryDirectory() as tmp:
+            app = create_app(storage=LocalStorage(Path(tmp) / "pna.db"))
+            client = app.test_client()
+            for origin in ("chrome-extension://abcdefghijklmnop", "moz-extension://1234-5678"):
+                resp = client.options(
+                    "/api/translate",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Private-Network": "true",
+                    },
+                )
+                self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), origin)
+                self.assertEqual(resp.headers.get("Access-Control-Allow-Private-Network"), "true")
+
+            evil = client.options(
+                "/api/translate",
+                headers={
+                    "Origin": "https://evil.example.com",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Private-Network": "true",
+                },
+            )
+            self.assertIsNone(evil.headers.get("Access-Control-Allow-Origin"))
+            self.assertIsNone(evil.headers.get("Access-Control-Allow-Private-Network"))
 
     def test_all_55_languages_present_in_extension_catalog(self) -> None:
         src = (EXT_DIR / "languages.js").read_text(encoding="utf-8")

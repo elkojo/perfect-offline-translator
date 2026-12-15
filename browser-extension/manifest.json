@@ -3,6 +3,7 @@
   "name": "Perfect Offline Translator",
   "version": "1.5.3",
   "description": "100% offline highlight-to-translate popup for Firefox & Chrome powered by your local Perfect Offline Translator (127.0.0.1:8765). Zero cloud traffic.",
+  "homepage_url": "https://offlinetranslator.app",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -32,7 +33,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*", "file://*/*"],
+      "matches": ["http://*/*", "https://*/*"],
       "exclude_matches": [
         "http://127.0.0.1:8765/*",
         "http://localhost:8765/*"
@@ -44,10 +45,13 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "offline-translator@offlinetranslator.app",
-      "strict_min_version": "109.0",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": ["none"]
       }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }

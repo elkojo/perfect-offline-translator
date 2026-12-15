@@ -209,13 +209,17 @@
     .pot-theme-cypherpunk .pot-btn-primary:hover:not(:disabled) { background: #34ffb1; }
   `;
 
+  const ALLOWED_CFG_KEYS = new Set(Object.keys(cfg));
+
   globalThis.potStorageGet(cfg).then((loaded) => {
-    cfg = { ...cfg, ...loaded };
+    Object.keys(loaded || {}).forEach((k) => {
+      if (ALLOWED_CFG_KEYS.has(k)) cfg[k] = loaded[k];
+    });
   });
 
   globalThis.potOnStorageChanged((changes) => {
     Object.keys(changes).forEach((k) => {
-      cfg[k] = changes[k].newValue;
+      if (ALLOWED_CFG_KEYS.has(k)) cfg[k] = changes[k].newValue;
     });
   });
 
@@ -656,10 +660,15 @@
   });
 
   // 3) Context menu trigger from background script
-  API.runtime.onMessage.addListener((msg) => {
-    if (msg && msg.type === "POT_SHOW_TRANSLATION" && msg.text) {
+  API.runtime.onMessage.addListener((msg, sender) => {
+    if (sender && sender.id && API.runtime && API.runtime.id && sender.id !== API.runtime.id) {
+      return;
+    }
+    if (msg && msg.type === "POT_SHOW_TRANSLATION" && typeof msg.text === "string") {
+      const cleaned = msg.text.trim().slice(0, 5000);
+      if (!cleaned) return;
       const info = getSelectionInfo();
-      showTranslationCard(msg.text, info ? info.rect : null);
+      showTranslationCard(cleaned, info ? info.rect : null);
     }
   });
 })();

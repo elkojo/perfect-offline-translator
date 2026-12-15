@@ -81,22 +81,45 @@
     checkHostPermission();
   });
 
+  function normalizeLoopbackOrigin(raw) {
+    try {
+      const u = new URL(String(raw || "").trim());
+      if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+      if (u.username || u.password) return null;
+      const host = u.hostname.toLowerCase();
+      if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1" && host !== "[::1]") {
+        return null;
+      }
+      return u.origin;
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function save() {
-    const serverUrl = $("server-url").value.trim() || "http://127.0.0.1:8765";
+    const rawUrl = $("server-url").value.trim() || "http://127.0.0.1:8765";
+    const safeOrigin = normalizeLoopbackOrigin(rawUrl);
+    const msgEl = $("saved-msg");
+    if (!safeOrigin) {
+      msgEl.style.color = "#f87171";
+      msgEl.textContent = "Blocked: only 127.0.0.1 or localhost URLs are allowed.";
+      return;
+    }
+    $("server-url").value = safeOrigin;
     const next = {
       targetLang: $("target-lang").value,
       secondaryLang: $("secondary-lang").value,
       theme: $("theme").value,
-      serverUrl,
+      serverUrl: safeOrigin,
       showSelectionPill: $("show-pill").checked,
       autoFlip: $("auto-flip").checked,
       enableDoubleCopy: $("double-copy").checked,
     };
     await globalThis.potStorageSet(next);
-    const el = $("saved-msg");
-    el.textContent = "Saved ✓";
-    setTimeout(() => { el.textContent = ""; }, 1400);
-    refreshStatus(serverUrl);
+    msgEl.style.color = "#4ade80";
+    msgEl.textContent = "Saved ✓";
+    setTimeout(() => { msgEl.textContent = ""; }, 1400);
+    refreshStatus(safeOrigin);
   }
 
   ["target-lang", "secondary-lang", "theme", "server-url", "show-pill", "auto-flip", "double-copy"].forEach((id) => {

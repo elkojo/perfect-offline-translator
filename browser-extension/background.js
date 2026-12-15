@@ -16,18 +16,53 @@ const DEFAULT_CFG = {
   enableDoubleCopy: false,
 };
 
+const VALID_LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
+const VALID_TONES = new Set(["neutral", "formal", "informal", "business", "technical", "legal", "creative"]);
+const MAX_TEXT_CHARS = 5000;
+
 const HAS_BROWSER = typeof browser !== "undefined" && !!browser.runtime;
 const API = HAS_BROWSER ? browser : chrome;
 
-function isLoopbackUrl(raw) {
+function normalizeLoopbackOrigin(raw) {
   try {
-    const u = new URL(raw);
-    return (
-      (u.protocol === "http:" || u.protocol === "https:") &&
-      (u.hostname === "127.0.0.1" || u.hostname === "localhost" || u.hostname === "::1" || u.hostname === "[::1]")
-    );
+    const u = new URL(String(raw || "").trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password) return null;
+    const host = u.hostname.toLowerCase();
+    if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1" && host !== "[::1]") {
+      return null;
+    }
+    return u.origin;
   } catch (_) {
-    return false;
+    return null;
+  }
+}
+
+function getValidatedBaseUrl(cfg) {
+  const origin = normalizeLoopbackOrigin(cfg.serverUrl || DEFAULT_CFG.serverUrl);
+  if (!origin) {
+    throw new Error("Blocked non-local server URL. Only http://127.0.0.1 or http://localhost is allowed.");
+  }
+  return origin;
+}
+
+function sanitizeLang(code, fallback) {
+  const s = typeof code === "string" ? code.trim() : "";
+  return VALID_LANG_RE.test(s) ? s : fallback;
+}
+
+function sanitizeTone(tone) {
+  const s = typeof tone === "string" ? tone.trim().toLowerCase() : "neutral";
+  return VALID_TONES.has(s) ? s : "neutral";
+}
+
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, ctrl ? { ...options, signal: ctrl.signal } : options);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -38,14 +73,6 @@ function getConfig() {
   return new Promise((resolve) => {
     chrome.storage.local.get(DEFAULT_CFG, (res) => resolve({ ...DEFAULT_CFG, ...(res || {}) }));
   });
-}
-
-function getValidatedBaseUrl(cfg) {
-  const base = (cfg.serverUrl || DEFAULT_CFG.serverUrl).trim().replace(/\/+$/, "");
-  if (!isLoopbackUrl(base)) {
-    throw new Error("Blocked non-local server URL. Only 127.0.0.1 / localhost is allowed.");
-  }
-  return base;
 }
 
 function bytesToBase64(bytes) {
@@ -72,7 +99,10 @@ function sendTabMessage(tabId, payload) {
   });
 }
 
-function openTab(url) {
+function openLoopbackTab(url) {
+  if (!normalizeLoopbackOrigin(url)) {
+    throw new Error("Refused to open non-local URL.");
+  }
   if (HAS_BROWSER && browser.tabs && browser.tabs.create) {
     return browser.tabs.create({ url });
   }
@@ -115,7 +145,7 @@ if (API.runtime.onStartup) {
 
 API.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== "pot-offline-translate") return;
-  const text = (info.selectionText || "").trim();
+  const text = (info.selectionText || "").trim().slice(0, MAX_TEXT_CHARS);
   if (!text) return;
 
   if (tab && typeof tab.id === "number" && tab.id >= 0) {
@@ -135,11 +165,14 @@ API.contextMenus.onClicked.addListener(async (info, tab) => {
     const cfg = await getConfig();
     const base = getValidatedBaseUrl(cfg);
     const qs = new URLSearchParams({ quick: "1", text: text.slice(0, 3500) });
-    await openTab(`${base}/?${qs.toString()}`);
+    await openLoopbackTab(`${base}/?${qs.toString()}`);
   } catch (_) {}
 });
 
 function formatFetchError(err, base) {
+  if (err && err.name === "AbortError") {
+    return `Local request timed out at ${base}.`;
+  }
   const msg = (err && err.message) || "";
   if (
     msg.includes("Failed to fetch") ||
@@ -153,20 +186,24 @@ function formatFetchError(err, base) {
 }
 
 async function resolveTargetLanguage(base, text, requestedTarget, cfg, explicitTarget) {
-  let targetLang = requestedTarget || cfg.targetLang || "sk";
+  const targetLang = sanitizeLang(requestedTarget, sanitizeLang(cfg.targetLang, "sk"));
   if (explicitTarget || !cfg.autoFlip) {
     return targetLang;
   }
   try {
-    const detResp = await fetch(`${base}/api/detect`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text.slice(0, 1200) }),
-    });
+    const detResp = await fetchWithTimeout(
+      `${base}/api/detect`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.slice(0, 1200) }),
+      },
+      4000
+    );
     if (detResp.ok) {
       const det = await detResp.json().catch(() => ({}));
       if (det && det.code && det.confidence >= 0.45 && det.code === targetLang) {
-        const secondary = cfg.secondaryLang || (targetLang === "en" ? "sk" : "en");
+        const secondary = sanitizeLang(cfg.secondaryLang, targetLang === "en" ? "sk" : "en");
         if (secondary && secondary !== det.code) {
           return secondary;
         }
@@ -177,14 +214,26 @@ async function resolveTargetLanguage(base, text, requestedTarget, cfg, explicitT
   return targetLang;
 }
 
-async function handleMessage(msg) {
+function isTrustedSender(sender) {
+  if (!sender) return true;
+  if (sender.id && API.runtime && API.runtime.id && sender.id !== API.runtime.id) {
+    return false;
+  }
+  return true;
+}
+
+async function handleMessage(msg, sender) {
+  if (!isTrustedSender(sender)) {
+    return { ok: false, error: "Untrusted message sender." };
+  }
+
   const cfg = await getConfig();
 
   if (msg.type === "POT_HEALTH") {
     let base = DEFAULT_CFG.serverUrl;
     try {
       base = getValidatedBaseUrl(msg.serverUrl ? { serverUrl: msg.serverUrl } : cfg);
-      const resp = await fetch(`${base}/api/bootstrap`, { method: "GET" });
+      const resp = await fetchWithTimeout(`${base}/api/bootstrap`, { method: "GET" }, 4000);
       if (!resp.ok) {
         return { ok: false, online: false, error: `HTTP ${resp.status}`, base };
       }
@@ -206,28 +255,34 @@ async function handleMessage(msg) {
   if (msg.type === "POT_TRANSLATE") {
     let base = DEFAULT_CFG.serverUrl;
     try {
+      const text = typeof msg.text === "string" ? msg.text.trim().slice(0, MAX_TEXT_CHARS) : "";
+      if (!text) return { ok: false, error: "Empty text." };
       base = getValidatedBaseUrl(cfg);
       const targetLang = await resolveTargetLanguage(
         base,
-        msg.text || "",
+        text,
         msg.targetLang,
         cfg,
         !!msg.explicitTarget
       );
-      const resp = await fetch(`${base}/api/translate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: msg.text,
-          source_lang: "auto",
-          target_lang: targetLang,
-          tone: msg.tone || "neutral",
-          preserve_code: true,
-          use_saved_glossary: true,
-          use_cache: true,
-          save_history: true,
-        }),
-      });
+      const resp = await fetchWithTimeout(
+        `${base}/api/translate`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            source_lang: "auto",
+            target_lang: targetLang,
+            tone: sanitizeTone(msg.tone),
+            preserve_code: true,
+            use_saved_glossary: true,
+            use_cache: true,
+            save_history: true,
+          }),
+        },
+        90000
+      );
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
       return { ok: true, data, resolvedTarget: targetLang };
@@ -239,12 +294,18 @@ async function handleMessage(msg) {
   if (msg.type === "POT_SPEAK") {
     let base = DEFAULT_CFG.serverUrl;
     try {
+      const text = typeof msg.text === "string" ? msg.text.trim().slice(0, MAX_TEXT_CHARS) : "";
+      if (!text) return { ok: false, error: "Empty text." };
       base = getValidatedBaseUrl(cfg);
-      const resp = await fetch(`${base}/api/tts/speak`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: msg.text, lang: msg.lang || "en", speed: 1.0 }),
-      });
+      const resp = await fetchWithTimeout(
+        `${base}/api/tts/speak`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, lang: sanitizeLang(msg.lang, "en"), speed: 1.0 }),
+        },
+        30000
+      );
       if (!resp.ok) throw new Error("Offline TTS unavailable");
       const buf = await resp.arrayBuffer();
       const audioBase64 = bytesToBase64(new Uint8Array(buf));
@@ -256,12 +317,19 @@ async function handleMessage(msg) {
 
   if (msg.type === "POT_SUPPRESS_HOTKEY") {
     try {
-      const base = getValidatedBaseUrl(cfg);
-      await fetch(`${base}/api/hotkey/suppress`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: String(msg.text || "").slice(0, 6000) }),
-      });
+      const text = typeof msg.text === "string" ? msg.text.slice(0, MAX_TEXT_CHARS) : "";
+      if (text) {
+        const base = getValidatedBaseUrl(cfg);
+        await fetchWithTimeout(
+          `${base}/api/hotkey/suppress`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          },
+          3000
+        );
+      }
     } catch (_) {}
     return { ok: true };
   }
@@ -270,11 +338,11 @@ async function handleMessage(msg) {
     try {
       const base = getValidatedBaseUrl(cfg);
       let url = `${base}/`;
-      if (msg.text && String(msg.text).trim()) {
-        const qs = new URLSearchParams({ text: String(msg.text).trim().slice(0, 3500) });
+      if (typeof msg.text === "string" && msg.text.trim()) {
+        const qs = new URLSearchParams({ text: msg.text.trim().slice(0, 3500) });
         url = `${base}/?${qs.toString()}`;
       }
-      await openTab(url);
+      await openLoopbackTab(url);
       return { ok: true };
     } catch (err) {
       return { ok: false, error: (err && err.message) || "Cannot open app" };
@@ -285,14 +353,14 @@ async function handleMessage(msg) {
 }
 
 if (HAS_BROWSER && browser.runtime && browser.runtime.onMessage) {
-  browser.runtime.onMessage.addListener((msg) => {
-    if (!msg || !msg.type) return undefined;
-    return handleMessage(msg);
+  browser.runtime.onMessage.addListener((msg, sender) => {
+    if (!msg || typeof msg.type !== "string") return undefined;
+    return handleMessage(msg, sender);
   });
 } else {
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg || !msg.type) return false;
-    handleMessage(msg)
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!msg || typeof msg.type !== "string") return false;
+    handleMessage(msg, sender)
       .then(sendResponse)
       .catch((err) => sendResponse({ ok: false, error: (err && err.message) || "Error" }));
     return true;

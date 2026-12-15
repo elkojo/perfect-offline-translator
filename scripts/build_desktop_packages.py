@@ -21,7 +21,7 @@ DIST = ROOT / "dist"
 
 COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
-EXCLUDED = {"__pycache__", ".DS_Store"}
+EXCLUDED = {"__pycache__", ".DS_Store", "STORE_SUBMISSION.md"}
 
 
 def _iter_tree(base: Path):

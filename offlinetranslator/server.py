@@ -80,6 +80,15 @@ def create_app(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         )
+        # Support Chrome Private Network Access (PNA) preflights strictly for allowed local/extension origins
+        origin = request.headers.get("Origin", "")
+        if (
+            request.headers.get("Access-Control-Request-Private-Network") == "true"
+            and (
+                origin.startswith(("http://127.0.0.1:", "http://localhost:", "chrome-extension://", "moz-extension://"))
+            )
+        ):
+            resp.headers["Access-Control-Allow-Private-Network"] = "true"
         return resp
 
     store = storage or (engine.storage if engine else LocalStorage())
