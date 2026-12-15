@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Perfect Offline Translator",
   "version": "1.5.3",
-  "description": "100% offline highlight-to-translate popup for Firefox & Chrome powered by your local Perfect Offline Translator (127.0.0.1:8765). Zero cloud traffic.",
+  "description": "100% offline highlight-to-translate powered by your local Perfect Offline Translator desktop app (55 languages, zero cloud).",
   "homepage_url": "https://offlinetranslator.app",
   "icons": {
     "16": "icons/icon-16.png",

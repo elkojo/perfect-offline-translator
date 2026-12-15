@@ -23,6 +23,9 @@ class BrowserExtensionTests(unittest.TestCase):
         manifest = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["manifest_version"], 3)
         self.assertEqual(manifest["version"], __version__)
+        # Chrome Web Store hard limits: name <= 75 chars, description <= 132 chars
+        self.assertLessEqual(len(manifest["name"]), 75)
+        self.assertLessEqual(len(manifest["description"]), 132)
         # Strict loopback-only host permissions — zero external cloud hosts
         self.assertEqual(
             set(manifest["host_permissions"]),
