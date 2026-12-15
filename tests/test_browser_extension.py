@@ -1,0 +1,89 @@
+"""Validation tests for the Firefox & Chrome MV3 highlight-to-translate browser extension."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import unittest
+import zipfile
+from pathlib import Path
+
+from offlinetranslator import __version__
+from offlinetranslator.config import LANGUAGES
+from scripts import build_desktop_packages
+
+ROOT = Path(__file__).resolve().parent.parent
+EXT_DIR = ROOT / "browser-extension"
+
+
+class BrowserExtensionTests(unittest.TestCase):
+    def test_manifest_mv3_security_and_cross_browser_fields(self) -> None:
+        manifest = json.loads((EXT_DIR / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["manifest_version"], 3)
+        self.assertEqual(manifest["version"], __version__)
+        # Strict loopback-only host permissions — zero external cloud hosts
+        self.assertEqual(
+            set(manifest["host_permissions"]),
+            {"http://127.0.0.1/*", "http://localhost/*"},
+        )
+        # Supports both Chrome service_worker and Firefox event-page scripts
+        self.assertEqual(manifest["background"]["service_worker"], "background.js")
+        self.assertEqual(manifest["background"]["scripts"], ["background.js"])
+        # Firefox gecko settings & zero data collection declaration
+        gecko = manifest["browser_specific_settings"]["gecko"]
+        self.assertEqual(gecko["id"], "offline-translator@offlinetranslator.app")
+        self.assertEqual(gecko["data_collection_permissions"]["required"], ["none"])
+        # All icon files referenced exist on disk
+        for icon_path in manifest["icons"].values():
+            self.assertTrue((EXT_DIR / icon_path).is_file(), f"Missing icon: {icon_path}")
+        # Content scripts exclude our own local translator UI
+        cs = manifest["content_scripts"][0]
+        self.assertIn("languages.js", cs["js"])
+        self.assertIn("content.js", cs["js"])
+        self.assertIn("http://127.0.0.1:8765/*", cs["exclude_matches"])
+
+    def test_all_55_languages_present_in_extension_catalog(self) -> None:
+        src = (EXT_DIR / "languages.js").read_text(encoding="utf-8")
+        codes = set(re.findall(r'\["([a-z]{2,3}(?:-[A-Za-z]{2})?)",\s*"', src))
+        expected = {lang.code for lang in LANGUAGES}
+        self.assertEqual(codes, expected)
+
+    def test_js_syntax_and_no_firefox_callback_bugs(self) -> None:
+        js_files = ["languages.js", "background.js", "content.js", "popup.js"]
+        node = shutil.which("node")
+        for name in js_files:
+            path = EXT_DIR / name
+            self.assertTrue(path.is_file(), f"Missing {name}")
+            if node:
+                res = subprocess.run([node, "--check", str(path)], capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"JS syntax error in {name}: {res.stderr}")
+            text = path.read_text(encoding="utf-8")
+            # Ensure we never pass callbacks to `browser.*` APIs (breaks Firefox Promise API)
+            self.assertNotIn("api.storage.local.get(", text)
+            self.assertNotIn("api.runtime.sendMessage(", text)
+
+    def test_chrome_zip_and_firefox_xpi_packaging(self) -> None:
+        chrome_zip = build_desktop_packages.build_chrome_extension()
+        firefox_xpi = build_desktop_packages.build_firefox_extension()
+        self.assertTrue(chrome_zip.is_file())
+        self.assertTrue(firefox_xpi.is_file())
+
+        with zipfile.ZipFile(chrome_zip) as zf:
+            cm = json.loads(zf.read("manifest.json").decode("utf-8"))
+            self.assertNotIn("browser_specific_settings", cm)
+            self.assertNotIn("scripts", cm["background"])
+            self.assertEqual(cm["background"]["service_worker"], "background.js")
+            self.assertIn("icons/icon-128.png", zf.namelist())
+
+        with zipfile.ZipFile(firefox_xpi) as zf:
+            fm = json.loads(zf.read("manifest.json").decode("utf-8"))
+            self.assertIn("browser_specific_settings", fm)
+            self.assertNotIn("service_worker", fm["background"])
+            self.assertEqual(fm["background"]["scripts"], ["background.js"])
+            self.assertIn("icons/icon-128.png", zf.namelist())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,36 +4,189 @@
   <meta charset="UTF-8" />
   <title>Perfect Offline Translator</title>
   <style>
-    body { width: 290px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0a0a0c; color: #fff; }
-    h1 { font-size: 14px; margin: 0 0 4px; }
-    .sub { font-size: 11px; color: #4ade80; margin-bottom: 12px; }
-    label { display: block; font-size: 12px; margin: 8px 0 4px; color: #a1a1aa; }
-    select, input[type="text"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid #333; background: #141418; color: #fff; font-size: 13px; }
-    .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: #e4e4e7; cursor: pointer; }
-    .note { margin-top: 12px; font-size: 11px; color: #a1a1aa; line-height: 1.4; }
-    .saved { margin-top: 8px; font-size: 11px; color: #4ade80; min-height: 16px; }
+    * { box-sizing: border-box; }
+    body {
+      width: 330px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: #0a0a0d;
+      color: #ffffff;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    h1 { font-size: 14px; margin: 0; font-weight: 800; }
+    .open-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid #3f3f46;
+      background: #18181b;
+      color: #fff;
+      cursor: pointer;
+    }
+    .open-btn:hover { background: #27272a; }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #141418;
+      border: 1px solid #27272a;
+      margin: 8px 0 10px;
+      color: #a1a1aa;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #71717a;
+      flex-shrink: 0;
+    }
+    .status-bar.ok { border-color: rgba(74, 222, 128, 0.35); color: #bbf7d0; }
+    .status-bar.ok .status-dot { background: #4ade80; }
+    .status-bar.err { border-color: rgba(248, 113, 113, 0.35); color: #fecaca; }
+    .status-bar.err .status-dot { background: #f87171; }
+
+    .quick-box {
+      background: #121216;
+      border: 1px solid #27272a;
+      border-radius: 10px;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 54px;
+      resize: vertical;
+      padding: 7px 8px;
+      border-radius: 7px;
+      border: 1px solid #333;
+      background: #0a0a0d;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .quick-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .btn-primary {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: none;
+      background: #4ade80;
+      color: #052e16;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid #3f3f46;
+      background: transparent;
+      color: #e4e4e7;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quick-out {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 7px;
+      background: #1c1c22;
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: none;
+    }
+    .quick-out.show { display: block; }
+    .quick-out.err { color: #fca5a5; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: block; font-size: 11px; margin: 8px 0 3px; color: #a1a1aa; font-weight: 600; }
+    select, input[type="text"] {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid #333;
+      background: #141418;
+      color: #fff;
+      font-size: 12px;
+    }
+    .chk {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #e4e4e7;
+      cursor: pointer;
+      font-weight: 400;
+    }
+    .chk input { accent-color: #4ade80; cursor: pointer; }
+    .perm-btn {
+      display: none;
+      width: 100%;
+      margin-top: 8px;
+      padding: 7px;
+      border-radius: 8px;
+      border: 1px solid #f59e0b;
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .perm-btn.show { display: block; }
+    .saved { margin-top: 8px; font-size: 11px; color: #4ade80; min-height: 15px; }
+    .note { margin-top: 6px; font-size: 11px; color: #a1a1aa; line-height: 1.4; }
   </style>
 </head>
 <body>
-  <h1>⚡ Perfect Offline Translator</h1>
-  <div class="sub">100% Offline • Localhost Only (Zero Cloud)</div>
+  <div class="top">
+    <h1>⚡ Perfect Offline Translator</h1>
+    <button id="open-app-btn" class="open-btn" type="button">↗ Open App</button>
+  </div>
 
-  <label for="target-lang">Default Target Language</label>
-  <select id="target-lang">
-    <option value="sk">Slovenčina (sk)</option>
-    <option value="en">English (en)</option>
-    <option value="cs">Čeština (cs)</option>
-    <option value="de">Deutsch (de)</option>
-    <option value="es">Español (es)</option>
-    <option value="fr">Français (fr)</option>
-    <option value="it">Italiano (it)</option>
-    <option value="pl">Polski (pl)</option>
-    <option value="hu">Magyar (hu)</option>
-    <option value="uk">Українська (uk)</option>
-    <option value="ru">Русский (ru)</option>
-    <option value="ja">日本語 (ja)</option>
-    <option value="zh">中文 (zh)</option>
-  </select>
+  <div id="status-bar" class="status-bar">
+    <span class="status-dot"></span>
+    <span id="status-text">Checking local server (127.0.0.1:8765)…</span>
+  </div>
+
+  <div class="quick-box">
+    <textarea id="quick-input" placeholder="Paste or type text to translate offline…"></textarea>
+    <div class="quick-row">
+      <button id="quick-copy-btn" class="btn-ghost" type="button" style="display:none;">📋 Copy</button>
+      <button id="quick-go-btn" class="btn-primary" type="button" style="margin-left:auto;">Translate</button>
+    </div>
+    <div id="quick-out" class="quick-out"></div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <label for="target-lang">Target Language</label>
+      <select id="target-lang"></select>
+    </div>
+    <div>
+      <label for="secondary-lang">Auto-Flip Language</label>
+      <select id="secondary-lang"></select>
+    </div>
+  </div>
 
   <label for="theme">Popup Theme</label>
   <select id="theme">
@@ -42,14 +195,19 @@
     <option value="cypherpunk">Neon Cypherpunk</option>
   </select>
 
-  <label for="server-url">Local Server URL (127.0.0.1 only)</label>
+  <label for="server-url">Local Server URL (127.0.0.1 / localhost only)</label>
   <input id="server-url" type="text" value="http://127.0.0.1:8765" />
 
-  <label class="chk"><input id="show-pill" type="checkbox" checked /> Show floating "Offline Translate" pill on highlight</label>
-  <label class="chk"><input id="double-copy" type="checkbox" checked /> Enable Ctrl+C+C / Cmd+C+C instant popup</label>
+  <label class="chk"><input id="show-pill" type="checkbox" checked /> Show floating "⚡ Offline Translate" pill on highlight</label>
+  <label class="chk"><input id="auto-flip" type="checkbox" checked /> Auto-flip target language if highlighted text matches target</label>
+  <label class="chk"><input id="double-copy" type="checkbox" /> Enable Ctrl+C+C / Cmd+C+C shortcut on webpages</label>
+
+  <button id="grant-perm-btn" class="perm-btn" type="button">🔓 Grant Localhost (127.0.0.1) Access in Firefox</button>
 
   <div class="saved" id="saved-msg"></div>
-  <div class="note">Highlight text on any page, press <strong>Ctrl+C+C</strong>, <strong>Alt+T</strong>, or right-click → <em>Offline Translate</em>.</div>
+  <div class="note">Highlight text on any page → click <strong>⚡ Offline Translate</strong>, press <strong>Alt+T</strong>, or right-click → <em>Offline Translate</em>.</div>
+
+  <script src="languages.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

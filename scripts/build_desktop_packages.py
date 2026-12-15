@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import sys
@@ -137,9 +138,51 @@ def build_browser_extension() -> Path:
     return archive
 
 
+def build_chrome_extension() -> Path:
+    """Build Chrome/Brave/Edge MV3 zip without Firefox-only manifest keys (zero console warnings)."""
+    archive = DIST / f"perfect-offline-translator-chrome-extension-v{VERSION}.zip"
+    ext_dir = ROOT / "browser-extension"
+    manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest.pop("browser_specific_settings", None)
+    if isinstance(manifest.get("background"), dict):
+        manifest["background"].pop("scripts", None)
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for f in _iter_tree(ext_dir):
+            rel = str(f.relative_to(ext_dir))
+            if rel == "manifest.json":
+                zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+            else:
+                _add_zip_file(zf, f, rel)
+    return archive
+
+
+def build_firefox_extension() -> Path:
+    """Build Firefox/LibreWolf MV3 XPI without Chrome-only service_worker key."""
+    archive = DIST / f"perfect-offline-translator-firefox-extension-v{VERSION}.xpi"
+    ext_dir = ROOT / "browser-extension"
+    manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
+    if isinstance(manifest.get("background"), dict):
+        manifest["background"].pop("service_worker", None)
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for f in _iter_tree(ext_dir):
+            rel = str(f.relative_to(ext_dir))
+            if rel == "manifest.json":
+                zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+            else:
+                _add_zip_file(zf, f, rel)
+    return archive
+
+
 def main() -> None:
     DIST.mkdir(parents=True, exist_ok=True)
-    for fn in (build_linux, build_macos, build_windows, build_browser_extension):
+    for fn in (
+        build_linux,
+        build_macos,
+        build_windows,
+        build_browser_extension,
+        build_chrome_extension,
+        build_firefox_extension,
+    ):
         out = fn()
         print(f"Built {out.name} ({out.stat().st_size / 1024:.1f} KB)")
 
