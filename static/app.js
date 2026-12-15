@@ -115,6 +115,10 @@
       network_lock_title: "🔒 Vypnúť sieť (Offline Lockdown)",
       network_lock_sub: "Zablokuje všetky sťahovania modelov, TTS a ASR v aplikácii, keď už máte všetko stiahnuté offline.",
       network_lock_active: "🔒 AIR-GAPPED • SIEŤ ZABLOKOVANÁ",
+      hotkey_setting_title: "⚡ Rýchly preklad skratkou (Ctrl+C+C)",
+      hotkey_setting_sub: "Predvolene vypnuté. Po zapnutí dvojité rýchle stlačenie Ctrl+C (Cmd+C+C na macOS) v ľubovoľnej aplikácii otvorí vyskakovací offline preklad.",
+      hotkey_enabled_toast: "⚡ Ctrl+C+C rýchly preklad zapnutý",
+      hotkey_disabled_toast: "Ctrl+C+C rýchly preklad vypnutý",
       plugin_tip_title: "⚡ Plugin pre preklad označeného textu",
       plugin_tip_body: "Načítajte pribalené rozšírenie browser-extension/ v Chrome, Brave, Edge alebo Firefoxe (alebo systémový skript pre Linux/macOS/Windows) pre okamžitý offline preklad označeného textu.",
     },
@@ -231,6 +235,10 @@
       network_lock_title: "🔒 Offline Network Lockdown",
       network_lock_sub: "Blocks all model, TTS, and ASR downloads inside the app once your offline packs are ready.",
       network_lock_active: "🔒 AIR-GAPPED • NETWORK LOCKED",
+      hotkey_setting_title: "⚡ Quick-Translate Hotkey (Ctrl+C+C)",
+      hotkey_setting_sub: "Off by default. When enabled, pressing Ctrl+C twice quickly (Cmd+C+C on macOS) in any app opens an offline translation popup.",
+      hotkey_enabled_toast: "⚡ Ctrl+C+C quick-translate enabled",
+      hotkey_disabled_toast: "Ctrl+C+C quick-translate disabled",
       plugin_tip_title: "⚡ Highlight-to-Translate Plugin",
       plugin_tip_body: "Load the bundled browser-extension/ in Chrome, Brave, Edge, or Firefox (or run our Linux/macOS/Windows helper) to translate highlighted text on any webpage or app 100% offline.",
     },
@@ -248,6 +256,8 @@
     theme: normalizeTheme(savedThemeV14 || localStorage.getItem("ll_theme") || "carbon"),
     needsThemeOnboarding: !savedThemeV14,
     networkLockdown: false,
+    doubleCopyHotkey: false,
+    hotkeySupported: false,
     ocrAvailable: false,
     ttsInstalledCount: 0,
     languages: [],
@@ -339,6 +349,21 @@
     if (card) card.classList.toggle("locked", !!state.networkLockdown);
     const lbl = $("lockdown-label");
     if (lbl) lbl.textContent = state.networkLockdown ? t("network_lock_active") : t("network_lock_title");
+
+    const hkCb = $("double-copy-hotkey-cb");
+    if (hkCb) hkCb.checked = !!state.doubleCopyHotkey;
+    const hkCard = $("hotkey-card");
+    if (hkCard) hkCard.classList.toggle("hidden", !state.hotkeySupported && !state.doubleCopyHotkey);
+  }
+
+  function suppressSelfCopy(text) {
+    if (!state.doubleCopyHotkey || !text || !text.trim()) return;
+    fetch("/api/hotkey/suppress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text.slice(0, 6000) }),
+      keepalive: true,
+    }).catch(() => {});
   }
 
   function applyI18n() {
@@ -579,6 +604,8 @@
         startDesktopLifecycleHeartbeat();
       }
       state.networkLockdown = !!data.network_lockdown;
+      state.doubleCopyHotkey = !!data.double_copy_hotkey;
+      state.hotkeySupported = !!data.hotkey_supported;
       state.ocrAvailable = !!(data.ocr && data.ocr.available);
       state.ttsInstalledCount = data.tts_installed_count || 0;
       state.sttInstalledCount = data.stt_installed_count || 0;
@@ -1333,6 +1360,23 @@
     } catch (_) {}
   });
 
+  $("double-copy-hotkey-cb").addEventListener("change", async (e) => {
+    const enabled = !!e.target.checked;
+    try {
+      const r = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ double_copy_hotkey: enabled }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        state.doubleCopyHotkey = !!d.double_copy_hotkey;
+        updateSettingsReadinessUI();
+        showToast(state.doubleCopyHotkey ? t("hotkey_enabled_toast") : t("hotkey_disabled_toast"));
+      }
+    } catch (_) {}
+  });
+
   $("ui-lang-btn").addEventListener("click", () => {
     state.uiLang = state.uiLang === "sk" ? "en" : "sk";
     localStorage.setItem("ll_ui_lang", state.uiLang);
@@ -2047,6 +2091,7 @@
       cpyBtn.textContent = "📋";
       cpyBtn.addEventListener("click", async () => {
         try {
+          suppressSelfCopy(turn.translatedText);
           await navigator.clipboard.writeText(turn.translatedText);
           showToast(t("copied"));
         } catch (_) {}
@@ -2213,6 +2258,7 @@
     const txt = (state.lastResult && state.lastResult.translated_text) || $("target-output").textContent;
     if (!txt.trim()) return;
     try {
+      suppressSelfCopy(txt);
       await navigator.clipboard.writeText(txt);
       showToast(t("copied"));
     } catch (_) {}
@@ -2325,6 +2371,7 @@
       const txt = $("doc-preview")?.textContent || "";
       if (!txt) return;
       try {
+        suppressSelfCopy(txt);
         await navigator.clipboard.writeText(txt);
         showToast(t("copied"));
       } catch (_) {
@@ -2381,9 +2428,24 @@
   });
   $("donate-copy-btn").addEventListener("click", async () => {
     try {
+      suppressSelfCopy(DONATE_COINS[activeDonateCoin].address);
       await navigator.clipboard.writeText(DONATE_COINS[activeDonateCoin].address);
       showToast(state.uiLang === "sk" ? "Adresa skopírovaná ✓" : "Address copied ✓");
     } catch (_) {}
+  });
+
+  // Prevent Ctrl+C inside our own translator window from self-triggering the Ctrl+C+C popup.
+  document.addEventListener("copy", () => {
+    if (!state.doubleCopyHotkey) return;
+    const sel = window.getSelection ? String(window.getSelection()) : "";
+    const active = document.activeElement;
+    let copied = sel;
+    if (!copied && active && (active.tagName === "TEXTAREA" || active.tagName === "INPUT")) {
+      try {
+        copied = active.value.slice(active.selectionStart || 0, active.selectionEnd || 0);
+      } catch (_) {}
+    }
+    if (copied && copied.trim()) suppressSelfCopy(copied);
   });
 
   // Keyboard shortcuts

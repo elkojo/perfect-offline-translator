@@ -5,13 +5,18 @@ from __future__ import annotations
 
 import os
 import stat
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from offlinetranslator import __version__ as VERSION  # noqa: E402
+
 DIST = ROOT / "dist"
-VERSION = "1.5.2"
 
 COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
 COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]

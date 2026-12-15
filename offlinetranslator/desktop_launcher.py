@@ -26,7 +26,7 @@ from offlinetranslator.config import (
     IS_PORTABLE,
     PORTABLE_ROOT,
 )
-from offlinetranslator.hotkey_watcher import start_double_copy_watcher
+from offlinetranslator.hotkey_watcher import DoubleCopyWatcherController
 from offlinetranslator.ollama_client import OllamaClient, OllamaConnectionError
 from offlinetranslator.server import create_app
 from offlinetranslator.stt import OfflineSttManager, recommended_stt_model_id
@@ -347,22 +347,37 @@ def main(argv: list[str] | None = None) -> int:
 
     auto_exit = "--no-auto-exit" not in args
     auto_bootstrap = "--no-auto-bootstrap" not in args
-    enable_hotkey = "--no-hotkey" not in args
+    allow_hotkey = "--no-hotkey" not in args
+    force_enable_hotkey = "--enable-hotkey" in args
     managed_ollama = _ensure_ollama_running()
     port = _find_free_port(DEFAULT_SERVER_PORT)
     url = f"http://{DEFAULT_SERVER_HOST}:{port}"
+
+    hotkey_pref_file = DATA_DIR / ".double_copy_hotkey"
+    try:
+        saved_hotkey_enabled = (
+            hotkey_pref_file.is_file() and hotkey_pref_file.read_text(encoding="utf-8").strip() == "1"
+        )
+    except OSError:
+        saved_hotkey_enabled = False
+    initial_hotkey_enabled = allow_hotkey and (force_enable_hotkey or saved_hotkey_enabled)
+    hotkey_controller = (
+        DoubleCopyWatcherController(url, enabled=initial_hotkey_enabled) if allow_hotkey else None
+    )
 
     server_ref: list = []
     stop_bootstrap = threading.Event()
 
     def _trigger_shutdown() -> None:
         stop_bootstrap.set()
+        if hotkey_controller is not None:
+            hotkey_controller.stop()
         srv = server_ref[0] if server_ref else None
         if srv is not None:
             threading.Thread(target=srv.shutdown, daemon=True).start()
 
     lifecycle = DesktopLifecycle(_trigger_shutdown) if auto_exit else None
-    app = create_app(desktop_lifecycle=lifecycle)
+    app = create_app(desktop_lifecycle=lifecycle, hotkey_controller=hotkey_controller)
     server = make_server(DEFAULT_SERVER_HOST, port, app, threaded=True)
     server_ref.append(server)
 
@@ -389,15 +404,18 @@ def main(argv: list[str] | None = None) -> int:
     if auto_bootstrap:
         _start_first_run_bootstrap(stop_bootstrap)
 
-    if enable_hotkey:
-        start_double_copy_watcher(url, stop_bootstrap)
+    if hotkey_controller is not None and hotkey_controller.enabled:
         print("  Hotkey: Highlight text anywhere + press Ctrl+C twice (Ctrl+C+C) for instant offline popup.")
+    elif hotkey_controller is not None:
+        print("  Hotkey: Ctrl+C+C quick-translate popup is OFF by default (enable anytime in Settings).")
 
     threading.Timer(0.6, _open_app_window, args=(url,)).start()
     try:
         server.serve_forever()
     finally:
         stop_bootstrap.set()
+        if hotkey_controller is not None:
+            hotkey_controller.stop()
         if lifecycle is not None:
             lifecycle.stop()
         server.server_close()

@@ -52,6 +52,7 @@ def create_app(
     storage: LocalStorage | None = None,
     ollama: OllamaClient | None = None,
     desktop_lifecycle: Any | None = None,
+    hotkey_controller: Any | None = None,
 ) -> Flask:
     static_dir = STATIC_DIR
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
@@ -87,6 +88,7 @@ def create_app(
     tts_mgr = OfflineTtsManager()
     stt_mgr = OfflineSttManager()
     lockdown_file = (store.db_path.parent / ".network_lockdown")
+    hotkey_file = (store.db_path.parent / ".double_copy_hotkey")
 
     def _is_network_locked() -> bool:
         return lockdown_file.is_file()
@@ -97,6 +99,25 @@ def create_app(
             lockdown_file.write_text("1\n", encoding="utf-8")
         else:
             lockdown_file.unlink(missing_ok=True)
+
+    def _is_double_copy_enabled() -> bool:
+        if hotkey_controller is not None:
+            return bool(hotkey_controller.enabled)
+        try:
+            return hotkey_file.is_file() and hotkey_file.read_text(encoding="utf-8").strip() == "1"
+        except OSError:
+            return False
+
+    def _set_double_copy_enabled(enabled: bool) -> bool:
+        want = bool(enabled)
+        if want:
+            hotkey_file.parent.mkdir(parents=True, exist_ok=True)
+            hotkey_file.write_text("1\n", encoding="utf-8")
+        else:
+            hotkey_file.unlink(missing_ok=True)
+        if hotkey_controller is not None:
+            return bool(hotkey_controller.set_enabled(want))
+        return want
 
     doc_jobs: dict[str, _DocumentJob] = {}
     doc_jobs_lock = threading.Lock()
@@ -130,6 +151,8 @@ def create_app(
                 "offline_enforced": True,
                 "portable": IS_PORTABLE,
                 "network_lockdown": _is_network_locked(),
+                "double_copy_hotkey": _is_double_copy_enabled(),
+                "hotkey_supported": hotkey_controller is not None,
                 "ocr": ocr_status(),
                 "tts_installed_count": len(tts_mgr.list_installed_ids()),
                 "stt_installed_count": len(stt_mgr.list_installed_ids()),
@@ -661,14 +684,27 @@ def create_app(
             body = request.get_json(silent=True) or {}
             if "network_lockdown" in body:
                 _set_network_locked(bool(body["network_lockdown"]))
+            if "double_copy_hotkey" in body:
+                _set_double_copy_enabled(bool(body["double_copy_hotkey"]))
         return jsonify(
             {
                 "network_lockdown": _is_network_locked(),
+                "double_copy_hotkey": _is_double_copy_enabled(),
+                "hotkey_supported": hotkey_controller is not None,
                 "ocr": ocr_status(),
                 "tts_installed_count": len(tts_mgr.list_installed_ids()),
                 "stt_installed_count": len(stt_mgr.list_installed_ids()),
             }
         )
+
+    @app.route("/api/hotkey/suppress", methods=["POST"])
+    def hotkey_suppress() -> Response:
+        if hotkey_controller is not None:
+            body = request.get_json(silent=True) or {}
+            text = body.get("text")
+            if isinstance(text, str) and text.strip():
+                hotkey_controller.suppress_text(text)
+        return jsonify({"ok": True})
 
     # ---- Desktop Lifecycle Heartbeat (auto-exit when desktop app window closes) ----
 

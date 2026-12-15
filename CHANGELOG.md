@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.3 (2026-12-15)
+
+### Fixed
+- **📋 Desktop Clipboard Focus & Single `Ctrl+C` Trigger Fix + Settings Toggle**:
+  - **Opt-In Settings Toggle (OFF by default)**: The DeepL-style `Ctrl+C+C` Quick-Translate Popup no longer runs unexpectedly on fresh installs or steals OS window focus when copying text. Enable or disable it anytime live (no restart needed) in **Settings → ⚡ Quick-Translate Hotkey (Ctrl+C+C)** (persisted in your data/portable folder).
+  - **Eliminated Single-`Ctrl+C` False Triggers**: Added burst debouncing (`160 ms` minimum human inter-press interval) to `DoubleCopyDetector`, filtering out multi-format clipboard writes (`CF_UNICODETEXT` + `CF_HTML` in browsers, Electron, VS Code, Office), Windows Clipboard History echoes, and Linux XWayland clipboard bridge duplicate events.
+  - **Self-Copy Suppression & Cleaner OS Watchers**: Copying inside Perfect Offline Translator's own window never self-triggers a duplicate popup; added Windows `OpenClipboard` lock-retry and clean `select()` shutdown for Linux `wl-paste`.
+- **Android LiteRT-LM TranslateGemma KV Cache Optimization**:
+  - Reduced TranslateGemma `.litertlm` runtime `maxNumTokens` from `4096` to `2048` in `LocalInferenceEngine` (matching llama.cpp's 2048 window), cutting GPU KV-cache memory & attention bandwidth in half for local `.litertlm` bundles.
+
 ## v1.5.2 (2026-12-14)
 
 ### Added

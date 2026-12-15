@@ -182,7 +182,7 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
                 val cfg = EngineConfig(
                     modelPath = modelPath,
                     backend = backend,
-                    maxNumTokens = if (isHyMt || isTranslateGemma) 4096 else 2048,
+                    maxNumTokens = if (isHyMt) 4096 else 2048,
                     cacheDir = cacheDir,
                 )
                 eng = Engine(cfg)

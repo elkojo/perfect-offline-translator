@@ -64,7 +64,7 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.5.2-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- Download `perfect-offline-translator-v1.5.3-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
 - **100% offline engine bundled inside the APK (zero Google Play Services, GrapheneOS ready):** `llama.cpp` (ARMv9 NEON GGUF) + Apache-2.0 **Google LiteRT-LM** runtime + `Sherpa-ONNX` (ASR + VAD + TTS) + `Tesseract 5` OCR + `pdfbox-android`.
 - **Quality-First Automatic Model Selection on First Launch:**
   - **12–16 GB RAM Flagships**: **`TranslateGemma 4B (imatrix i1-Q6_K, 3.19 GB)`** — dedicated 55-language Google translator for maximum idiom & grammar accuracy.
@@ -73,7 +73,7 @@ Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslat
 - **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
 
 ### Browser Extension (Chrome, Brave, Edge, Firefox)
-Download `perfect-offline-translator-browser-extension-v1.5.2.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
+Download `perfect-offline-translator-browser-extension-v1.5.3.zip` (or load `browser-extension/` unpacked) for highlight-to-translate pill & `Ctrl+C+C` popup on any webpage — talking strictly to `127.0.0.1:8765`.
 
 ### Linux (1-Line CLI Installer, AppImage, GTK 4, Web UI & Nix Flake)
 **Easiest — 1-Line Installer (zero sudo, adds app menu launcher + CLI):**
@@ -85,8 +85,8 @@ Download `Perfect_Offline_Translator-x86_64.AppImage` from GitHub Releases, make
 
 **Or from `.tar.gz` archive:**
 ```bash
-tar xzf perfect-offline-translator-v1.5.2-linux.tar.gz
-cd perfect-offline-translator-v1.5.2-linux
+tar xzf perfect-offline-translator-v1.5.3-linux.tar.gz
+cd perfect-offline-translator-v1.5.3-linux
 pip install -r requirements.txt
 ollama pull translategemma:12b
 ./linux/install-linux-app.sh
@@ -100,8 +100,8 @@ nix run github:wilderko/perfect-offline-translator#cli      # CLI
 
 ### macOS (Apple Silicon & Intel)
 ```bash
-unzip perfect-offline-translator-v1.5.2-macos.zip
-cd perfect-offline-translator-v1.5.2-macos
+unzip perfect-offline-translator-v1.5.3-macos.zip
+cd perfect-offline-translator-v1.5.3-macos
 ./macos/install-macos.sh
 ```
 Installs `Perfect Offline Translator.app` into `/Applications` and pulls `translategemma:12b` locally into Ollama.
@@ -112,7 +112,7 @@ Installs `Perfect Offline Translator.app` into `/Applications` and pulls `transl
 2. Double-click **`PerfectOfflineTranslator.exe`** — all data (`.\data\`) stays inside the unzipped folder (no `%LOCALAPPDATA%` or Registry writes).
 3. Uses existing local Ollama automatically, or run **`Setup-Portable-Ollama.bat`** once to unpack zero-admin portable Ollama into `.\ollama\` + `.\models\` inside the same folder!
 
-**Or script installer (`perfect-offline-translator-v1.5.2-windows.zip`):**
+**Or script installer (`perfect-offline-translator-v1.5.3-windows.zip`):**
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```
