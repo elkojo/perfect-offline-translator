@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import plistlib
+import shutil
 import subprocess
+import sys
 import unittest
 import zipfile
 from pathlib import Path
@@ -23,11 +25,13 @@ ICNS_ASSET = ROOT / "assets" / "icon.icns"
 
 class MacOSPackagingTests(unittest.TestCase):
     def test_macos_scripts_valid_bash_and_lf_only(self) -> None:
+        bash_bin = shutil.which("bash") if sys.platform != "win32" else None
         for script in (INSTALL_SCRIPT, LAUNCHER_SCRIPT, MACOS_DIR / "quick-translate-macos.sh"):
             raw = script.read_bytes()
             self.assertNotIn(b"\r", raw, f"CRLF detected in {script}")
-            res = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
-            self.assertEqual(res.returncode, 0, f"bash -n failed for {script}: {res.stderr}")
+            if bash_bin:
+                res = subprocess.run([bash_bin, "-n", str(script)], capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, f"bash -n failed for {script}: {res.stderr}")
 
     def test_macos_launcher_bash32_and_resilience_guards(self) -> None:
         text = LAUNCHER_SCRIPT.read_text(encoding="utf-8")
@@ -79,8 +83,11 @@ class MacOSPackagingTests(unittest.TestCase):
             mock.patch.object(Path, "is_file", autospec=True) as mock_is_file,
             mock.patch.object(desktop_launcher.os, "access", return_value=True),
         ):
-            mock_is_file.side_effect = lambda self: str(self) == "/opt/homebrew/bin/ollama"
-            self.assertEqual(desktop_launcher._find_system_ollama_binary(), "/opt/homebrew/bin/ollama")
+            mock_is_file.side_effect = lambda self: self.as_posix() == "/opt/homebrew/bin/ollama"
+            found = desktop_launcher._find_system_ollama_binary()
+            self.assertIsNotNone(found)
+            assert found is not None
+            self.assertEqual(Path(found).as_posix(), "/opt/homebrew/bin/ollama")
 
     def test_darwin_open_app_window_uses_native_open_without_chromium(self) -> None:
         with (

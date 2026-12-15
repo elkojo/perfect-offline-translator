@@ -36,7 +36,7 @@ def _collect_common() -> list[tuple[Path, str]]:
     out: list[tuple[Path, str]] = []
     for d in COMMON_DIRS:
         for f in _iter_tree(ROOT / d):
-            out.append((f, str(f.relative_to(ROOT))))
+            out.append((f, f.relative_to(ROOT).as_posix()))
     for rel in COMMON_FILES:
         f = ROOT / rel
         if f.is_file():
@@ -45,6 +45,7 @@ def _collect_common() -> list[tuple[Path, str]]:
 
 
 def build_linux() -> Path:
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-v{VERSION}-linux.tar.gz"
     prefix = f"perfect-offline-translator-v{VERSION}-linux"
     files = _collect_common()
@@ -72,6 +73,7 @@ def _add_zip_file(zf: zipfile.ZipFile, src: Path, arcname: str, executable: bool
 
 
 def build_macos() -> Path:
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-v{VERSION}-macos.zip"
     prefix = f"perfect-offline-translator-v{VERSION}-macos"
     common = _collect_common()
@@ -114,6 +116,7 @@ def build_macos() -> Path:
 
 
 def build_windows() -> Path:
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-v{VERSION}-windows.zip"
     prefix = f"perfect-offline-translator-v{VERSION}-windows"
     files = _collect_common()
@@ -134,16 +137,18 @@ def build_windows() -> Path:
 
 
 def build_browser_extension() -> Path:
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-browser-extension-v{VERSION}.zip"
     ext_dir = ROOT / "browser-extension"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for f in _iter_tree(ext_dir):
-            _add_zip_file(zf, f, str(f.relative_to(ext_dir)))
+            _add_zip_file(zf, f, f.relative_to(ext_dir).as_posix())
     return archive
 
 
 def build_chrome_extension() -> Path:
     """Build Chrome/Brave/Edge MV3 zip without Firefox-only manifest keys (zero console warnings)."""
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-chrome-extension-v{VERSION}.zip"
     ext_dir = ROOT / "browser-extension"
     manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -152,7 +157,7 @@ def build_chrome_extension() -> Path:
         manifest["background"].pop("scripts", None)
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for f in _iter_tree(ext_dir):
-            rel = str(f.relative_to(ext_dir))
+            rel = f.relative_to(ext_dir).as_posix()
             if rel == "manifest.json":
                 zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
             else:
@@ -162,6 +167,7 @@ def build_chrome_extension() -> Path:
 
 def build_firefox_extension() -> Path:
     """Build Firefox/LibreWolf MV3 XPI without Chrome-only service_worker key."""
+    DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-firefox-extension-v{VERSION}.xpi"
     ext_dir = ROOT / "browser-extension"
     manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -169,7 +175,7 @@ def build_firefox_extension() -> Path:
         manifest["background"].pop("service_worker", None)
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for f in _iter_tree(ext_dir):
-            rel = str(f.relative_to(ext_dir))
+            rel = f.relative_to(ext_dir).as_posix()
             if rel == "manifest.json":
                 zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
             else:
