@@ -20,7 +20,7 @@ from offlinetranslator import __version__ as VERSION  # noqa: E402
 DIST = ROOT / "dist"
 
 COMMON_DIRS = ["offlinetranslator", "static", "browser-extension"]
-COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png"]
+COMMON_FILES = ["requirements.txt", "pyproject.toml", "README.md", "LICENSE", "CHANGELOG.md", "assets/icon.png", "assets/icon.icns"]
 EXCLUDED = {"__pycache__", ".DS_Store", "STORE_SUBMISSION.md"}
 
 
@@ -87,6 +87,7 @@ def build_macos() -> Path:
                 )
         plist = ROOT / "macos/Perfect Offline Translator.app/Contents/Info.plist"
         launcher = ROOT / "macos/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator"
+        icns = ROOT / "macos/Perfect Offline Translator.app/Contents/Resources/AppIcon.icns"
         installer = ROOT / "macos/install-macos.sh"
         quick_mac = ROOT / "macos/quick-translate-macos.sh"
         _add_zip_file(zf, plist, f"{prefix}/Perfect Offline Translator.app/Contents/Info.plist")
@@ -96,6 +97,9 @@ def build_macos() -> Path:
             f"{prefix}/Perfect Offline Translator.app/Contents/MacOS/PerfectOfflineTranslator",
             executable=True,
         )
+        if icns.is_file():
+            _add_zip_file(zf, icns, f"{prefix}/Perfect Offline Translator.app/Contents/Resources/AppIcon.icns")
+            _add_zip_file(zf, icns, f"{prefix}/macos/Perfect Offline Translator.app/Contents/Resources/AppIcon.icns")
         _add_zip_file(zf, installer, f"{prefix}/macos/install-macos.sh", executable=True)
         if quick_mac.is_file():
             _add_zip_file(zf, quick_mac, f"{prefix}/macos/quick-translate-macos.sh", executable=True)

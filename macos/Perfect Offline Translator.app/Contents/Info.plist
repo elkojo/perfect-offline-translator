@@ -8,6 +8,8 @@
     <string>Perfect Offline Translator</string>
     <key>CFBundleExecutable</key>
     <string>PerfectOfflineTranslator</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>app.offlinetranslator.desktop</string>
     <key>CFBundleInfoDictionaryVersion</key>

@@ -1,25 +1,212 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="$(cd "$(dirname "$0")/../Resources/app" && pwd)"
-DATA_DIR="$HOME/Library/Application Support/PerfectOfflineTranslator"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -d "$SCRIPT_DIR/app/offlinetranslator" ]; then
+  APP_DIR="$SCRIPT_DIR/app"
+else
+  APP_DIR="$(cd "$SCRIPT_DIR/../Resources/app" && pwd)"
+fi
+
+DATA_DIR="${OFFLINETRANSLATOR_DATA_DIR:-$HOME/Library/Application Support/PerfectOfflineTranslator}"
 VENV_DIR="$DATA_DIR/venv"
+LOG_FILE="$DATA_DIR/launch.log"
 
 mkdir -p "$DATA_DIR"
 export OFFLINETRANSLATOR_DATA_DIR="$DATA_DIR"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+export LANG="${LANG:-en_US.UTF-8}"
+export LC_ALL="${LC_ALL:-$LANG}"
+export PYTHONUTF8=1
+export PATH="/opt/homebrew/bin:/opt/homebrew/opt/python@3.13/bin:/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/opt/python@3.11/bin:/usr/local/bin:/usr/local/opt/python@3.13/bin:/usr/local/opt/python@3.12/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:/Applications/Ollama.app/Contents/Resources:$HOME/.pyenv/shims:$PATH"
 
-PYTHON_BIN="$(command -v python3 || true)"
-if [ -z "$PYTHON_BIN" ]; then
-  osascript -e 'display alert "Python 3 required" message "Install Python 3 from python.org or via Homebrew (brew install python) and launch Perfect Offline Translator again." as critical' || true
-  exit 1
+SMOKE_TEST=0
+PASS_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    -psn_*) continue ;;
+    --smoke-test) SMOKE_TEST=1; PASS_ARGS+=("$arg") ;;
+    *) PASS_ARGS+=("$arg") ;;
+  esac
+done
+
+# Rotate log if > 512 KB
+if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 524288 ]; then
+  mv -f "$LOG_FILE" "${LOG_FILE}.old" 2>/dev/null || true
 fi
 
-if [ ! -x "$VENV_DIR/bin/python" ]; then
-  "$PYTHON_BIN" -m venv "$VENV_DIR"
-  "$VENV_DIR/bin/pip" install --quiet --upgrade pip
-  "$VENV_DIR/bin/pip" install --quiet -r "$APP_DIR/requirements.txt"
+log() {
+  printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG_FILE"
+  if [ -t 1 ] || [ "$SMOKE_TEST" -eq 1 ]; then
+    printf '%s\n' "$*"
+  fi
+}
+
+show_error() {
+  local summary="$1"
+  log "ERROR: $summary"
+  if [ "$SMOKE_TEST" -eq 1 ]; then
+    return
+  fi
+  local tail_log=""
+  if [ -f "$LOG_FILE" ]; then
+    tail_log="$(tail -n 12 "$LOG_FILE" 2>/dev/null || true)"
+  fi
+  local msg="${summary}"$'\n\n'"Log: ${LOG_FILE}"
+  if [ -n "$tail_log" ]; then
+    msg="${msg}"$'\n\n'"${tail_log}"
+  fi
+  if command -v osascript >/dev/null 2>&1; then
+    osascript \
+      -e 'on run argv' \
+      -e 'display alert "Perfect Offline Translator" message (item 1 of argv) as critical' \
+      -e 'end run' \
+      -- "$msg" >/dev/null 2>&1 || true
+  fi
+}
+
+notify_user() {
+  if [ "$SMOKE_TEST" -eq 0 ] && command -v osascript >/dev/null 2>&1; then
+    osascript \
+      -e 'on run argv' \
+      -e 'display notification (item 1 of argv) with title "Perfect Offline Translator"' \
+      -e 'end run' \
+      -- "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+# If already running locally, simply bring up the existing instance in the browser
+if [ "$SMOKE_TEST" -eq 0 ] && command -v curl >/dev/null 2>&1; then
+  if curl -sf --max-time 1 "http://127.0.0.1:8765/api/health" >/dev/null 2>&1; then
+    log "Server already running on http://127.0.0.1:8765 — opening existing instance."
+    /usr/bin/open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
+    exit 0
+  fi
+fi
+
+find_python310() {
+  local clt_ok=0
+  if xcode-select -p >/dev/null 2>&1; then
+    clt_ok=1
+  fi
+  local candidates=(
+    "/opt/homebrew/bin/python3.13"
+    "/opt/homebrew/bin/python3.12"
+    "/opt/homebrew/bin/python3.11"
+    "/opt/homebrew/bin/python3.10"
+    "/opt/homebrew/opt/python@3.13/bin/python3.13"
+    "/opt/homebrew/opt/python@3.12/bin/python3.12"
+    "/opt/homebrew/opt/python@3.11/bin/python3.11"
+    "/opt/homebrew/bin/python3"
+    "/usr/local/bin/python3.13"
+    "/usr/local/bin/python3.12"
+    "/usr/local/bin/python3.11"
+    "/usr/local/bin/python3.10"
+    "/usr/local/opt/python@3.13/bin/python3.13"
+    "/usr/local/opt/python@3.12/bin/python3.12"
+    "/usr/local/bin/python3"
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3"
+    "/Library/Frameworks/Python.framework/Versions/3.12/bin/python3"
+    "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3"
+    "/Library/Frameworks/Python.framework/Versions/3.10/bin/python3"
+    "$HOME/.pyenv/shims/python3"
+  )
+  local cmd
+  for cmd in python3.13 python3.12 python3.11 python3.10 python3; do
+    local resolved
+    resolved="$(command -v "$cmd" 2>/dev/null || true)"
+    if [ -n "$resolved" ]; then
+      candidates+=("$resolved")
+    fi
+  done
+
+  local cand
+  for cand in "${candidates[@]}"; do
+    [ -x "$cand" ] || continue
+    # Never invoke Apple's /usr/bin/python3 stub if Xcode Command Line Tools aren't installed
+    if [ "$cand" = "/usr/bin/python3" ] && [ "$clt_ok" -eq 0 ]; then
+      continue
+    fi
+    if "$cand" -c 'import sys, venv; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+req_fingerprint() {
+  local py_ver="$1"
+  local req_hash
+  if command -v shasum >/dev/null 2>&1; then
+    req_hash="$(shasum -a 256 "$APP_DIR/requirements.txt" | awk '{print $1}')"
+  else
+    req_hash="$(cksum "$APP_DIR/requirements.txt" | awk '{print $1}')"
+  fi
+  printf '%s|%s\n' "$py_ver" "$req_hash"
+}
+
+log "Launching Perfect Offline Translator (APP_DIR=$APP_DIR)"
+
+venv_healthy() {
+  [ -x "$VENV_DIR/bin/python" ] || return 1
+  [ -f "$VENV_DIR/.deps_ready" ] || return 1
+  local py_ver
+  py_ver="$("$VENV_DIR/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true)"
+  [ -n "$py_ver" ] || return 1
+  local expected actual
+  expected="$(req_fingerprint "$py_ver")"
+  actual="$(cat "$VENV_DIR/.deps_ready" 2>/dev/null || true)"
+  [ "$expected" = "$actual" ] || return 1
+  "$VENV_DIR/bin/python" -c 'import sys, flask, flask_cors, httpx, docx, pypdf; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1
+}
+
+if ! venv_healthy; then
+  PYTHON_BIN="$(find_python310 || true)"
+  if [ -z "$PYTHON_BIN" ]; then
+    show_error "Python 3.10+ is required to run Perfect Offline Translator. Install it via Homebrew (brew install python@3.12) or from https://www.python.org/downloads/macos/ and relaunch."
+    exit 1
+  fi
+  log "Setting up Python virtual environment using $PYTHON_BIN ..."
+  notify_user "First-time setup: installing local Python dependencies..."
+  rm -rf "$VENV_DIR"
+  if ! "$PYTHON_BIN" -m venv "$VENV_DIR" >>"$LOG_FILE" 2>&1; then
+    show_error "Failed to create Python virtual environment with $PYTHON_BIN."
+    exit 1
+  fi
+  if ! "$VENV_DIR/bin/pip" install --disable-pip-version-check --upgrade pip >>"$LOG_FILE" 2>&1; then
+    log "Warning: pip self-upgrade failed (possibly offline); continuing with bundled pip."
+  fi
+  if ! "$VENV_DIR/bin/pip" install --disable-pip-version-check -r "$APP_DIR/requirements.txt" >>"$LOG_FILE" 2>&1; then
+    rm -rf "$VENV_DIR"
+    show_error "Failed to install Python dependencies from requirements.txt. Check your internet connection during first-time setup or run macos/install-macos.sh in Terminal."
+    exit 1
+  fi
+  PY_VER="$("$VENV_DIR/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+  req_fingerprint "$PY_VER" >"$VENV_DIR/.deps_ready"
+  log "Python virtual environment ready ($PY_VER)."
 fi
 
 cd "$APP_DIR"
-exec "$VENV_DIR/bin/python" -m offlinetranslator.desktop_launcher
+if [ "$SMOKE_TEST" -eq 1 ]; then
+  exec "$VENV_DIR/bin/python" -m offlinetranslator.desktop_launcher ${PASS_ARGS[@]+"${PASS_ARGS[@]}"}
+fi
+
+if [ -t 1 ]; then
+  set +e
+  "$VENV_DIR/bin/python" -m offlinetranslator.desktop_launcher ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} 2>&1 | tee -a "$LOG_FILE"
+  RC="${PIPESTATUS[0]}"
+  set -e
+else
+  "$VENV_DIR/bin/python" -m offlinetranslator.desktop_launcher ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} >>"$LOG_FILE" 2>&1 &
+  PY_PID=$!
+  trap 'kill -TERM "$PY_PID" 2>/dev/null || true' TERM INT
+  set +e
+  wait "$PY_PID"
+  RC=$?
+  set -e
+fi
+
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 130 ] && [ "$RC" -ne 143 ]; then
+  show_error "Perfect Offline Translator exited unexpectedly (exit code $RC)."
+fi
+exit "$RC"

@@ -95,6 +95,44 @@ jobs:
           Remove-Item -Recurse -Force $stage
           Get-Item $zipPath | Select-Object Name, Length
 
+      - name: Build macOS Standalone App Bundle (.app) & DMG (Apple Silicon)
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pyinstaller --noconfirm --clean --onedir --windowed \
+            --name "Perfect Offline Translator" \
+            --icon "assets/icon.icns" \
+            --osx-bundle-identifier "app.offlinetranslator.desktop" \
+            --add-data "static:static" \
+            run_desktop.py
+
+          APP_BUNDLE="dist/Perfect Offline Translator.app"
+          xattr -cr "$APP_BUNDLE" || true
+          codesign --force --deep --sign - "$APP_BUNDLE"
+          codesign --verify --deep --strict "$APP_BUNDLE"
+
+          # Verify compiled Mach-O .app bundle launches cleanly
+          "$APP_BUNDLE/Contents/MacOS/Perfect Offline Translator" --smoke-test
+
+          # Package standalone .app ZIP (preserving macOS resource forks & signatures)
+          ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "dist/perfect-offline-translator-macos-arm64-app.zip"
+
+          # Package drag-to-Applications .dmg
+          DMG_STAGE="dist/dmg-stage"
+          rm -rf "$DMG_STAGE"
+          mkdir -p "$DMG_STAGE"
+          cp -R "$APP_BUNDLE" "$DMG_STAGE/"
+          ln -s /Applications "$DMG_STAGE/Applications"
+          hdiutil create -volname "Perfect Offline Translator" \
+            -srcfolder "$DMG_STAGE" \
+            -ov -format UDZO \
+            "dist/Perfect-Offline-Translator-macos-arm64.dmg"
+          rm -rf "$DMG_STAGE"
+
+          # Also test macos/install-macos.sh end-to-end (Mach-O wrapper compile, codesign, venv, smoke test)
+          SKIP_OLLAMA_INSTALL=1 SKIP_OLLAMA_PULL=1 ./macos/install-macos.sh
+
       - name: Build Linux AppImage
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -136,6 +174,7 @@ jobs:
           path: |
             dist/${{ matrix.artifact }}*
             dist/Perfect_Offline_Translator-x86_64.AppImage
+            dist/Perfect-Offline-Translator-macos-arm64.dmg
 
       - name: Attach to GitHub Release (on tag push)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -146,4 +185,7 @@ jobs:
           gh release upload "${GITHUB_REF_NAME}" dist/${{ matrix.artifact }}* --clobber || true
           if [ -f dist/Perfect_Offline_Translator-x86_64.AppImage ]; then
             gh release upload "${GITHUB_REF_NAME}" dist/Perfect_Offline_Translator-x86_64.AppImage --clobber || true
+          fi
+          if [ -f dist/Perfect-Offline-Translator-macos-arm64.dmg ]; then
+            gh release upload "${GITHUB_REF_NAME}" dist/Perfect-Offline-Translator-macos-arm64.dmg --clobber || true
           fi

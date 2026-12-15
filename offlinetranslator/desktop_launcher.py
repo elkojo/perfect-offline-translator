@@ -230,7 +230,8 @@ def _find_system_ollama_binary() -> str | None:
     found = shutil.which("ollama")
     if found:
         return found
-    if platform.system() == "Windows":
+    sys_name = platform.system()
+    if sys_name == "Windows":
         for base in (
             os.environ.get("LOCALAPPDATA", ""),
             os.environ.get("PROGRAMFILES", r"C:\Program Files"),
@@ -243,6 +244,15 @@ def _find_system_ollama_binary() -> str | None:
             cand2 = Path(base) / "Ollama" / "ollama.exe"
             if cand2.is_file():
                 return str(cand2)
+    elif sys_name == "Darwin":
+        for cand in (
+            Path("/opt/homebrew/bin/ollama"),
+            Path("/usr/local/bin/ollama"),
+            Path("/Applications/Ollama.app/Contents/Resources/ollama"),
+            Path.home() / "Applications" / "Ollama.app" / "Contents" / "Resources" / "ollama",
+        ):
+            if cand.is_file() and os.access(cand, os.X_OK):
+                return str(cand)
     return None
 
 
@@ -313,8 +323,9 @@ def _open_app_window(url: str) -> None:
             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
             "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
         ]:
-            if os.path.isfile(p):
+            if os.path.isfile(p) and os.access(p, os.X_OK):
                 candidates.append(p)
     else:
         for name in ("chromium", "chromium-browser", "google-chrome", "brave-browser", "microsoft-edge"):
@@ -324,14 +335,33 @@ def _open_app_window(url: str) -> None:
 
     for browser in candidates:
         try:
-            subprocess.Popen(
-                [browser, f"--app={url}"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            popen_kwargs: dict = {
+                "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL,
+                "stdin": subprocess.DEVNULL,
+            }
+            if sys_name != "Windows":
+                popen_kwargs["start_new_session"] = True
+            proc = subprocess.Popen([browser, f"--app={url}"], **popen_kwargs)
+            if sys_name == "Darwin":
+                time.sleep(0.25)
+                if proc.poll() not in (None, 0):
+                    continue
             return
         except OSError:
             continue
+    if sys_name == "Darwin":
+        try:
+            subprocess.Popen(
+                ["/usr/bin/open", url],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return
+        except OSError:
+            pass
     webbrowser.open(url)
 
 
