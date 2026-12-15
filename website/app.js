@@ -1,7 +1,8 @@
 (() => {
   "use strict";
 
-  const RELEASE_BASE = "https://github.com/wilderko/perfect-offline-translator/releases/download/v1.5.2";
+  const VERSION = "1.5.3";
+  const RELEASE_BASE = `https://github.com/wilderko/perfect-offline-translator/releases/download/v${VERSION}`;
 
   const EXAMPLE_SOURCES = [
     "Break a leg at your presentation tomorrow! Don't get cold feet, you've got this.",
@@ -100,7 +101,7 @@
     hero_h1_grad: "full context like DeepL",
     hero_h1_post: " — completely offline.",
     hero_lead: "Unlike conventional offline translators that translate mechanically word-by-word, Perfect Offline Translator runs dedicated open-weight neural translation models directly on your phone or computer. Idioms, tone, technical jargon, and whole .odt/.docx documents — even in Airplane Mode.",
-    cta_download: "Download Free (v1.5.2)",
+    cta_download: `Download Free (v${VERSION})`,
     cta_examples: "See Context Examples",
     cta_github: "Source on GitHub",
     stat1_val: "0 bytes",
@@ -142,7 +143,7 @@
     feat_kicker: "BUILT FOR REAL WORK",
     feat_title: "Everything you expect from DeepL — owned by you",
     feat_sub: "Engineered with dedicated TranslateGemma open-weight models, bundled llama.cpp & Sherpa-ONNX neural TTS on Android, and local Ollama on desktop.",
-    v12_badge: "NEW IN v1.5.2",
+    v12_badge: `NEW IN v${VERSION}`,
     v12_title: "🎨 3 New Themes (Carbon / Snow / Cypherpunk), Offline OCR, Network Lockdown & Ctrl+C+C",
     v12_desc: "Complete visual redesign with a first-launch Theme Picker (Carbon, Snow, Neon Cypherpunk), a dedicated Settings screen with Offline Network Lockdown, 100% offline Tesseract 5 OCR for non-copyable scanned PDFs & photos, a floating Android 'Perfect Translate' overlay, Universal Browser Extension, and DeepL-style Ctrl+C+C anywhere on Desktop.",
     v12_b1: "🎨 Redesign, 3 Themes & Settings Lockdown: Pure OLED Carbon, crisp Snow & Neon Cypherpunk with first-launch Theme Picker, Offline Readiness checklist, and 1-tap Network Lockdown / OS permission shortcut",
@@ -436,7 +437,7 @@
 
     if (!BUNDLES[matched]) {
       try {
-        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=152`);
+        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=${VERSION}`);
         if (resp.ok) {
           const parsed = await resp.json();
           if (parsed && typeof parsed === "object") {
@@ -607,17 +608,17 @@
   });
 
   // Set exact download links
-  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v1.5.2-arm64-v8a.apk`;
-  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v1.5.2-universal.apk`;
+  $("dl-apk-arm").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-arm64-v8a.apk`;
+  $("dl-apk-uni").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-universal.apk`;
   $("dl-linux-appimage").href = `${RELEASE_BASE}/Perfect_Offline_Translator-x86_64.AppImage`;
   $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
-  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v1.5.2-linux.tar.gz`;
+  $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-linux.tar.gz`;
   $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
-  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v1.5.2-macos.zip`;
+  $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-macos.zip`;
   $("dl-win-portable").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64-portable.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
-  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v1.5.2-windows.zip`;
-  $("dl-ext").href = `${RELEASE_BASE}/perfect-offline-translator-browser-extension-v1.5.2.zip`;
+  $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-windows.zip`;
+  $("dl-ext").href = `${RELEASE_BASE}/perfect-offline-translator-browser-extension-v${VERSION}.zip`;
 
   // React live if the user changes browser language (when no manual override is saved)
   window.addEventListener("languagechange", () => {
