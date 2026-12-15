@@ -2,6 +2,7 @@ package app.offlinetranslator.engine
 
 import android.content.Context
 import android.util.Log
+import com.google.ai.edge.litertlm.ActivationDataType
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
@@ -159,13 +160,14 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
         } catch (_: Throwable) {
         }
         val nativeLibDir = appContext?.applicationInfo?.nativeLibraryDir.orEmpty()
-        val cacheDir = appContext?.let { ctx ->
-            File(ctx.cacheDir, "litert_cache").apply { mkdirs() }.absolutePath
-        }
         val lowName = File(modelPath).name.lowercase()
         val isTranslateGemma = profile == "litert_translategemma" || lowName.contains("translategemma")
         val isHyMt = !isTranslateGemma && (profile == "litert_hymt3" || lowName.contains("hy-mt") || lowName.contains("hymt"))
         val wantsNpu = !isHyMt && (profile == "litert_npu" || lowName.contains("google_tensor") || lowName.contains("_npu"))
+        val cacheSubDir = if (isTranslateGemma) "litert_cache_fp32" else "litert_cache"
+        val cacheDir = appContext?.let { ctx ->
+            File(ctx.cacheDir, cacheSubDir).apply { mkdirs() }.absolutePath
+        }
         val candidates: List<Pair<Backend, String>> = buildList {
             if (wantsNpu && nativeLibDir.isNotBlank()) {
                 add(Backend.NPU(nativeLibraryDir = nativeLibDir) to "⚡ Tensor NPU")
@@ -179,11 +181,14 @@ class LocalInferenceEngine(private val appContext: Context? = null) {
             var eng: Engine? = null
             try {
                 Log.i(TAG, "Initializing LiteRT-LM ($label) for ${File(modelPath).name}...")
+                // Gemma 3 / TranslateGemma was trained in BF16 and has activation magnitudes > 65504
+                // that overflow FP16 on ML Drift GPU. Force FP32 activations to preserve exact accuracy!
                 val cfg = EngineConfig(
                     modelPath = modelPath,
                     backend = backend,
                     maxNumTokens = if (isHyMt) 4096 else 2048,
                     cacheDir = cacheDir,
+                    activationDataType = if (isTranslateGemma) ActivationDataType.FLOAT32 else null,
                 )
                 eng = Engine(cfg)
                 eng.initialize()
