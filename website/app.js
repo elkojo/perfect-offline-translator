@@ -614,7 +614,7 @@
   $("dl-linux-appimage").href = `${RELEASE_BASE}/Perfect_Offline_Translator-x86_64.AppImage`;
   $("dl-linux-bin").href = `${RELEASE_BASE}/perfect-offline-translator-linux-x64`;
   $("dl-linux").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-linux.tar.gz`;
-  $("dl-macos-bin").href = `${RELEASE_BASE}/perfect-offline-translator-macos-arm64`;
+  $("dl-macos-bin").href = `${RELEASE_BASE}/Perfect-Offline-Translator-macos-arm64.dmg`;
   $("dl-macos").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-macos.zip`;
   $("dl-win-portable").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64-portable.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
