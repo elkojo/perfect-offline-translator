@@ -172,7 +172,7 @@
   "ext_li1": "دکمه شناور «⚡ Offline Translate» بالای هر متن انتخاب‌شده در صفحات وب (Chrome, Brave, Edge, Firefox, LibreWolf و Firefox Android)",
   "ext_li2": "پنجره فوری Ctrl+C+C / Cmd+C+C سبک DeepL در لینوکس، مک، ویندوز و مرورگرها (و Alt+T و راست‌کلیک)",
   "ext_li3": "۱۰۰٪ محلی روی loopback (127.0.0.1:8765) — بدون ابر، بدون ردیابی، پوسته‌های Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "دانلود افزونه مرورگر (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }

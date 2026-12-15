@@ -172,7 +172,7 @@
   "ext_li1": "Lebegő „⚡ Offline Translate” gomb a kijelölt szöveg felett bármely weboldalon (Chrome, Brave, Edge, Firefox, LibreWolf és Firefox Android)",
   "ext_li2": "Azonnali Ctrl+C+C / Cmd+C+C felugró fordító DeepL stílusban Linuxon, macOS-en, Windowson és böngészőkben (plusz Alt+T és jobb klikk)",
   "ext_li3": "100% helyi loopback (127.0.0.1:8765) — nulla felhő, nulla követés, Carbon / Snow / Neon Cypherpunk témák",
-  "dl_ext": "Bővítmény letöltése (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel és modellek",
   "am_kicker": "ANDROID HARDVERES GYORSÍTÁS (LITERT-LM)",
   "am_title": "Ajánlott offline modellek telefon szerint (Pixel 10, Pixel 9/8 és Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ Első indításkor az alkalmazás automatikusan felismeri a Pixel modellt, a Tensor chipet és a RAM-ot — és kiválasztja az ideális gyorsított modellt.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Csak kicsomagolás)"
+  "dl_win_portable": "Portable ZIP (Csak kicsomagolás)",
+  "dl_ext_firefox": "🦊 Hozzáadás a Firefoxhoz (AMO)"
 }

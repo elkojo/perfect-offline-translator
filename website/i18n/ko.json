@@ -172,7 +172,7 @@
   "ext_li1": "웹페이지에서 텍스트를 선택하면 바로 위에 '⚡ Offline Translate' 버튼 표시 (Chrome, Brave, Edge, Firefox, LibreWolf 및 Firefox Android)",
   "ext_li2": "Linux, macOS, Windows 및 브라우저 어디서나 DeepL 스타일 Ctrl+C+C / Cmd+C+C 즉시 번역 팝업 (Alt+T 및 우클릭 포함)",
   "ext_li3": "100% 로컬 루프백 전용 (127.0.0.1:8765) — 클라우드·추적 제로, Carbon / Snow / Neon Cypherpunk 테마 연동",
-  "dl_ext": "브라우저 확장 다운로드 (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Firefox에 추가 (AMO)"
 }

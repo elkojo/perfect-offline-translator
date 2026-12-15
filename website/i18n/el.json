@@ -172,7 +172,7 @@
   "ext_li1": "Αιωρούμενο κουμπί «⚡ Offline Translate» πάνω από επιλεγμένο κείμενο σε κάθε σελίδα (Chrome, Brave, Edge, Firefox, LibreWolf & Firefox Android)",
   "ext_li2": "Άμεσο αναδυόμενο Ctrl+C+C / Cmd+C+C τύπου DeepL σε Linux, macOS, Windows & browsers (συν Alt+T & δεξί κλικ)",
   "ext_li3": "100% τοπικό loopback (127.0.0.1:8765) — μηδέν cloud, μηδέν παρακολούθηση, θέματα Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "Λήψη επέκτασης (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }

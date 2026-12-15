@@ -172,7 +172,7 @@
   "ext_li1": "ಯಾವುದೇ ವೆಬ್‌ಪುಟದಲ್ಲಿ ಆಯ್ಕೆಮಾಡಿದ ಪಠ್ಯದ ಮೇಲೆ ಫ್ಲೋಟಿಂಗ್ '⚡ Offline Translate' ಬಟನ್ (Chrome, Brave, Edge, Firefox, LibreWolf ಮತ್ತು Firefox Android)",
   "ext_li2": "Linux, macOS, Windows ಮತ್ತು ಬ್ರೌಸರ್‌ಗಳಲ್ಲಿ DeepL ಶೈಲಿಯ ತಕ್ಷಣದ Ctrl+C+C / Cmd+C+C ಪಾಪ್‌ಅಪ್ (Alt+T ಮತ್ತು ರೈಟ್-ಕ್ಲಿಕ್ ಸಹಿತ)",
   "ext_li3": "100% ಲೋಕಲ್ ಲೂಪ್‌ಬ್ಯಾಕ್ (127.0.0.1:8765) — ಶೂನ್ಯ ಕ್ಲೌಡ್, ಶೂನ್ಯ ಟ್ರ್ಯಾಕಿಂಗ್, Carbon / Snow / Neon Cypherpunk ಥೀಮ್‌ಗಳು",
-  "dl_ext": "ಬ್ರೌಸರ್ ಎಕ್ಸ್‌ಟೆನ್ಶನ್ ಡೌನ್‌ಲೋಡ್ (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }

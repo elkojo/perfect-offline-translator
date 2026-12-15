@@ -172,7 +172,7 @@
   "ext_li1": "Pływający przycisk „⚡ Offline Translate” nad zaznaczonym tekstem na dowolnej stronie (Chrome, Brave, Edge, Firefox, LibreWolf i Firefox Android)",
   "ext_li2": "Natychmiastowe okienko Ctrl+C+C / Cmd+C+C jak w DeepL wszędzie na Linuxie, macOS, Windows i w przeglądarkach (plus Alt+T i menu kontekstowe)",
   "ext_li3": "Wyłącznie lokalny loopback (127.0.0.1:8765) — zero chmury, zero analityki, motywy Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "Pobierz rozszerzenie (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel i modele",
   "am_kicker": "AKCELERACJA SPRZĘTOWA ANDROID (LITERT-LM)",
   "am_title": "Zalecane modele offline według telefonu (Pixel 10, Pixel 9/8 i Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ Przy pierwszym uruchomieniu aplikacja automatycznie wykrywa model Pixela, układ Tensor i RAM — i sama dobiera najszybszy model offline.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Wypakuj i uruchom)"
+  "dl_win_portable": "Portable ZIP (Wypakuj i uruchom)",
+  "dl_ext_firefox": "🦊 Dodaj do Firefoksa (AMO)"
 }

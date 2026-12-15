@@ -172,7 +172,7 @@
   "ext_li1": "Плаваюча кнопка «⚡ Offline Translate» прямо над виділеним текстом на будь-якому сайті (Chrome, Brave, Edge, Firefox, LibreWolf і Firefox Android)",
   "ext_li2": "Миттєве спливаюче вікно Ctrl+C+C / Cmd+C+C як у DeepL у Linux, macOS, Windows і браузерах (плюс Alt+T і контекстне меню)",
   "ext_li3": "100% локально (127.0.0.1:8765) — нуль хмари, нуль аналітики, теми Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "Завантажити розширення (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel і моделі",
   "am_kicker": "АПАРАТНЕ ПРИСКОРЕННЯ ANDROID (LITERT-LM)",
   "am_title": "Рекомендовані офлайн-моделі за телефоном (Pixel 10, Pixel 9/8 та Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ При першому запуску застосунок автоматично визначає вашу модель Pixel, чип Tensor і RAM — та одразу підбирає найшвидшу модель.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Розпакуй і запускай)"
+  "dl_win_portable": "Portable ZIP (Розпакуй і запускай)",
+  "dl_ext_firefox": "🦊 Додати у Firefox (AMO)"
 }

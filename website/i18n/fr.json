@@ -172,7 +172,7 @@
   "ext_li1": "Bouton flottant « ⚡ Offline Translate » juste au-dessus du texte surligné (Chrome, Brave, Edge, Firefox, LibreWolf & Firefox Android)",
   "ext_li2": "Fenêtre instantanée Ctrl+C+C / Cmd+C+C façon DeepL partout sur Linux, macOS, Windows & navigateurs (plus Alt+T & clic droit)",
   "ext_li3": "100 % local en loopback (127.0.0.1:8765) — zéro cloud, zéro suivi, reprend les thèmes Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "Télécharger l'extension (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Modèles",
   "am_kicker": "ACCÉLÉRATION MATÉRIELLE ANDROID (LITERT-LM)",
   "am_title": "Modèles hors ligne recommandés par téléphone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ Au premier lancement, Perfect Offline Translator détecte automatiquement votre Pixel, sa puce Tensor et la RAM — et choisit pour vous le modèle accéléré optimal.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "ZIP Portable (Dézipper & Lancer)"
+  "dl_win_portable": "ZIP Portable (Dézipper & Lancer)",
+  "dl_ext_firefox": "🦊 Ajouter à Firefox (AMO)"
 }

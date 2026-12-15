@@ -172,7 +172,7 @@
   "ext_li1": "Plavajoči gumb »⚡ Offline Translate« nad označenim besedilom na vsaki spletni strani (Chrome, Brave, Edge, Firefox, LibreWolf in Firefox Android)",
   "ext_li2": "Takojšnje pojavno okno Ctrl+C+C / Cmd+C+C kot DeepL v Linuxu, macOS, Windows in brskalnikih (plus Alt+T in desni klik)",
   "ext_li3": "100 % lokalni loopback (127.0.0.1:8765) — nič oblaka, nič sledenja, teme Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "Prenesi razširitev (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }

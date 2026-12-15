@@ -19,11 +19,10 @@ Talks **strictly to your local Perfect Offline Translator (`http://127.0.0.1:876
 3. Click **Load unpacked** and select this `browser-extension/` folder (or extract `perfect-offline-translator-chrome-extension-v*.zip`).
 
 ### Firefox / LibreWolf / Waterfox
-- **Quick test / temporary load:**
+- **Official Mozilla Add-ons (recommended, 1-click install):**
+  Install directly from **[addons.mozilla.org — Perfect Offline Translator](https://addons.mozilla.org/firefox/addon/perfect-offline-translator/)**.
+- **Manual / temporary dev load:**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on…** and select `browser-extension/manifest.json` (or `perfect-offline-translator-firefox-extension-v*.xpi`).
-- **Permanent unsigned install (Firefox Developer Edition / Nightly / LibreWolf):**
-  1. Open `about:config` and set `xpinstall.signatures.required` to `false`.
-  2. Open `about:addons` → ⚙️ → **Install Add-on From File…** → pick `perfect-offline-translator-firefox-extension-v*.xpi`.
 
 > Make sure **Perfect Offline Translator** desktop app is running locally (`http://127.0.0.1:8765`).

@@ -172,7 +172,7 @@
   "ext_li1": "在任意网页选中文本上方直接浮现「⚡ Offline Translate」按钮（支持 Chrome、Brave、Edge、Firefox、LibreWolf 及 Firefox Android）",
   "ext_li2": "在 Linux、macOS、Windows 及浏览器中随时按 Ctrl+C+C / Cmd+C+C 弹出 DeepL 风格即时翻译（亦支持 Alt+T 与右键菜单）",
   "ext_li3": "严格仅限本机回环（127.0.0.1:8765）— 零云端、零追踪，自动同步 Carbon / Snow / Neon Cypherpunk 主题",
-  "dl_ext": "下载浏览器扩展 (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 添加到 Firefox (AMO)"
 }

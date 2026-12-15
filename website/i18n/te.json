@@ -172,7 +172,7 @@
   "ext_li1": "ఏ వెబ్‌పేజీలోనైనా ఎంచుకున్న టెక్స్ట్ పైన ఫ్లోటింగ్ '⚡ Offline Translate' బటన్ (Chrome, Brave, Edge, Firefox, LibreWolf & Firefox Android)",
   "ext_li2": "Linux, macOS, Windows & బ్రౌజర్లలో DeepL శైలి తక్షణ Ctrl+C+C / Cmd+C+C పాప్‌అప్ (Alt+T & రైట్-క్లిక్‌తో)",
   "ext_li3": "100% లోకల్ లూప్‌బ్యాక్ (127.0.0.1:8765) — క్లౌడ్ సున్నా, ట్రాకింగ్ సున్నా, Carbon / Snow / Neon Cypherpunk థీమ్‌లు",
-  "dl_ext": "బ్రౌజర్ ఎక్స్‌టెన్షన్ డౌన్‌లోడ్ (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }

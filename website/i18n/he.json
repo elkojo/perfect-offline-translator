@@ -172,7 +172,7 @@
   "ext_li1": "כפתור צף «⚡ Offline Translate» ישירות מעל טקסט מסומן בכל אתר (Chrome, Brave, Edge, Firefox, LibreWolf ו-Firefox Android)",
   "ext_li2": "חלונית מידית ב-Ctrl+C+C / Cmd+C+C בסגנון DeepL בלינוקס, macOS, Windows ודפדפנים (וגם Alt+T וקליק ימני)",
   "ext_li3": "מקומי 100% בלבד (127.0.0.1:8765) — אפס ענן, אפס מעקב, ערכות Carbon / Snow / Neon Cypherpunk",
-  "dl_ext": "הורד תוסף דפדפן (.zip)",
+  "dl_ext": "Chrome / Brave / Edge (.zip)",
   "nav_models": "Pixel & Models",
   "am_kicker": "ANDROID HARDWARE ACCELERATION (LITERT-LM)",
   "am_title": "Recommended Offline Models by Phone (Pixel 10, Pixel 9/8 & Android)",
@@ -201,5 +201,6 @@
   "am_auto_note": "✓ On first launch, Perfect Offline Translator automatically detects your Pixel model, Tensor SoC, and RAM — and downloads & activates the optimal hardware-accelerated model for you.",
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
-  "dl_win_portable": "Portable ZIP (Unzip & Run)"
+  "dl_win_portable": "Portable ZIP (Unzip & Run)",
+  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
 }
