@@ -147,14 +147,23 @@ def build_browser_extension() -> Path:
 
 
 def build_chrome_extension() -> Path:
-    """Build Chrome/Brave/Edge MV3 zip without Firefox-only manifest keys (zero console warnings)."""
+    """Build Chrome/Brave/Edge MV3 zip with activeTab+scripting (zero broad host permissions -> fast CWS review)."""
     DIST.mkdir(parents=True, exist_ok=True)
     archive = DIST / f"perfect-offline-translator-chrome-extension-v{VERSION}.zip"
     ext_dir = ROOT / "browser-extension"
     manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
     manifest.pop("browser_specific_settings", None)
+    manifest.pop("content_scripts", None)
     if isinstance(manifest.get("background"), dict):
         manifest["background"].pop("scripts", None)
+    manifest["version"] = f"{VERSION}.1"
+    manifest["permissions"] = ["activeTab", "scripting", "contextMenus", "storage"]
+    manifest["commands"] = {
+        "translate-selection": {
+            "suggested_key": {"default": "Alt+T"},
+            "description": "Translate highlighted text offline",
+        }
+    }
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for f in _iter_tree(ext_dir):
             rel = f.relative_to(ext_dir).as_posix()

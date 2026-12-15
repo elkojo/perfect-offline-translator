@@ -110,8 +110,23 @@ class BrowserExtensionTests(unittest.TestCase):
         with zipfile.ZipFile(chrome_zip) as zf:
             cm = json.loads(zf.read("manifest.json").decode("utf-8"))
             self.assertNotIn("browser_specific_settings", cm)
+            self.assertNotIn("content_scripts", cm)
             self.assertNotIn("scripts", cm["background"])
             self.assertEqual(cm["background"]["service_worker"], "background.js")
+            self.assertEqual(
+                set(cm["permissions"]),
+                {"activeTab", "scripting", "contextMenus", "storage"},
+            )
+            self.assertEqual(
+                set(cm["host_permissions"]),
+                {"http://127.0.0.1/*", "http://localhost/*"},
+            )
+            self.assertIn("translate-selection", cm["commands"])
+            # Zero broad host wildcards anywhere in Chrome Web Store manifest
+            cm_str = json.dumps(cm)
+            self.assertNotIn("http://*/*", cm_str)
+            self.assertNotIn("https://*/*", cm_str)
+            self.assertNotIn("<all_urls>", cm_str)
             self.assertIn("icons/icon-128.png", zf.namelist())
 
         with zipfile.ZipFile(firefox_xpi) as zf:

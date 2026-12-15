@@ -53,9 +53,10 @@ Both store packages are built cleanly by `python3 scripts/build_desktop_packages
   > Translates text highlighted by the user on webpages using their locally running Perfect Offline Translator desktop application over loopback (`127.0.0.1`), with zero cloud connectivity.
 
 ### Permission Justifications (copy-paste into CWS Privacy tab)
+- **`activeTab`:** Grants temporary access strictly to the currently active tab only when the user explicitly clicks the toolbar icon, presses `Alt+T`, or selects *"Offline Translate"* from the right-click context menu — avoiding any broad host permissions across websites.
+- **`scripting`:** Used together with `activeTab` to read the user's highlighted selection and inject the Shadow-DOM inline translation card into the active tab only on explicit user action (right-click, `Alt+T`, or toolbar click).
 - **`contextMenus`:** Adds the right-click *"⚡ Offline Translate with Perfect Offline Translator"* option when the user selects text on a webpage.
-- **`storage`:** Saves the user's local preferences (default target language, secondary auto-flip language, theme, loopback server port, and highlight/shortcut toggles) locally in `chrome.storage.local`.
+- **`storage`:** Saves the user's local preferences (default target language, secondary auto-flip language, theme, loopback server port, and UI toggles) locally in `chrome.storage.local`.
 - **`host_permissions` (`http://127.0.0.1/*`, `http://localhost/*`):** Required for the MV3 background service worker to send the user's explicitly selected text to the locally running Perfect Offline Translator server on loopback (`127.0.0.1:8765`) without mixed-content blocking on HTTPS pages. All non-loopback hosts are strictly rejected in code.
-- **Content Scripts (`http://*/*`, `https://*/*`):** Required solely to display the Shadow-DOM floating *"⚡ Offline Translate"* pill and inline translation card directly beside text the user highlights on any webpage. No page content is ever collected or transmitted unless the user explicitly clicks Translate or invokes the shortcut/context menu, and even then it is sent exclusively to `127.0.0.1`.
 - **Remote Code:** **No** — all code is bundled locally inside the extension package.
 - **Data Usage Certification:** **We do not collect or use any user data.**

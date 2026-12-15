@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  if (globalThis.__potContentScriptLoaded) return;
+  globalThis.__potContentScriptLoaded = true;
+
   const HAS_BROWSER = typeof browser !== "undefined" && !!browser.runtime;
   const API = HAS_BROWSER ? browser : chrome;
   const LANGS = globalThis.POT_LANGUAGES || [["sk", "Slovenčina (sk)"], ["en", "English (en)"]];
@@ -211,11 +214,11 @@
 
   const ALLOWED_CFG_KEYS = new Set(Object.keys(cfg));
 
-  globalThis.potStorageGet(cfg).then((loaded) => {
+  const cfgReady = globalThis.potStorageGet(cfg).then((loaded) => {
     Object.keys(loaded || {}).forEach((k) => {
       if (ALLOWED_CFG_KEYS.has(k)) cfg[k] = loaded[k];
     });
-  });
+  }).catch(() => {});
 
   globalThis.potOnStorageChanged((changes) => {
     Object.keys(changes).forEach((k) => {
@@ -659,16 +662,28 @@
     removeCard();
   });
 
-  // 3) Context menu trigger from background script
+  // 3) Context menu & Alt+T command triggers from background script
   API.runtime.onMessage.addListener((msg, sender) => {
     if (sender && sender.id && API.runtime && API.runtime.id && sender.id !== API.runtime.id) {
       return;
     }
-    if (msg && msg.type === "POT_SHOW_TRANSLATION" && typeof msg.text === "string") {
+    if (!msg || typeof msg.type !== "string") return;
+    if (msg.type === "POT_SHOW_TRANSLATION" && typeof msg.text === "string") {
       const cleaned = msg.text.trim().slice(0, 5000);
       if (!cleaned) return;
-      const info = getSelectionInfo();
-      showTranslationCard(cleaned, info ? info.rect : null);
+      cfgReady.then(() => {
+        const info = getSelectionInfo();
+        showTranslationCard(cleaned, info ? info.rect : null);
+      });
+      return;
+    }
+    if (msg.type === "POT_TRANSLATE_SELECTION") {
+      cfgReady.then(() => {
+        const info = getSelectionInfo();
+        if (info && info.text) {
+          showTranslationCard(info.text, info.rect);
+        }
+      });
     }
   });
 })();

@@ -69,7 +69,40 @@
     } catch (_) {}
   });
 
-  globalThis.potStorageGet(DEFAULTS).then((cfg) => {
+  async function grabActiveTabSelection() {
+    try {
+      if (!API.tabs || !API.tabs.query || !API.scripting || !API.scripting.executeScript) return "";
+      const tabs = HAS_BROWSER
+        ? await browser.tabs.query({ active: true, currentWindow: true })
+        : await new Promise((r) => chrome.tabs.query({ active: true, currentWindow: true }, r));
+      const tab = tabs && tabs[0];
+      if (!tab || typeof tab.id !== "number" || tab.id < 0) return "";
+      const res = await API.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: () => {
+          const el = document.activeElement;
+          if (
+            el &&
+            (el.tagName === "TEXTAREA" ||
+              (el.tagName === "INPUT" && /^(text|search|url|tel|email)$/i.test(el.type || "text")))
+          ) {
+            const s = el.selectionStart;
+            const e = el.selectionEnd;
+            if (typeof s === "number" && typeof e === "number" && e > s) {
+              return String(el.value || "").slice(s, e).trim();
+            }
+          }
+          const sel = window.getSelection();
+          return sel ? String(sel.toString() || "").trim() : "";
+        },
+      });
+      return res && res[0] && typeof res[0].result === "string" ? res[0].result.slice(0, 5000) : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  globalThis.potStorageGet(DEFAULTS).then(async (cfg) => {
     $("target-lang").value = cfg.targetLang || "sk";
     $("secondary-lang").value = cfg.secondaryLang || "en";
     $("theme").value = cfg.theme || "carbon";
@@ -79,6 +112,11 @@
     $("double-copy").checked = !!cfg.enableDoubleCopy;
     refreshStatus(cfg.serverUrl);
     checkHostPermission();
+    const selected = await grabActiveTabSelection();
+    if (selected && selected.length >= 2 && !$("quick-input").value.trim()) {
+      $("quick-input").value = selected;
+      runQuickTranslate();
+    }
   });
 
   function normalizeLoopbackOrigin(raw) {

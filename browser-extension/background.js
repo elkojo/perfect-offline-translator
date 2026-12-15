@@ -111,6 +111,28 @@ function openLoopbackTab(url) {
   });
 }
 
+function queryActiveTab() {
+  if (HAS_BROWSER && browser.tabs && browser.tabs.query) {
+    return browser.tabs.query({ active: true, currentWindow: true });
+  }
+  return new Promise((resolve) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => resolve(tabs || []));
+  });
+}
+
+async function ensureContentScript(tabId) {
+  if (!API.scripting || !API.scripting.executeScript) return false;
+  try {
+    await API.scripting.executeScript({
+      target: { tabId },
+      files: ["languages.js", "content.js"],
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function setupContextMenu() {
   try {
     const createMenu = () => {
@@ -156,7 +178,17 @@ API.contextMenus.onClicked.addListener(async (info, tab) => {
       });
       return;
     } catch (_) {
-      // Content script unavailable (e.g. PDF viewer, restricted page, or tab open before install):
+      // In activeTab mode (Chrome Web Store), inject content script on demand via user gesture
+      if (await ensureContentScript(tab.id)) {
+        try {
+          await sendTabMessage(tab.id, {
+            type: "POT_SHOW_TRANSLATION",
+            text,
+          });
+          return;
+        } catch (_) {}
+      }
+      // Content script unavailable (e.g. PDF viewer or restricted browser page):
       // fall back cleanly to opening the local Perfect Offline Translator web app.
     }
   }
@@ -168,6 +200,27 @@ API.contextMenus.onClicked.addListener(async (info, tab) => {
     await openLoopbackTab(`${base}/?${qs.toString()}`);
   } catch (_) {}
 });
+
+if (API.commands && API.commands.onCommand) {
+  API.commands.onCommand.addListener(async (command, tab) => {
+    if (command !== "translate-selection") return;
+    let targetTab = tab;
+    if (!targetTab || typeof targetTab.id !== "number") {
+      try {
+        const tabs = await queryActiveTab();
+        targetTab = tabs && tabs[0];
+      } catch (_) {}
+    }
+    if (!targetTab || typeof targetTab.id !== "number" || targetTab.id < 0) return;
+    try {
+      await sendTabMessage(targetTab.id, { type: "POT_TRANSLATE_SELECTION" });
+    } catch (_) {
+      if (await ensureContentScript(targetTab.id)) {
+        await sendTabMessage(targetTab.id, { type: "POT_TRANSLATE_SELECTION" }).catch(() => {});
+      }
+    }
+  });
+}
 
 function formatFetchError(err, base) {
   if (err && err.name === "AbortError") {
