@@ -72,9 +72,9 @@ Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslat
   - **4–6 GB RAM / Older Phones**: **`Tencent Hy-MT3 1.8B (GGUF 588 MB–1.35 GB)`** — ultra-light fallback.
 - **Privacy recommendation:** The Android app requires the **Network** permission **only once** to download the offline LLM, ASR, TTS, and OCR packs. Afterwards, toggle **Offline Network Lockdown** in Settings and revoke the OS Network permission in 1 tap — the translator runs 100% air-gapped.
 
-### Browser Extension (Firefox AMO, Chrome, Brave, Edge)
-- **Firefox / LibreWolf / Firefox Android:** Install directly from **[Mozilla Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/perfect-offline-translator/)**!
-- **Chrome / Brave / Edge:** Download `perfect-offline-translator-chrome-extension-v1.5.3.zip` (or load `browser-extension/` unpacked) for the Shadow-DOM highlight-to-translate pill & optional `Ctrl+C+C` popup — talking strictly to `127.0.0.1:8765`.
+### Browser Extension (Chrome Web Store, Brave, Edge, Firefox)
+- **Chrome / Brave / Edge / Vivaldi / Chromium (1-click install):** Install directly from the **[Chrome Web Store — Perfect Offline Translator](https://chromewebstore.google.com/detail/perfect-offline-translato/egbgdaglhpioimiacjcoebjnahcibcfa)**! Uses strict `activeTab` + `scripting` (zero broad host permissions, zero cloud traffic — talks strictly to `127.0.0.1:8765`).
+- **Firefox / LibreWolf:** Download `perfect-offline-translator-firefox-extension-v1.5.3.xpi` from GitHub Releases (or load `browser-extension/manifest.json` via `about:debugging`; official Mozilla AMO listing is awaiting review).
 
 ### Linux (1-Line CLI Installer, AppImage, GTK 4, Web UI & Nix Flake)
 **Easiest — 1-Line Installer (zero sudo, adds app menu launcher + CLI):**

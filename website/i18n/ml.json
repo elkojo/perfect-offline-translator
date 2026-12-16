@@ -202,5 +202,6 @@
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
   "dl_win_portable": "Portable ZIP (Unzip & Run)",
-  "dl_ext_firefox": "🦊 Add to Firefox (AMO)"
+  "dl_ext_firefox": "🦊 Firefox (.xpi)",
+  "dl_ext_chrome": "🌐 Chrome Web Store (Chrome / Brave / Edge)"
 }

@@ -14,14 +14,15 @@ Talks **strictly to your local Perfect Offline Translator (`http://127.0.0.1:876
 ## Installation
 
 ### Chrome / Brave / Edge / Vivaldi / Chromium
-1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and select this `browser-extension/` folder (or extract `perfect-offline-translator-chrome-extension-v*.zip`).
+- **Official Chrome Web Store (recommended, 1-click install):**
+  Install directly from **[Chrome Web Store — Perfect Offline Translator](https://chromewebstore.google.com/detail/perfect-offline-translato/egbgdaglhpioimiacjcoebjnahcibcfa)** (uses strict `activeTab` + `scripting` with zero broad host permissions — right-click → *⚡ Offline Translate*, press `Alt+T`, or click the toolbar icon).
+- **Manual / dev load:**
+  1. Open `chrome://extensions` (or `brave://extensions` / `edge://extensions`).
+  2. Turn on **Developer mode** (top right).
+  3. Click **Load unpacked** and select this `browser-extension/` folder (or extract `perfect-offline-translator-chrome-extension-v*.zip`).
 
 ### Firefox / LibreWolf / Waterfox
-- **Official Mozilla Add-ons (recommended, 1-click install):**
-  Install directly from **[addons.mozilla.org — Perfect Offline Translator](https://addons.mozilla.org/firefox/addon/perfect-offline-translator/)**.
-- **Manual / temporary dev load:**
+- **Temporary / manual load (official Mozilla AMO review pending):**
   1. Open `about:debugging#/runtime/this-firefox`.
   2. Click **Load Temporary Add-on…** and select `browser-extension/manifest.json` (or `perfect-offline-translator-firefox-extension-v*.xpi`).
 

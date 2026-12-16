@@ -261,7 +261,8 @@
     ext_li1: "Floating '⚡ Offline Translate' pill directly above any highlighted text on any webpage (Chrome, Brave, Edge, Firefox, LibreWolf & Firefox Android)",
     ext_li2: "DeepL-style Ctrl+C+C / Cmd+C+C instant translation popup anywhere across Linux, macOS, Windows & browsers (plus Alt+T & right-click menu)",
     ext_li3: "100% local loopback only (127.0.0.1:8765) — zero cloud, zero analytics, inherits Carbon / Snow / Neon Cypherpunk themes",
-    dl_ext_firefox: "🦊 Add to Firefox (AMO)",
+    dl_ext_chrome: "🌐 Chrome Web Store (Chrome / Brave / Edge)",
+    dl_ext_firefox: "🦊 Firefox (.xpi)",
     dl_ext: "Chrome / Brave / Edge (.zip)",
     src_btn: "Inspect Source Code",
     lang_kicker: "55 PRODUCTION LANGUAGES",
@@ -438,7 +439,7 @@
 
     if (!BUNDLES[matched]) {
       try {
-        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=153b`);
+        const resp = await fetch(`/i18n/${encodeURIComponent(matched)}.json?v=153d`);
         if (resp.ok) {
           const parsed = await resp.json();
           if (parsed && typeof parsed === "object") {
@@ -619,7 +620,12 @@
   $("dl-win-portable").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64-portable.zip`;
   $("dl-win-exe").href = `${RELEASE_BASE}/perfect-offline-translator-windows-x64.exe`;
   $("dl-win").href = `${RELEASE_BASE}/perfect-offline-translator-v${VERSION}-windows.zip`;
-  $("dl-ext").href = `${RELEASE_BASE}/perfect-offline-translator-chrome-extension-v${VERSION}.zip`;
+  if ($("dl-ext-firefox")) {
+    $("dl-ext-firefox").href = `${RELEASE_BASE}/perfect-offline-translator-firefox-extension-v${VERSION}.xpi`;
+  }
+  if ($("dl-ext")) {
+    $("dl-ext").href = `${RELEASE_BASE}/perfect-offline-translator-chrome-extension-v${VERSION}.zip`;
+  }
 
   // React live if the user changes browser language (when no manual override is saved)
   window.addEventListener("languagechange", () => {

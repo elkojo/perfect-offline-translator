@@ -202,5 +202,6 @@
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Copy",
   "dl_win_portable": "ZIP Portátil (Descomprimir y usar)",
-  "dl_ext_firefox": "🦊 Añadir a Firefox (AMO)"
+  "dl_ext_firefox": "🦊 Firefox (.xpi)",
+  "dl_ext_chrome": "🌐 Añadir desde Chrome Web Store"
 }
