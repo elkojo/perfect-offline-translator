@@ -188,12 +188,22 @@
     </div>
   </div>
 
-  <label for="theme">Popup Theme</label>
-  <select id="theme">
-    <option value="carbon">Carbon (OLED Black &amp; White)</option>
-    <option value="snow">Snow (Pure White &amp; Black)</option>
-    <option value="cypherpunk">Neon Cypherpunk</option>
-  </select>
+  <div class="grid2">
+    <div>
+      <label for="model-select">Local Model</label>
+      <select id="model-select">
+        <option value="">Auto (Default)</option>
+      </select>
+    </div>
+    <div>
+      <label for="theme">Popup Theme</label>
+      <select id="theme">
+        <option value="carbon">Carbon (OLED)</option>
+        <option value="snow">Snow (Light)</option>
+        <option value="cypherpunk">Neon Cypherpunk</option>
+      </select>
+    </div>
+  </div>
 
   <label for="server-url">Local Server URL (127.0.0.1 / localhost only)</label>
   <input id="server-url" type="text" value="http://127.0.0.1:8765" />

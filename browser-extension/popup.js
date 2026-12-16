@@ -21,6 +21,33 @@
   populateSelect($("target-lang"));
   populateSelect($("secondary-lang"));
 
+  let savedModelChoice = "";
+
+  function populateModels(models, defaultModel) {
+    const sel = $("model-select");
+    if (!sel) return;
+    const current = savedModelChoice || sel.value || "";
+    sel.textContent = "";
+    const defOpt = document.createElement("option");
+    defOpt.value = "";
+    defOpt.textContent = defaultModel ? `Auto (${defaultModel})` : "Auto (Default)";
+    sel.appendChild(defOpt);
+    const list = Array.isArray(models) ? models : [];
+    list.forEach((name) => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name.includes(":4b") ? `${name} (fast)` : name;
+      sel.appendChild(opt);
+    });
+    if (current && !list.includes(current)) {
+      const customOpt = document.createElement("option");
+      customOpt.value = current;
+      customOpt.textContent = current;
+      sel.appendChild(customOpt);
+    }
+    sel.value = current;
+  }
+
   async function refreshStatus(serverUrl) {
     const bar = $("status-bar");
     const txt = $("status-text");
@@ -32,9 +59,16 @@
         bar.className = "status-bar ok";
         const modelPart = res.defaultModel ? ` • ${res.defaultModel}` : "";
         const verPart = res.version ? `v${res.version}` : "100% offline";
+        let portPart = "";
+        if (res.autoDiscovered && res.base) {
+          try {
+            portPart = ` on :${new URL(res.base).port}`;
+          } catch (_) {}
+        }
         txt.textContent = res.ollamaOnline
-          ? `Online (${verPart}${modelPart})`
-          : `Server online (${verPart}), Ollama offline`;
+          ? `Online${portPart} (${verPart}${modelPart})`
+          : `Server online${portPart} (${verPart}), Ollama offline`;
+        populateModels(res.models, res.defaultModel);
       } else {
         bar.className = "status-bar err";
         txt.textContent = (res && res.error) || "Desktop app not running on 127.0.0.1:8765";
@@ -105,6 +139,8 @@
   globalThis.potStorageGet(DEFAULTS).then(async (cfg) => {
     $("target-lang").value = cfg.targetLang || "sk";
     $("secondary-lang").value = cfg.secondaryLang || "en";
+    savedModelChoice = cfg.model || "";
+    if ($("model-select")) $("model-select").value = savedModelChoice;
     $("theme").value = cfg.theme || "carbon";
     $("server-url").value = cfg.serverUrl || "http://127.0.0.1:8765";
     $("show-pill").checked = !!cfg.showSelectionPill;
@@ -144,9 +180,11 @@
       return;
     }
     $("server-url").value = safeOrigin;
+    savedModelChoice = $("model-select") ? $("model-select").value : "";
     const next = {
       targetLang: $("target-lang").value,
       secondaryLang: $("secondary-lang").value,
+      model: savedModelChoice,
       theme: $("theme").value,
       serverUrl: safeOrigin,
       showSelectionPill: $("show-pill").checked,
@@ -160,8 +198,8 @@
     refreshStatus(safeOrigin);
   }
 
-  ["target-lang", "secondary-lang", "theme", "server-url", "show-pill", "auto-flip", "double-copy"].forEach((id) => {
-    $(id).addEventListener("change", save);
+  ["target-lang", "secondary-lang", "model-select", "theme", "server-url", "show-pill", "auto-flip", "double-copy"].forEach((id) => {
+    if ($(id)) $(id).addEventListener("change", save);
   });
 
   $("open-app-btn").addEventListener("click", () => {
@@ -170,41 +208,115 @@
   });
 
   let lastQuickOut = "";
-  async function runQuickTranslate() {
+  let activeQuickCleanup = null;
+
+  function runQuickTranslate() {
     const text = $("quick-input").value.trim();
     if (!text) return;
+    if (activeQuickCleanup) {
+      try { activeQuickCleanup(); } catch (_) {}
+      activeQuickCleanup = null;
+    }
     const btn = $("quick-go-btn");
     const out = $("quick-out");
     const copyBtn = $("quick-copy-btn");
+    const modelChoice = $("model-select") ? $("model-select").value : "";
     btn.disabled = true;
     btn.textContent = "…";
     out.className = "quick-out show";
     out.textContent = "Translating 100% offline…";
     copyBtn.style.display = "none";
+    lastQuickOut = "";
 
-    try {
-      const res = await globalThis.potSendMessage({
-        type: "POT_TRANSLATE",
-        text,
-        targetLang: $("target-lang").value,
-        explicitTarget: false,
-      });
-      if (!res || !res.ok) {
-        out.className = "quick-out show err";
-        out.textContent = (res && res.error) || "Translation failed.";
-      } else {
-        lastQuickOut = (res.data && res.data.translated_text) || "";
-        out.className = "quick-out show";
-        out.textContent = lastQuickOut;
-        copyBtn.style.display = lastQuickOut ? "inline-block" : "none";
+    const startedAt = Date.now();
+    let gotToken = false;
+    let done = false;
+    const timer = setInterval(() => {
+      if (done || gotToken) { clearInterval(timer); return; }
+      const secs = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+      out.textContent = `Translating 100% offline… (${secs}s)`;
+    }, 1000);
+
+    let port = null;
+    const cleanup = () => {
+      clearInterval(timer);
+      if (port) {
+        try { port.disconnect(); } catch (_) {}
+        port = null;
       }
-    } catch (err) {
-      out.className = "quick-out show err";
-      out.textContent = (err && err.message) || "Extension error.";
-    } finally {
       btn.disabled = false;
       btn.textContent = "Translate";
+    };
+    activeQuickCleanup = cleanup;
+
+    const fail = (msg) => {
+      if (done) return;
+      done = true;
+      cleanup();
+      out.className = "quick-out show err";
+      out.textContent = msg || "Translation failed.";
+    };
+
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      cleanup();
+      lastQuickOut = (result && result.translated_text) || lastQuickOut;
+      out.className = "quick-out show";
+      out.textContent = lastQuickOut || "(Empty translation)";
+      copyBtn.style.display = lastQuickOut ? "inline-block" : "none";
+    };
+
+    try {
+      if (API.runtime && API.runtime.connect) {
+        port = API.runtime.connect({ name: "pot-translate-stream" });
+        port.onMessage.addListener((ev) => {
+          if (!ev || done) return;
+          if (ev.type === "ping" || ev.type === "status" || ev.type === "meta") return;
+          if (ev.type === "token" && typeof ev.text === "string") {
+            if (!gotToken) {
+              gotToken = true;
+              clearInterval(timer);
+              lastQuickOut = "";
+            }
+            lastQuickOut += ev.text;
+            out.textContent = lastQuickOut;
+            return;
+          }
+          if (ev.type === "done") {
+            finish(ev.result || {});
+            return;
+          }
+          if (ev.type === "error") {
+            fail(ev.error);
+          }
+        });
+        port.onDisconnect.addListener(() => {
+          if (!done) fail("Connection closed before translation completed.");
+        });
+        port.postMessage({
+          text,
+          targetLang: $("target-lang").value,
+          explicitTarget: false,
+          model: modelChoice,
+        });
+        return;
+      }
+    } catch (err) {
+      fail((err && err.message) || "Extension error.");
+      return;
     }
+
+    globalThis.potSendMessage({
+      type: "POT_TRANSLATE",
+      text,
+      targetLang: $("target-lang").value,
+      explicitTarget: false,
+      model: modelChoice,
+    }).then((res) => {
+      if (!res || !res.ok) fail((res && res.error) || "Translation failed.");
+      else finish(res.data || {});
+    }).catch((err) => fail((err && err.message) || "Extension error."));
   }
 
   $("quick-go-btn").addEventListener("click", runQuickTranslate);

@@ -57,20 +57,9 @@ def create_app(
     static_dir = STATIC_DIR
     app = Flask(__name__, static_folder=str(static_dir), static_url_path="/static")
     app.config["MAX_CONTENT_LENGTH"] = 150 * 1024 * 1024  # 150 MB upload cap (supports large PDFs)
-    CORS(
-        app,
-        resources={
-            r"/api/*": {
-                "origins": [
-                    "http://127.0.0.1:*",
-                    "http://localhost:*",
-                    re.compile(r"^chrome-extension://.*$"),
-                    re.compile(r"^moz-extension://.*$"),
-                ]
-            }
-        },
-    )
-
+    # Register _security_headers BEFORE CORS() because Flask invokes after_request hooks
+    # in reverse registration order (LIFO), ensuring our PNA header runs AFTER flask-cors
+    # (flask-cors >= 5 sets Access-Control-Allow-Private-Network: false by default).
     @app.after_request
     def _security_headers(resp: Response) -> Response:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -90,6 +79,20 @@ def create_app(
         ):
             resp.headers["Access-Control-Allow-Private-Network"] = "true"
         return resp
+
+    CORS(
+        app,
+        resources={
+            r"/api/*": {
+                "origins": [
+                    "http://127.0.0.1:*",
+                    "http://localhost:*",
+                    re.compile(r"^chrome-extension://.*$"),
+                    re.compile(r"^moz-extension://.*$"),
+                ]
+            }
+        },
+    )
 
     store = storage or (engine.storage if engine else LocalStorage())
     client = ollama or (engine.ollama if engine else OllamaClient())

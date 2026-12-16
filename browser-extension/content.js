@@ -12,6 +12,7 @@
     serverUrl: "http://127.0.0.1:8765",
     targetLang: "sk",
     secondaryLang: "en",
+    model: "",
     theme: "carbon",
     showSelectionPill: true,
     autoFlip: true,
@@ -22,6 +23,7 @@
   let shadowRoot = null;
   let pillEl = null;
   let cardEl = null;
+  let activeStreamCleanup = null;
   let lastCopyTime = 0;
   let lastCopyText = "";
   let activeAudio = null;
@@ -266,6 +268,10 @@
   }
 
   function removeCard() {
+    if (activeStreamCleanup) {
+      try { activeStreamCleanup(); } catch (_) {}
+      activeStreamCleanup = null;
+    }
     stopAudio();
     if (cardEl) {
       cardEl.remove();
@@ -486,48 +492,155 @@
     let currentTarget = select.value;
     let requestSeq = 0;
 
-    async function runTranslate(targetLang, explicitTarget) {
+    function runTranslate(targetLang, explicitTarget) {
+      if (activeStreamCleanup) {
+        try { activeStreamCleanup(); } catch (_) {}
+        activeStreamCleanup = null;
+      }
       const seq = ++requestSeq;
       currentTarget = targetLang;
+      currentTranslation = "";
       outBox.classList.remove("pot-err");
       outBox.textContent = "Translating 100% offline…";
       retryBtn.style.display = "none";
       listenBtn.disabled = true;
       copyBtn.disabled = true;
 
-      try {
-        const res = await globalThis.potSendMessage({
-          type: "POT_TRANSLATE",
-          text,
-          targetLang,
-          explicitTarget: !!explicitTarget,
-        });
-        if (!cardEl || cardEl !== card || seq !== requestSeq) return;
-        if (!res || !res.ok) {
-          outBox.textContent = (res && res.error) || "Could not connect to local Perfect Offline Translator.";
-          outBox.classList.add("pot-err");
-          retryBtn.style.display = "inline-block";
+      const startedAt = Date.now();
+      let receivedFirstToken = false;
+      let finished = false;
+      let activeModel = cfg.model || "";
+      let activeSrcCode = "";
+
+      const elapsedTimer = setInterval(() => {
+        if (finished || receivedFirstToken || !cardEl || cardEl !== card || seq !== requestSeq) {
+          clearInterval(elapsedTimer);
           return;
         }
-        currentTranslation = (res.data && res.data.translated_text) || "";
-        if (res.resolvedTarget && res.resolvedTarget !== select.value) {
-          select.value = res.resolvedTarget;
-          currentTarget = res.resolvedTarget;
+        const secs = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+        const modelHint = activeModel ? ` (${activeModel}, ${secs}s)` : ` (${secs}s)`;
+        outBox.textContent = `Translating 100% offline…${modelHint}`;
+      }, 1000);
+
+      let port = null;
+      const cleanup = () => {
+        clearInterval(elapsedTimer);
+        if (port) {
+          try { port.disconnect(); } catch (_) {}
+          port = null;
         }
-        outBox.textContent = currentTranslation || "(Empty translation)";
-        const srcCode = ((res.data && res.data.source_lang) || "").toUpperCase();
-        const tgtCode = ((res.data && res.data.target_lang) || currentTarget).toUpperCase();
-        const ms = (res.data && res.data.duration_ms) || 0;
-        const cached = res.data && res.data.from_cache ? " • ⚡ TM" : "";
-        meta.textContent = `${srcCode} → ${tgtCode} • ${(ms / 1000).toFixed(2)}s${cached} • offline`;
-        listenBtn.disabled = !currentTranslation;
-        copyBtn.disabled = !currentTranslation;
-      } catch (err) {
-        if (!cardEl || cardEl !== card || seq !== requestSeq) return;
-        outBox.textContent = (err && err.message) || "Extension communication error.";
+      };
+      activeStreamCleanup = cleanup;
+
+      const fail = (errMsg) => {
+        if (finished || !cardEl || cardEl !== card || seq !== requestSeq) return;
+        finished = true;
+        cleanup();
+        outBox.textContent = errMsg || "Could not connect to local Perfect Offline Translator.";
         outBox.classList.add("pot-err");
         retryBtn.style.display = "inline-block";
+      };
+
+      const finish = (result, resolvedTarget, base) => {
+        if (finished || !cardEl || cardEl !== card || seq !== requestSeq) return;
+        finished = true;
+        cleanup();
+        const finalTxt = (result && typeof result.translated_text === "string" && result.translated_text)
+          ? result.translated_text
+          : currentTranslation;
+        currentTranslation = finalTxt;
+        if (resolvedTarget && resolvedTarget !== select.value) {
+          select.value = resolvedTarget;
+          currentTarget = resolvedTarget;
+        }
+        outBox.textContent = currentTranslation || "(Empty translation)";
+        const srcCode = ((result && result.source_lang) || activeSrcCode || "").toUpperCase();
+        const tgtCode = ((result && result.target_lang) || currentTarget).toUpperCase();
+        const ms = (result && result.duration_ms) || (Date.now() - startedAt);
+        const cached = result && result.from_cache ? " • ⚡ TM" : "";
+        const modelTag = (result && result.model) || activeModel;
+        const modelPart = modelTag ? ` • ${modelTag}` : "";
+        meta.textContent = `${srcCode ? `${srcCode} → ` : ""}${tgtCode} • ${(ms / 1000).toFixed(1)}s${cached}${modelPart}`;
+        listenBtn.disabled = !currentTranslation;
+        copyBtn.disabled = !currentTranslation;
+      };
+
+      try {
+        if (API.runtime && API.runtime.connect) {
+          port = API.runtime.connect({ name: "pot-translate-stream" });
+          port.onMessage.addListener((ev) => {
+            if (!ev || finished || !cardEl || cardEl !== card || seq !== requestSeq) return;
+            if (ev.type === "ping") return;
+            if (ev.type === "status" || ev.type === "meta") {
+              if (ev.resolvedTarget && ev.resolvedTarget !== select.value) {
+                select.value = ev.resolvedTarget;
+                currentTarget = ev.resolvedTarget;
+              }
+              if (ev.model) activeModel = ev.model;
+              if (ev.source_lang) activeSrcCode = ev.source_lang;
+              if (ev.base) {
+                try {
+                  const hostPort = new URL(ev.base).host;
+                  meta.textContent = `${hostPort}${activeModel ? ` • ${activeModel}` : ""} • 0 cloud bytes`;
+                } catch (_) {}
+              }
+              return;
+            }
+            if (ev.type === "token" && typeof ev.text === "string") {
+              if (!receivedFirstToken) {
+                receivedFirstToken = true;
+                clearInterval(elapsedTimer);
+                currentTranslation = "";
+              }
+              currentTranslation += ev.text;
+              outBox.textContent = currentTranslation;
+              return;
+            }
+            if (ev.type === "done") {
+              finish(ev.result || {}, ev.resolvedTarget, ev.base);
+              return;
+            }
+            if (ev.type === "error") {
+              fail(ev.error);
+            }
+          });
+          port.onDisconnect.addListener(() => {
+            if (!finished && cardEl === card && seq === requestSeq) {
+              const lastErr = !HAS_BROWSER && chrome.runtime && chrome.runtime.lastError
+                ? chrome.runtime.lastError.message
+                : "";
+              fail(lastErr || "Connection to local translator closed before completion. Try Retry or switch to translategemma:4b in popup.");
+            }
+          });
+          port.postMessage({
+            text,
+            targetLang,
+            explicitTarget: !!explicitTarget,
+            model: cfg.model || "",
+          });
+          return;
+        }
+      } catch (err) {
+        fail((err && err.message) || "Extension communication error.");
+        return;
       }
+
+      // Fallback to one-shot message if Port API unavailable
+      globalThis.potSendMessage({
+        type: "POT_TRANSLATE",
+        text,
+        targetLang,
+        explicitTarget: !!explicitTarget,
+        model: cfg.model || "",
+      }).then((res) => {
+        if (!res || !res.ok) {
+          fail((res && res.error) || "Could not connect to local Perfect Offline Translator.");
+        } else {
+          finish(res.data || {}, res.resolvedTarget, res.base);
+        }
+      }).catch((err) => {
+        fail((err && err.message) || "Extension communication error.");
+      });
     }
 
     select.addEventListener("change", () => {
