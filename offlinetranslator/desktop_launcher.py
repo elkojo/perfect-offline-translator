@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import locale
 import os
 import platform
@@ -12,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from pathlib import Path
 from typing import Callable
@@ -112,13 +114,51 @@ class DesktopLifecycle:
                 return
 
 
-def _find_free_port(preferred: int = DEFAULT_SERVER_PORT) -> int:
-    for candidate in range(preferred, preferred + 5):
+SHARED_PORT_POOL: tuple[int, ...] = (8765, 8766, 8767, 8768, 8769, 18765, 18766)
+
+
+def _port_candidates(preferred: int = DEFAULT_SERVER_PORT) -> list[int]:
+    ordered: list[int] = [preferred]
+    for p in SHARED_PORT_POOL:
+        if p not in ordered:
+            ordered.append(p)
+    return ordered
+
+
+def _find_running_instance_url(preferred: int = DEFAULT_SERVER_PORT) -> str | None:
+    """Return URL of an already-running Perfect Offline Translator instance in the shared port pool."""
+    for candidate in _port_candidates(preferred):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(("127.0.0.1", candidate)) != 0:
+            s.settimeout(0.15)
+            if s.connect_ex((DEFAULT_SERVER_HOST, candidate)) != 0:
+                continue
+        url = f"http://{DEFAULT_SERVER_HOST}:{candidate}"
+        try:
+            with urllib.request.urlopen(f"{url}/api/bootstrap", timeout=0.45) as resp:
+                if resp.status == 200:
+                    payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                    if isinstance(payload, dict) and payload.get("app") == __app_name__:
+                        return url
+        except Exception:
+            continue
+    return None
+
+
+def _find_free_port(preferred: int = DEFAULT_SERVER_PORT) -> int:
+    """Pick the fixed primary port (8765) or the first free deterministic slot shared with browser extensions."""
+    for candidate in _port_candidates(preferred):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.15)
+            if probe.connect_ex((DEFAULT_SERVER_HOST, candidate)) == 0:
+                continue
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as binder:
+                binder.bind((DEFAULT_SERVER_HOST, candidate))
                 return candidate
+        except OSError:
+            continue
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
+        s.bind((DEFAULT_SERVER_HOST, 0))
         return int(s.getsockname()[1])
 
 
@@ -165,8 +205,8 @@ def _start_first_run_bootstrap(stop_event: threading.Event) -> None:
             if ollama.health().get("online"):
                 usable = [m for m in ollama.list_models() if m.is_usable_offline_translator]
                 if not usable and not stop_event.is_set():
-                    print("  [First-run setup] Pulling default offline model: translategemma:12b ...")
-                    for _ev in ollama.pull_model_stream("translategemma:12b"):
+                    print("  [First-run setup] Pulling default offline model: translategemma:4b ...")
+                    for _ev in ollama.pull_model_stream("translategemma:4b"):
                         if stop_event.is_set():
                             return
                     print("  [First-run setup] Translation model ready.")
@@ -380,9 +420,24 @@ def main(argv: list[str] | None = None) -> int:
     auto_bootstrap = "--no-auto-bootstrap" not in args
     allow_hotkey = "--no-hotkey" not in args
     force_enable_hotkey = "--enable-hotkey" in args
+    allow_single_instance = "--new-instance" not in args
+
+    if allow_single_instance:
+        existing_url = _find_running_instance_url(DEFAULT_SERVER_PORT)
+        if existing_url:
+            print(f"\n  {__app_name__} v{__version__} is already running at {existing_url} — opening window.\n")
+            _open_app_window(existing_url)
+            return 0
+
     managed_ollama = _ensure_ollama_running()
     port = _find_free_port(DEFAULT_SERVER_PORT)
     url = f"http://{DEFAULT_SERVER_HOST}:{port}"
+    server_url_file = DATA_DIR / "server.url"
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        server_url_file.write_text(f"{url}\n", encoding="utf-8")
+    except OSError:
+        pass
 
     hotkey_pref_file = DATA_DIR / ".double_copy_hotkey"
     try:
@@ -450,6 +505,11 @@ def main(argv: list[str] | None = None) -> int:
         if lifecycle is not None:
             lifecycle.stop()
         server.server_close()
+        try:
+            if server_url_file.is_file() and server_url_file.read_text(encoding="utf-8").strip() == url:
+                server_url_file.unlink(missing_ok=True)
+        except OSError:
+            pass
         if managed_ollama is not None and managed_ollama.poll() is None:
             try:
                 managed_ollama.terminate()

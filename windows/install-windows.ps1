@@ -40,9 +40,9 @@ $Shortcut.Save()
 
 # Pull default model if Ollama is ready
 if (Get-Command ollama -ErrorAction SilentlyContinue) {
-    Write-Host "Pulling recommended offline model translategemma:12b (one-time download)..." -ForegroundColor Cyan
+    Write-Host "Pulling recommended offline model translategemma:4b (one-time download)..." -ForegroundColor Cyan
     try {
-        ollama pull translategemma:12b
+        ollama pull translategemma:4b
     } catch {
         Write-Host "You can pull translategemma:4b or translategemma:12b later inside the Models tab." -ForegroundColor Yellow
     }

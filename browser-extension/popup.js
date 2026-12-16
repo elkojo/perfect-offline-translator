@@ -61,6 +61,7 @@
         const verPart = res.version ? `v${res.version}` : "100% offline";
         let portPart = "";
         if (res.autoDiscovered && res.base) {
+          $("server-url").value = res.base;
           try {
             portPart = ` on :${new URL(res.base).port}`;
           } catch (_) {}

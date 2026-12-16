@@ -14,7 +14,7 @@ Quick Start (English):
    - To uninstall, simply delete this folder.
 3. Offline AI Engine (Ollama):
    - If Ollama is already installed on your PC, the app connects to it
-     automatically on 127.0.0.1:11434 and pulls `translategemma:12b` once.
+     automatically on 127.0.0.1:11434 and pulls `translategemma:4b` once (fast on CPU; `translategemma:12b` is available anytime in the Models tab).
    - If you do NOT have Ollama installed and want a 100% portable zero-admin
      AI engine too, double-click `Setup-Portable-Ollama.bat` once. It unzips
      official portable Ollama into `.\ollama\` and keeps all AI models in

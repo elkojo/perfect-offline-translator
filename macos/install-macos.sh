@@ -206,8 +206,8 @@ if [ "${SKIP_OLLAMA_PULL:-0}" != "1" ]; then
       nohup "$OLLAMA_BIN" serve >/dev/null 2>&1 &
       sleep 2
     fi
-    echo "Pulling recommended offline model translategemma:12b (one-time download)..."
-    "$OLLAMA_BIN" pull translategemma:12b || "$OLLAMA_BIN" pull translategemma:4b || true
+    echo "Pulling recommended offline model translategemma:4b (one-time download)..."
+    "$OLLAMA_BIN" pull translategemma:4b || "$OLLAMA_BIN" pull translategemma:12b || true
   fi
 fi
 

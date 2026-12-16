@@ -174,13 +174,14 @@ class OllamaClient:
         usable = [m for m in self.list_models() if m.is_usable_offline_translator]
         if not usable:
             raise OllamaConnectionError(
-                "No local offline models found in Ollama. Run: ollama pull translategemma:12b"
+                "No local offline models found in Ollama. Run: ollama pull translategemma:4b"
             )
-        # Priority: TranslateGemma 12B default on Linux, then other TranslateGemma variants,
+        # Priority: fast TranslateGemma 4B default on Desktop (CPU & GPU friendly),
+        # then other TranslateGemma variants (e.g. 12B/27B), then specialized translators,
         # then uncensored Qwen4, then other local models.
         def rank(m: ModelInfo) -> tuple[int, int, int]:
             low = m.name.lower()
-            if "translategemma:12b" in low:
+            if "translategemma:4b" in low:
                 return (0, 0, m.size_bytes)
             if "translategemma" in low:
                 return (1, 0, m.size_bytes)

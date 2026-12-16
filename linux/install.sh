@@ -96,7 +96,7 @@ if command -v ollama >/dev/null 2>&1; then
 else
   echo ""
   echo "Note: Install local Ollama for offline desktop translation models:"
-  echo "  curl -fsSL https://ollama.com/install.sh | sh && ollama pull translategemma:12b"
+  echo "  curl -fsSL https://ollama.com/install.sh | sh && ollama pull translategemma:4b"
 fi
 
 echo ""

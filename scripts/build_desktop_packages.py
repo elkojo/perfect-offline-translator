@@ -156,7 +156,7 @@ def build_chrome_extension() -> Path:
     manifest.pop("content_scripts", None)
     if isinstance(manifest.get("background"), dict):
         manifest["background"].pop("scripts", None)
-    manifest["version"] = f"{VERSION}.2"
+    manifest["version"] = f"{VERSION}.3"
     manifest["permissions"] = ["activeTab", "scripting", "contextMenus", "storage"]
     manifest["commands"] = {
         "translate-selection": {

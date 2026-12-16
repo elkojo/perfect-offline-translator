@@ -136,6 +136,36 @@ class BrowserExtensionTests(unittest.TestCase):
             self.assertEqual(fm["background"]["scripts"], ["background.js"])
             self.assertIn("icons/icon-128.png", zf.namelist())
 
+    def test_default_desktop_model_prefers_4b_and_keeps_12b_available(self) -> None:
+        from offlinetranslator.config import RECOMMENDED_OFFLINE_MODELS
+        from offlinetranslator.ollama_client import ModelInfo, OllamaClient
+
+        rec_names = [m.name for m in RECOMMENDED_OFFLINE_MODELS]
+        self.assertEqual(rec_names[0], "translategemma:4b")
+        self.assertIn("translategemma:12b", rec_names)
+
+        client = OllamaClient()
+        m12 = ModelInfo("translategemma:12b", 8_100_000_000, "12B", "Q4_K_M", "gemma3", ("completion",), False, False, True, False)
+        m4 = ModelInfo("translategemma:4b", 3_300_000_000, "4B", "Q4_K_M", "gemma3", ("completion",), False, False, True, False)
+        client.list_models = lambda: [m12, m4]  # type: ignore[method-assign]
+        self.assertEqual(client.pick_default_model(), "translategemma:4b")
+        client.list_models = lambda: [m12]  # type: ignore[method-assign]
+        self.assertEqual(client.pick_default_model(), "translategemma:12b")
+
+    def test_shared_port_pool_avoids_random_port_when_primary_occupied(self) -> None:
+        import socket
+        from offlinetranslator.desktop_launcher import SHARED_PORT_POOL, _find_free_port
+
+        self.assertEqual(SHARED_PORT_POOL[:5], (8765, 8766, 8767, 8768, 8769))
+        # Occupy a temporary high port and verify _find_free_port picks from SHARED_PORT_POOL next
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as blocker:
+            blocker.bind(("127.0.0.1", 0))
+            blocker.listen(1)
+            busy_port = blocker.getsockname()[1]
+            chosen = _find_free_port(busy_port)
+            self.assertNotEqual(chosen, busy_port)
+            self.assertIn(chosen, SHARED_PORT_POOL)
+
 
 if __name__ == "__main__":
     unittest.main()

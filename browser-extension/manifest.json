@@ -36,7 +36,17 @@
       "matches": ["http://*/*", "https://*/*"],
       "exclude_matches": [
         "http://127.0.0.1:8765/*",
-        "http://localhost:8765/*"
+        "http://127.0.0.1:8766/*",
+        "http://127.0.0.1:8767/*",
+        "http://127.0.0.1:8768/*",
+        "http://127.0.0.1:8769/*",
+        "http://127.0.0.1:18765/*",
+        "http://127.0.0.1:18766/*",
+        "http://localhost:8765/*",
+        "http://localhost:8766/*",
+        "http://localhost:8767/*",
+        "http://localhost:8768/*",
+        "http://localhost:8769/*"
       ],
       "js": ["languages.js", "content.js"],
       "run_at": "document_idle"

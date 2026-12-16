@@ -285,22 +285,22 @@ class RecommendedModel:
 
 RECOMMENDED_OFFLINE_MODELS: tuple[RecommendedModel, ...] = (
     RecommendedModel(
-        name="translategemma:12b",
-        family="translategemma",
-        size_label="~8.1 GB",
-        speed_tier="balanced",
-        quality_tier="flagship",
-        note_sk="Predvolený špecializovaný prekladač od Google (55 jazykov vrátane slovenčiny). Na WMT24++ poráža aj 27B base modely — najlepší pomer kvality a rýchlosti na CPU.",
-        note_en="Default dedicated Google translator (55 languages incl. Slovak). Outperforms 27B base models on WMT24++ with balanced CPU speed.",
-    ),
-    RecommendedModel(
         name="translategemma:4b",
         family="translategemma",
         size_label="~3.3 GB",
         speed_tier="ultra_fast",
         quality_tier="high",
-        note_sk="Blesková verzia TranslateGemma pre okamžité každodenné preklady a prácu na batérii.",
-        note_en="Ultra-fast TranslateGemma variant for instant everyday translation and battery savings.",
+        note_sk="Predvolený rýchly špecializovaný prekladač od Google (55 jazykov vrátane slovenčiny) — svižný aj na CPU bez GPU.",
+        note_en="Default fast dedicated Google translator (55 languages incl. Slovak) — responsive even on CPU-only laptops.",
+    ),
+    RecommendedModel(
+        name="translategemma:12b",
+        family="translategemma",
+        size_label="~8.1 GB",
+        speed_tier="balanced",
+        quality_tier="flagship",
+        note_sk="Väčšia verzia TranslateGemma 12B pre vyššiu presnosť na náročných textoch (odporúčané s GPU alebo 16+ GB RAM; pomalšie na čistom CPU).",
+        note_en="Larger TranslateGemma 12B variant for higher accuracy on complex texts (recommended with GPU or 16+ GB RAM; slower on CPU-only).",
     ),
     RecommendedModel(
         name="hf.co/tencent/Hy-MT3-1.8B-GGUF:Q4_K_M",

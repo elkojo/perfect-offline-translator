@@ -21,9 +21,20 @@ const VALID_LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/;
 const VALID_MODEL_RE = /^[A-Za-z0-9._:/-]{1,120}$/;
 const VALID_TONES = new Set(["neutral", "formal", "informal", "business", "technical", "legal", "creative"]);
 const MAX_TEXT_CHARS = 5000;
-const FALLBACK_PORTS = [8765, 8766, 8767, 8768, 8769];
+const FALLBACK_PORTS = [8765, 8766, 8767, 8768, 8769, 18765, 18766];
 let lastDiscoveredBase = null;
 let lastDiscoveredAt = 0;
+
+function persistDiscoveredUrl(url) {
+  try {
+    if (!normalizeLoopbackOrigin(url)) return;
+    if (HAS_BROWSER && browser.storage && browser.storage.local) {
+      browser.storage.local.set({ serverUrl: url }).catch(() => {});
+    } else if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ serverUrl: url }, () => {});
+    }
+  } catch (_) {}
+}
 
 const HAS_BROWSER = typeof browser !== "undefined" && !!browser.runtime;
 const API = HAS_BROWSER ? browser : chrome;
@@ -86,43 +97,43 @@ async function probeBootstrap(base, timeoutMs) {
 
 async function resolveActiveBaseUrl(cfg, overrideUrl) {
   const configured = getValidatedBaseUrl(overrideUrl ? { serverUrl: overrideUrl } : cfg);
-  const direct = await probeBootstrap(configured, 2500);
+  const direct = await probeBootstrap(configured, 2200);
   if (direct.ok) {
     lastDiscoveredBase = configured;
     lastDiscoveredAt = Date.now();
     return { base: configured, data: direct.data, autoDiscovered: false };
   }
 
-  // If user configured default port 8765 and another app occupies it, auto-probe 8765..8769
+  // Check recently discovered live instance first
   if (lastDiscoveredBase && lastDiscoveredBase !== configured && Date.now() - lastDiscoveredAt < 15000) {
-    const cachedProbe = await probeBootstrap(lastDiscoveredBase, 1800);
+    const cachedProbe = await probeBootstrap(lastDiscoveredBase, 1500);
     if (cachedProbe.ok) {
       return { base: lastDiscoveredBase, data: cachedProbe.data, autoDiscovered: true };
     }
   }
 
+  // Auto-negotiate across the shared deterministic port pool (8765-8769, 18765-18766)
+  // whenever the configured/stale loopback URL isn't serving Perfect Offline Translator.
   const parsed = new URL(configured);
-  const host = parsed.hostname;
-  if (!overrideUrl && (!parsed.port || parsed.port === "8765")) {
-    const probes = FALLBACK_PORTS
-      .map((p) => `${parsed.protocol}//${host}:${p}`)
-      .filter((u) => u !== configured)
-      .map((u) => probeBootstrap(u, 1500));
-    const results = await Promise.all(probes);
-    const hit = results.find((r) => r && r.ok);
-    if (hit) {
-      lastDiscoveredBase = hit.base;
-      lastDiscoveredAt = Date.now();
-      return { base: hit.base, data: hit.data, autoDiscovered: true };
-    }
+  const host = parsed.hostname === "localhost" ? "127.0.0.1" : parsed.hostname;
+  const candidates = FALLBACK_PORTS
+    .map((p) => `http://${host}:${p}`)
+    .filter((u) => u !== configured);
+  const results = await Promise.all(candidates.map((u) => probeBootstrap(u, 1500)));
+  const hit = results.find((r) => r && r.ok);
+  if (hit) {
+    lastDiscoveredBase = hit.base;
+    lastDiscoveredAt = Date.now();
+    persistDiscoveredUrl(hit.base);
+    return { base: hit.base, data: hit.data, autoDiscovered: true };
   }
 
   if (direct.foreignApp) {
     throw new Error(
-      `Another local app is using ${configured} (not Perfect Offline Translator). Update Local Server URL in the extension popup or restart Perfect Offline Translator.`
+      `Another local app is using ${configured} (not Perfect Offline Translator). Start Perfect Offline Translator — it will automatically connect on ports 8765–8769.`
     );
   }
-  throw direct.error || new Error(`Perfect Offline Translator desktop app is not running at ${configured}.`);
+  throw direct.error || new Error(`Perfect Offline Translator desktop app is not running at ${configured} (checked ports 8765–8769).`);
 }
 
 async function fetchWithTimeout(url, options, timeoutMs) {

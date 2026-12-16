@@ -74,13 +74,15 @@ notify_user() {
   fi
 }
 
-# If already running locally, simply bring up the existing instance in the browser
+# If already running locally on the shared port pool, simply bring up the existing instance
 if [ "$SMOKE_TEST" -eq 0 ] && command -v curl >/dev/null 2>&1; then
-  if curl -sf --max-time 1 "http://127.0.0.1:8765/api/health" >/dev/null 2>&1; then
-    log "Server already running on http://127.0.0.1:8765 — opening existing instance."
-    /usr/bin/open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
-    exit 0
-  fi
+  for pot_port in 8765 8766 8767 8768 8769 18765 18766; do
+    if curl -sf --max-time 1 "http://127.0.0.1:${pot_port}/api/bootstrap" 2>/dev/null | grep -q "Perfect Offline Translator"; then
+      log "Server already running on http://127.0.0.1:${pot_port} — opening existing instance."
+      /usr/bin/open "http://127.0.0.1:${pot_port}" >/dev/null 2>&1 || true
+      exit 0
+    fi
+  done
 fi
 
 find_python310() {
