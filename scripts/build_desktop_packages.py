@@ -180,6 +180,7 @@ def build_firefox_extension() -> Path:
     archive = DIST / f"perfect-offline-translator-firefox-extension-v{VERSION}.xpi"
     ext_dir = ROOT / "browser-extension"
     manifest = json.loads((ext_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest["version"] = f"{VERSION}.3"
     if isinstance(manifest.get("background"), dict):
         manifest["background"].pop("service_worker", None)
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:

@@ -202,6 +202,6 @@
   "dl_linux_appimage": "Linux AppImage (x64)",
   "copy_cmd_btn": "Kopírovat",
   "dl_win_portable": "Portable ZIP (jen rozbalit)",
-  "dl_ext_firefox": "🦊 Firefox (.xpi)",
+  "dl_ext_firefox": "🦊 Přidat do Firefoxu (AMO)",
   "dl_ext_chrome": "🌐 Přidat z Chrome Web Store"
 }
