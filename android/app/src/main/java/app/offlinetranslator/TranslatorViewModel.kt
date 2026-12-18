@@ -112,6 +112,17 @@ data class TranslatorUiState(
     val docProgressLabel: String = "",
     val docResult: AndroidDocResult? = null,
     val docError: String? = null,
+    // Offline Document / PDF Voice Reader
+    val isExtractingReaderDoc: Boolean = false,
+    val readerExtractLabel: String = "",
+    val readerDocName: String = "",
+    val readerLang: String = "sk",
+    val readerSections: List<String> = emptyList(),
+    val readerIndex: Int = 0,
+    val readerIsPlaying: Boolean = false,
+    val readerSpeed: Float = 1.0f,
+    val readerEngineLabel: String = "",
+    val readerError: String? = null,
     // Offline Neural TTS
     val isSpeaking: Boolean = false,
     val speakingTag: String? = null,
@@ -194,6 +205,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val modelLoadMutex = AppRuntime.modelLoadMutex
     private var translateJob: Job? = null
     private var docJob: Job? = null
+    private var readerJob: Job? = null
     private var downloadJob: Job? = null
     private var ttsJob: Job? = null
     private var voiceDownloadJob: Job? = null
@@ -943,6 +955,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pickDocument(uri: Uri) {
         ensureModelReadyInBackground()
+        stopReaderPlayback()
         val name = docTranslator.resolveFilename(uri)
         _ui.update {
             it.copy(
@@ -952,6 +965,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 docError = null,
                 docProgress = 0f,
                 docProgressLabel = "",
+                readerError = null,
             )
         }
     }
@@ -1051,6 +1065,213 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 onDone(true, if (isSk) "Uložené: ${result.outputFilename}" else "Saved: ${result.outputFilename}")
             } catch (t: Throwable) {
                 onDone(false, if (isSk) "Chyba ukladania: ${t.message}" else "Save error: ${t.message}")
+            }
+        }
+    }
+
+    // ---- Offline Document & PDF Audio Reader (Sherpa-ONNX TTS Audiobook Mode) ----
+
+    fun startReadDocumentAloud() {
+        val cur = _ui.value
+        val uri = cur.selectedDocUri ?: return
+        if (cur.isExtractingReaderDoc) return
+        stopSpeaking()
+        stopReaderPlayback()
+        val isSk = AppStringsCatalog.resolve(cur.uiLang).code == "sk"
+        _ui.update {
+            it.copy(
+                isExtractingReaderDoc = true,
+                readerExtractLabel = if (isSk) "Načítavam text z ${cur.selectedDocName}..." else "Extracting text from ${cur.selectedDocName}...",
+                readerError = null,
+            )
+        }
+        readerJob = viewModelScope.launch {
+            try {
+                val extracted = docTranslator.extractTextFromUri(
+                    uri = uri,
+                    langHint = cur.sourceLang,
+                    onProgress = { _, _, label ->
+                        _ui.update { it.copy(readerExtractLabel = label) }
+                    },
+                )
+                _ui.update {
+                    it.copy(
+                        isExtractingReaderDoc = false,
+                        readerExtractLabel = "",
+                        readerDocName = extracted.filename,
+                        readerLang = extracted.detectedLang,
+                        readerSections = extracted.sections,
+                        readerIndex = 0,
+                        readerError = null,
+                    )
+                }
+                playReaderFrom(0)
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        isExtractingReaderDoc = false,
+                        readerExtractLabel = "",
+                        readerError = if (cancelled) null else (t.message ?: "Failed to extract document text."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun startReadTranslatedDocument() {
+        val res = _ui.value.docResult ?: return
+        stopSpeaking()
+        stopReaderPlayback()
+        viewModelScope.launch {
+            val fullText = try {
+                if (res.outputFilename.endsWith(".txt", true) || res.outputFilename.endsWith(".md", true)) {
+                    res.outputFile.readText(Charsets.UTF_8)
+                } else {
+                    res.previewText
+                }
+            } catch (_: Throwable) {
+                res.previewText
+            }
+            val sections = DocumentTranslator.splitForSpeech(fullText)
+            if (sections.isEmpty()) {
+                _ui.update { it.copy(readerError = "No readable text found.") }
+                return@launch
+            }
+            _ui.update {
+                it.copy(
+                    readerDocName = res.outputFilename,
+                    readerLang = res.targetLang,
+                    readerSections = sections,
+                    readerIndex = 0,
+                    readerError = null,
+                )
+            }
+            playReaderFrom(0)
+        }
+    }
+
+    fun toggleReaderPlayPause() {
+        val cur = _ui.value
+        if (cur.readerSections.isEmpty()) return
+        if (cur.readerIsPlaying) {
+            stopReaderPlayback()
+        } else {
+            val startIdx = if (cur.readerIndex >= cur.readerSections.size) 0 else cur.readerIndex
+            playReaderFrom(startIdx)
+        }
+    }
+
+    fun readerNext() {
+        val cur = _ui.value
+        if (cur.readerSections.isEmpty()) return
+        val next = (cur.readerIndex + 1).coerceAtMost(cur.readerSections.lastIndex)
+        stopReaderPlayback()
+        _ui.update { it.copy(readerIndex = next) }
+        playReaderFrom(next)
+    }
+
+    fun readerPrev() {
+        val cur = _ui.value
+        if (cur.readerSections.isEmpty()) return
+        val prev = (cur.readerIndex - 1).coerceAtLeast(0)
+        stopReaderPlayback()
+        _ui.update { it.copy(readerIndex = prev) }
+        playReaderFrom(prev)
+    }
+
+    fun readerJumpTo(index: Int) {
+        val cur = _ui.value
+        if (cur.readerSections.isEmpty()) return
+        val target = index.coerceIn(0, cur.readerSections.lastIndex)
+        stopReaderPlayback()
+        _ui.update { it.copy(readerIndex = target) }
+        playReaderFrom(target)
+    }
+
+    fun setReaderLang(langCode: String) {
+        val wasPlaying = _ui.value.readerIsPlaying
+        val idx = _ui.value.readerIndex
+        stopReaderPlayback()
+        _ui.update { it.copy(readerLang = langCode) }
+        if (wasPlaying && _ui.value.readerSections.isNotEmpty()) {
+            playReaderFrom(idx)
+        }
+    }
+
+    fun setReaderSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.6f, 2.0f)
+        val wasPlaying = _ui.value.readerIsPlaying
+        val idx = _ui.value.readerIndex
+        stopReaderPlayback()
+        _ui.update { it.copy(readerSpeed = clamped) }
+        if (wasPlaying && _ui.value.readerSections.isNotEmpty()) {
+            playReaderFrom(idx)
+        }
+    }
+
+    fun stopReaderPlayback() {
+        readerJob?.cancel()
+        readerJob = null
+        ttsEngine.stop()
+        _ui.update { it.copy(readerIsPlaying = false, isExtractingReaderDoc = false, readerExtractLabel = "") }
+    }
+
+    fun closeDocumentReader() {
+        stopReaderPlayback()
+        _ui.update {
+            it.copy(
+                readerDocName = "",
+                readerSections = emptyList(),
+                readerIndex = 0,
+                readerEngineLabel = "",
+                readerError = null,
+            )
+        }
+    }
+
+    private fun playReaderFrom(startIndex: Int) {
+        val snap = _ui.value
+        val sections = snap.readerSections
+        if (sections.isEmpty()) return
+        val clampedStart = startIndex.coerceIn(0, sections.lastIndex)
+        ttsJob?.cancel()
+        readerJob?.cancel()
+        ttsEngine.stop()
+        _ui.update {
+            it.copy(
+                isSpeaking = false,
+                speakingTag = null,
+                readerIsPlaying = true,
+                readerIndex = clampedStart,
+                readerError = null,
+            )
+        }
+        readerJob = viewModelScope.launch {
+            try {
+                for (idx in clampedStart until sections.size) {
+                    val cur = _ui.value
+                    _ui.update { it.copy(readerIndex = idx) }
+                    val outcome = ttsEngine.speak(
+                        text = sections[idx],
+                        langCode = cur.readerLang,
+                        speed = cur.readerSpeed,
+                        preferredVoiceByLang = cur.preferredTtsVoices,
+                        onEngineResolved = { info ->
+                            _ui.update { it.copy(readerEngineLabel = info.engineLabel) }
+                        },
+                    )
+                    _ui.update { it.copy(readerEngineLabel = outcome.engineLabel) }
+                }
+                _ui.update { it.copy(readerIsPlaying = false) }
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                _ui.update {
+                    it.copy(
+                        readerIsPlaying = false,
+                        readerError = if (cancelled) null else (t.message ?: "TTS playback failed."),
+                    )
+                }
             }
         }
     }
@@ -1304,8 +1525,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     fun stopSpeaking() {
         ttsJob?.cancel()
         ttsJob = null
+        readerJob?.cancel()
+        readerJob = null
         ttsEngine.stop()
-        _ui.update { it.copy(isSpeaking = false, speakingTag = null) }
+        _ui.update { it.copy(isSpeaking = false, speakingTag = null, readerIsPlaying = false) }
     }
 
     fun downloadVoicePack(

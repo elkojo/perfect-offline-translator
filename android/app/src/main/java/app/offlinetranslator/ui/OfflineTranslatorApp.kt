@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
@@ -47,9 +50,13 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stop
@@ -86,6 +93,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -1230,9 +1238,13 @@ private fun DocumentsTab(
                     style = MaterialTheme.typography.labelSmall,
                     color = extras.statusGreen,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedButton(
-                        enabled = !state.isTranslatingDoc,
+                        enabled = !state.isTranslatingDoc && !state.isExtractingReaderDoc,
                         onClick = {
                             openDocPicker.launch(
                                 arrayOf(
@@ -1252,25 +1264,57 @@ private fun DocumentsTab(
                         Text(s.docUploadBtn)
                     }
 
-                    if (state.isTranslatingDoc) {
-                        Button(
-                            onClick = vm::cancelDocumentTranslation,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    if (state.selectedDocUri != null || state.isTranslatingDoc) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(s.stopBtn)
-                        }
-                    } else if (state.selectedDocUri != null) {
-                        Button(
-                            onClick = vm::startDocumentTranslation,
-                            enabled = state.activeModelPath != null || state.installedModels.isNotEmpty() || state.engineMode == EngineMode.PRIVATE_LAN_PC,
-                        ) {
-                            Text(s.docTranslateBtn)
+                            if (state.selectedDocUri != null) {
+                                FilledTonalButton(
+                                    onClick = vm::startReadDocumentAloud,
+                                    enabled = !state.isExtractingReaderDoc,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.VolumeUp,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(s.docReadAloudBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+
+                            if (state.isTranslatingDoc) {
+                                Button(
+                                    onClick = vm::cancelDocumentTranslation,
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(s.stopBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            } else if (state.selectedDocUri != null) {
+                                Button(
+                                    onClick = vm::startDocumentTranslation,
+                                    enabled = state.activeModelPath != null || state.installedModels.isNotEmpty() || state.engineMode == EngineMode.PRIVATE_LAN_PC,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                ) {
+                                    Text(s.docTranslateBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+
+        if (state.isExtractingReaderDoc || state.readerSections.isNotEmpty() || state.readerError != null) {
+            DocumentAudioReaderCard(state = state, s = s, vm = vm)
         }
 
         if (state.isTranslatingDoc || state.docProgressLabel.isNotBlank()) {
@@ -1288,12 +1332,11 @@ private fun DocumentsTab(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Text(s.docDoneTitle, fontWeight = FontWeight.Bold)
                             Text(
                                 "${res.outputFilename} • ${res.unitsTranslated} ${s.docUnits} (${res.sourceLang.uppercase()} → ${res.targetLang.uppercase()})",
@@ -1301,7 +1344,19 @@ private fun DocumentsTab(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FilledTonalButton(
+                                onClick = vm::startReadTranslatedDocument,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(s.speakBtn)
+                            }
                             OutlinedButton(
                                 onClick = {
                                     val fullText = try {
@@ -1355,6 +1410,265 @@ private fun DocumentsTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(10.dp),
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DocumentAudioReaderCard(
+    state: TranslatorUiState,
+    s: UiStrings,
+    vm: TranslatorViewModel,
+) {
+    val extras = LocalAppThemeExtras.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.readerIndex, state.readerSections.size) {
+        if (state.readerSections.isNotEmpty() && state.readerIndex in state.readerSections.indices) {
+            listState.animateScrollToItem(state.readerIndex)
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(extras.cardRadiusDp.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (state.readerIsPlaying) 1.5.dp else 1.dp,
+            color = if (state.readerIsPlaying) MaterialTheme.colorScheme.primary else extras.cardBorder,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Column {
+                        Text(
+                            s.docReaderTitle,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val subtitleParts = buildList {
+                            if (state.readerDocName.isNotBlank()) add(state.readerDocName)
+                            if (state.readerEngineLabel.isNotBlank()) add(state.readerEngineLabel)
+                        }
+                        if (subtitleParts.isNotEmpty()) {
+                            Text(
+                                subtitleParts.joinToString(" • "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = vm::closeDocumentReader) {
+                    Icon(Icons.Default.Close, contentDescription = s.closeBtn)
+                }
+            }
+
+            if (state.isExtractingReaderDoc) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (state.readerExtractLabel.isNotBlank()) {
+                    Text(
+                        state.readerExtractLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            state.readerError?.let { err ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        err,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+            }
+
+            if (state.readerSections.isNotEmpty()) {
+                // Voice language selector + Speed chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "${s.docReaderVoiceLabel}:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LanguageDropdown(
+                        selectedCode = state.readerLang,
+                        includeAuto = false,
+                        detectedCode = null,
+                        s = s,
+                        onSelected = vm::setReaderLang,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "${s.docReaderSpeedLabel}:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    listOf(0.8f to "0.8×", 1.0f to "1.0×", 1.25f to "1.25×", 1.5f to "1.5×").forEach { (spd, label) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(state.readerSpeed - spd) < 0.05f,
+                            onClick = { vm.setReaderSpeed(spd) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+
+                // Progress bar + section counter
+                val total = state.readerSections.size
+                val currentDisplay = (state.readerIndex + 1).coerceIn(1, total)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            s.docReaderParagraphsHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "$currentDisplay / $total",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (currentDisplay.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                // Transport controls: Prev / Play-Pause / Next / Stop
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = vm::readerPrev,
+                        enabled = state.readerIndex > 0,
+                    ) {
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous")
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Button(
+                        onClick = vm::toggleReaderPlayPause,
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Icon(
+                            if (state.readerIsPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.readerIsPlaying) s.docReaderPauseBtn else s.docReaderPlayBtn)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(
+                        onClick = vm::readerNext,
+                        enabled = state.readerIndex < state.readerSections.lastIndex,
+                    ) {
+                        Icon(Icons.Default.SkipNext, contentDescription = "Next")
+                    }
+                    IconButton(
+                        onClick = vm::stopReaderPlayback,
+                        enabled = state.readerIsPlaying,
+                    ) {
+                        Icon(Icons.Default.Stop, contentDescription = s.stopAudioBtn)
+                    }
+                }
+
+                // Scrollable paragraph list (click any paragraph to jump)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth().height(220.dp),
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize().padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        itemsIndexed(state.readerSections) { idx, paragraph ->
+                            val isActive = idx == state.readerIndex
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = if (isActive) {
+                                    BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                } else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.readerJumpTo(idx) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        "${idx + 1}.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isActive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                    Text(
+                                        paragraph,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isActive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

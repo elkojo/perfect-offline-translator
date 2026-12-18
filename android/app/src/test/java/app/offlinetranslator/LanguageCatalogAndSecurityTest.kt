@@ -243,4 +243,26 @@ class LanguageCatalogAndSecurityTest {
         assertTrue(!stripped.contains("<think>"))
         assertTrue(stripped.contains("Break a leg"))
     }
+
+    @Test
+    fun documentReaderSplitsHyphenatedPdfAndStripsPageMarkers() {
+        val raw = """
+            ## Page 1
+            ---
+            Tento doku-
+            ment obsahuje slovens${'\u00AD'}ký text na čítanie.
+
+            <!-- Page 2 -->
+            # Druhá kapitola
+            Prvá veta je krátka. Druhá veta má zmysel. Tretia veta uzatvára dlhší odsek.
+        """.trimIndent()
+        val sections = app.offlinetranslator.engine.DocumentTranslator.splitForSpeech(raw, maxChars = 75)
+        assertTrue(sections.size >= 2)
+        assertTrue(sections[0].contains("dokument obsahuje slovenský text na čítanie."))
+        for (sec in sections) {
+            assertTrue("Page marker leaked: $sec", !sec.contains("Page 1") && !sec.contains("Page 2"))
+            assertTrue("Markdown heading leaked: $sec", !sec.startsWith("#"))
+            assertTrue("Section too long (${sec.length}): $sec", sec.length <= 75)
+        }
+    }
 }

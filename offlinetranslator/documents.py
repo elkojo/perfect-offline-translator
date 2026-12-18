@@ -712,3 +712,184 @@ def _translate_subtitles(
         preview_truncated=preview_truncated,
         total_chars=total_chars,
     )
+
+
+@dataclass
+class ExtractedDocument:
+    filename: str
+    detected_lang: str
+    sections: list[str]
+    total_chars: int
+    pages_count: int = 0
+
+
+_HYPHEN_WRAP_RE = re.compile(r"([A-Za-zÀ-ž])-\s*\n\s*([a-zà-ž])")
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
+_MD_PAGE_DIVIDER_RE = re.compile(
+    r"^\s*(?:<!--\s*Page\s+\d+\s*-->|#{1,6}\s*Page\s+\d+|---+)\s*$",
+    re.IGNORECASE,
+)
+
+
+def split_text_for_reading(text: str, max_chars: int = 420) -> list[str]:
+    """Clean extracted PDF/document text and split into smooth speech-sized sections."""
+    if not text:
+        return []
+    cleaned = text.replace("\r\n", "\n").replace("\r", "\n").replace("\u00ad", "")
+    # Rejoin words hyphenated across PDF line breaks (e.g., "doku-\nment" -> "dokument")
+    cleaned = _HYPHEN_WRAP_RE.sub(r"\1\2", cleaned)
+
+    raw_paragraphs = re.split(r"\n{2,}", cleaned)
+    sections: list[str] = []
+
+    for raw_para in raw_paragraphs:
+        lines = [
+            re.sub(r"^\s*#{1,6}\s+", "", ln).strip()
+            for ln in raw_para.split("\n")
+            if ln.strip() and not _MD_PAGE_DIVIDER_RE.match(ln)
+        ]
+        if not lines:
+            continue
+        para = re.sub(r"\s+", " ", " ".join(lines)).strip()
+        if not para:
+            continue
+        if len(para) <= max_chars:
+            sections.append(para)
+            continue
+
+        sentences = _SENTENCE_SPLIT_RE.split(para)
+        buf = ""
+        for sent in sentences:
+            sent = sent.strip()
+            if not sent:
+                continue
+            if len(sent) > max_chars:
+                if buf:
+                    sections.append(buf)
+                    buf = ""
+                # Hard-wrap extra-long sentence on word boundaries
+                words = sent.split(" ")
+                cur = ""
+                for w in words:
+                    cand = f"{cur} {w}".strip() if cur else w
+                    if len(cand) > max_chars and cur:
+                        sections.append(cur)
+                        cur = w
+                    else:
+                        cur = cand
+                if cur:
+                    sections.append(cur)
+                continue
+
+            cand = f"{buf} {sent}".strip() if buf else sent
+            if len(cand) > max_chars and buf:
+                sections.append(buf)
+                buf = sent
+            else:
+                buf = cand
+        if buf:
+            sections.append(buf)
+
+    return sections
+
+
+def extract_document_text(
+    *,
+    filename: str,
+    content: bytes,
+    lang_hint: str = "auto",
+) -> ExtractedDocument:
+    """Extract clean readable text sections from PDF/DOCX/ODT/TXT/MD/SRT/Image 100% offline (no LLM)."""
+    if len(content) > MAX_DOCUMENT_BYTES:
+        raise ValueError("Document exceeds maximum allowed size (150 MB).")
+    safe_name = Path(filename).name or "document.txt"
+    ext = Path(safe_name).suffix.lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        raise ValueError(
+            f"Unsupported document format {ext!r}. Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
+
+    pages_count = 0
+    extracted_blocks: list[str] = []
+
+    if ext in {".txt", ".md", ".markdown"}:
+        extracted_blocks.append(content.decode("utf-8", errors="replace"))
+    elif ext in {".srt", ".vtt"}:
+        raw_text = content.decode("utf-8", errors="replace").replace("\r\n", "\n")
+        for block in re.split(r"\n{2,}", raw_text):
+            body_lines = [
+                ln.strip()
+                for ln in block.split("\n")
+                if ln.strip()
+                and not ln.strip().isdigit()
+                and not _SRT_TIMESTAMP_RE.match(ln.strip())
+                and not ln.strip().upper().startswith("WEBVTT")
+            ]
+            if body_lines:
+                extracted_blocks.append(" ".join(body_lines))
+    elif ext == ".docx":
+        _validate_zip_archive(content)
+        doc = Document(io.BytesIO(content))
+        for p in doc.paragraphs:
+            if p.text.strip():
+                extracted_blocks.append(p.text.strip())
+        for table in doc.tables:
+            for row in table.rows:
+                row_txt = " — ".join(cell.text.strip() for cell in row.cells if cell.text.strip())
+                if row_txt:
+                    extracted_blocks.append(row_txt)
+    elif ext == ".odt":
+        _validate_zip_archive(content)
+        with zipfile.ZipFile(io.BytesIO(content), "r") as zin:
+            if "content.xml" not in zin.namelist():
+                raise ValueError("Invalid .odt file: missing content.xml")
+            raw_xml = zin.read("content.xml")
+            _assert_safe_xml_bytes(raw_xml)
+            root = ET.fromstring(raw_xml)
+        for el in root.iter():
+            tag = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+            if tag in {"p", "h"}:
+                txt = "".join(el.itertext()).strip()
+                if txt:
+                    extracted_blocks.append(txt)
+    elif ext == ".pdf":
+        reader = PdfReader(io.BytesIO(content))
+        pages_count = len(reader.pages)
+        ocr_err: str | None = None
+        for i, page in enumerate(reader.pages, start=1):
+            txt = (page.extract_text() or "").strip()
+            if len(txt) < 25:
+                try:
+                    ocr_txt = ocr_pdf_page(content, i, page, lang_hint=lang_hint)
+                    if len(ocr_txt) > len(txt):
+                        txt = ocr_txt
+                except RuntimeError as exc:
+                    ocr_err = str(exc)
+            if txt:
+                extracted_blocks.append(txt)
+        if not extracted_blocks and ocr_err:
+            raise ValueError(ocr_err)
+    elif ext in IMAGE_EXTENSIONS:
+        ocr_txt = ocr_image_bytes(content, lang_hint=lang_hint).strip()
+        if ocr_txt:
+            extracted_blocks.append(ocr_txt)
+
+    full_text = "\n\n".join(extracted_blocks).strip()
+    sections = split_text_for_reading(full_text)
+    if not sections:
+        raise ValueError("Document contains no readable text.")
+
+    sample = "\n".join(sections[:6])
+    detected = (
+        detect_language(sample).code
+        if not lang_hint or lang_hint == "auto"
+        else get_language(lang_hint).code
+    )
+    total_chars = sum(len(s) for s in sections)
+    return ExtractedDocument(
+        filename=safe_name,
+        detected_lang=detected,
+        sections=sections,
+        total_chars=total_chars,
+        pages_count=pages_count,
+    )

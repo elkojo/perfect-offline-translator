@@ -37,6 +37,14 @@ data class AndroidDocResult(
     val totalChars: Int = previewText.length,
 )
 
+data class AndroidExtractedDoc(
+    val filename: String,
+    val detectedLang: String,
+    val sections: List<String>,
+    val totalChars: Int,
+    val pagesCount: Int = 0,
+)
+
 /**
  * Pure-Android offline document translator supporting .docx, .odt, .txt, and .md
  * using standard Android ZIP + DOM XML APIs (zero extra binary bloat).
@@ -55,6 +63,66 @@ class DocumentTranslator(
         private const val MAX_ZIP_ENTRY_BYTES = 80L * 1024 * 1024 // 80 MB per XML/entry
         private const val MAX_ZIP_TOTAL_BYTES = 250L * 1024 * 1024 // 250 MB total uncompressed
         private const val MAX_PREVIEW_CHARS = 250_000
+
+        private val HYPHEN_WRAP_RE = Regex("([A-Za-z\\u00C0-\\u017F])-\\s*\\n\\s*([a-z\\u00E0-\\u017F])")
+        private val SENTENCE_SPLIT_RE = Regex("(?<=[.!?\\u2026])\\s+")
+        private val PAGE_MARKER_RE = Regex("^\\s*(?:<!--\\s*Page\\s+\\d+\\s*-->|#{1,6}\\s*Page\\s+\\d+|---+)\\s*$", RegexOption.IGNORE_CASE)
+        private val SRT_TS_RE = Regex("^\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s*-->\\s*\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}")
+
+        /** Clean extracted PDF/Markdown text and split into natural speech-sized paragraphs. */
+        fun splitForSpeech(rawText: String, maxChars: Int = 420): List<String> {
+            if (rawText.isBlank()) return emptyList()
+            val cleaned = rawText
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+                .replace("\u00AD", "")
+                .replace(HYPHEN_WRAP_RE, "$1$2")
+
+            val out = mutableListOf<String>()
+            for (rawPara in cleaned.split(Regex("\n{2,}"))) {
+                val lines = rawPara.split("\n")
+                    .filter { it.isNotBlank() && !PAGE_MARKER_RE.matches(it) }
+                    .map { it.replace(Regex("^\\s*#{1,6}\\s+"), "").trim() }
+                    .filter { it.isNotEmpty() }
+                if (lines.isEmpty()) continue
+                val para = lines.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+                if (para.isEmpty()) continue
+                if (para.length <= maxChars) {
+                    out += para
+                    continue
+                }
+                var buf = StringBuilder()
+                for (sent in para.split(SENTENCE_SPLIT_RE).map { it.trim() }.filter { it.isNotEmpty() }) {
+                    if (sent.length > maxChars) {
+                        if (buf.isNotEmpty()) {
+                            out += buf.toString()
+                            buf = StringBuilder()
+                        }
+                        var cur = StringBuilder()
+                        for (w in sent.split(" ")) {
+                            if (cur.isNotEmpty() && cur.length + 1 + w.length > maxChars) {
+                                out += cur.toString()
+                                cur = StringBuilder(w)
+                            } else {
+                                if (cur.isNotEmpty()) cur.append(' ')
+                                cur.append(w)
+                            }
+                        }
+                        if (cur.isNotEmpty()) out += cur.toString()
+                        continue
+                    }
+                    if (buf.isNotEmpty() && buf.length + 1 + sent.length > maxChars) {
+                        out += buf.toString()
+                        buf = StringBuilder(sent)
+                    } else {
+                        if (buf.isNotEmpty()) buf.append(' ')
+                        buf.append(sent)
+                    }
+                }
+                if (buf.isNotEmpty()) out += buf.toString()
+            }
+            return out
+        }
     }
 
     private fun sanitizeFilename(raw: String): String {
@@ -608,5 +676,116 @@ class DocumentTranslator(
         }
         tf.transform(DOMSource(doc), StreamResult(baos))
         return baos.toByteArray()
+    }
+
+    /**
+     * Extract clean readable sections from a PDF (with offline OCR fallback), DOCX, ODT, TXT, MD,
+     * SRT/VTT, or image for 100% offline text-to-speech audiobook playback (no LLM needed).
+     */
+    suspend fun extractTextFromUri(
+        uri: Uri,
+        langHint: String = "auto",
+        onProgress: (done: Int, total: Int, label: String) -> Unit = { _, _, _ -> },
+    ): AndroidExtractedDoc = withContext(Dispatchers.IO) {
+        val filename = resolveFilename(uri)
+        val dot = filename.lastIndexOf('.')
+        val ext = if (dot > 0) filename.substring(dot).lowercase() else ""
+        val blocks = mutableListOf<String>()
+        var pagesCount = 0
+
+        when (ext) {
+            ".pdf" -> {
+                PDFBoxResourceLoader.init(context.applicationContext)
+                val tmpFile = copyStreamToTempFile(uri, filename)
+                try {
+                    PDDocument.load(tmpFile).use { doc ->
+                        pagesCount = doc.numberOfPages
+                        if (pagesCount <= 0) error("PDF contains no readable pages.")
+                        val stripper = PDFTextStripper()
+                        for (page in 1..pagesCount) {
+                            if (!coroutineContext.isActive) error("Extraction cancelled.")
+                            onProgress(page - 1, pagesCount, "PDF $page/$pagesCount")
+                            stripper.startPage = page
+                            stripper.endPage = page
+                            var rawPage = stripper.getText(doc).trim()
+                            if (rawPage.length < 25) {
+                                onProgress(page - 1, pagesCount, "OCR PDF $page/$pagesCount...")
+                                val ocrText = ocrEngine.ocrPdfPage(tmpFile, page - 1, langHint)
+                                if (ocrText.length > rawPage.length) rawPage = ocrText
+                            }
+                            if (rawPage.isNotBlank()) blocks += rawPage
+                        }
+                    }
+                } finally {
+                    tmpFile.delete()
+                }
+            }
+            ".png", ".jpg", ".jpeg", ".webp", ".bmp" -> {
+                onProgress(0, 1, "OCR...")
+                val ocrText = ocrEngine.ocrImageUri(uri, langHint).trim()
+                if (ocrText.isNotBlank()) blocks += ocrText
+            }
+            ".docx" -> {
+                onProgress(0, 1, "Reading DOCX...")
+                val entries = readZipEntries(readStreamBounded(uri, filename))
+                val docXml = entries["word/document.xml"] ?: error("Invalid .docx: missing word/document.xml")
+                val xmlDoc = parseXml(docXml)
+                val pNodes = xmlDoc.getElementsByTagNameNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main", "p")
+                for (i in 0 until pNodes.length) {
+                    val txt = (pNodes.item(i)?.textContent ?: "").trim()
+                    if (txt.isNotEmpty()) blocks += txt
+                }
+            }
+            ".odt" -> {
+                onProgress(0, 1, "Reading ODT...")
+                val entries = readZipEntries(readStreamBounded(uri, filename))
+                val contentXml = entries["content.xml"] ?: error("Invalid .odt: missing content.xml")
+                val xmlDoc = parseXml(contentXml)
+                val textNs = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+                val all = xmlDoc.getElementsByTagName("*")
+                for (i in 0 until all.length) {
+                    val node = all.item(i) as? Element ?: continue
+                    if (node.namespaceURI == textNs && (node.localName == "p" || node.localName == "h")) {
+                        val txt = node.textContent.trim()
+                        if (txt.isNotEmpty()) blocks += txt
+                    }
+                }
+            }
+            ".srt", ".vtt" -> {
+                val raw = readStreamBounded(uri, filename).toString(Charsets.UTF_8).replace("\r\n", "\n")
+                for (blk in raw.split(Regex("\n{2,}"))) {
+                    val lines = blk.split("\n")
+                        .map { it.trim() }
+                        .filter {
+                            it.isNotEmpty() &&
+                                it.toIntOrNull() == null &&
+                                !SRT_TS_RE.containsMatchIn(it) &&
+                                !it.uppercase().startsWith("WEBVTT")
+                        }
+                    if (lines.isNotEmpty()) blocks += lines.joinToString(" ")
+                }
+            }
+            ".txt", ".md", ".markdown", "" -> {
+                blocks += readStreamBounded(uri, filename).toString(Charsets.UTF_8)
+            }
+            else -> error("Unsupported format: $ext")
+        }
+
+        val sections = splitForSpeech(blocks.joinToString("\n\n"))
+        if (sections.isEmpty()) error("No readable text found in $filename.")
+        val sample = sections.take(6).joinToString("\n")
+        val detected = if (langHint == "auto" || langHint.isBlank()) {
+            LanguageDetector.detect(sample).code
+        } else {
+            langHint
+        }
+        onProgress(1, 1, "Ready")
+        AndroidExtractedDoc(
+            filename = filename,
+            detectedLang = detected,
+            sections = sections,
+            totalChars = sections.sumOf { it.length },
+            pagesCount = pagesCount,
+        )
     }
 }

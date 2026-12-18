@@ -265,7 +265,10 @@
               <strong id="doc-filename"></strong>
               <span class="muted small" id="doc-filesize"></span>
             </div>
-            <button id="start-doc-btn" class="btn btn-primary" type="button" data-i18n="translate_doc_btn">Translate document</button>
+            <div class="row-actions">
+              <button id="read-doc-btn" class="btn btn-secondary" type="button" data-i18n="read_doc_btn">🔊 Read aloud</button>
+              <button id="start-doc-btn" class="btn btn-primary" type="button" data-i18n="translate_doc_btn">Translate document</button>
+            </div>
           </div>
 
           <div id="doc-progress-wrap" class="doc-progress hidden">
@@ -276,6 +279,44 @@
             <div class="progress-track"><div id="doc-progress-bar" class="progress-fill"></div></div>
           </div>
 
+          <!-- Offline Document & PDF Audio Reader (TTS) -->
+          <div id="doc-reader-wrap" class="doc-reader hidden">
+            <div class="doc-reader-header">
+              <div>
+                <h3 data-i18n="reader_title">🔊 Offline Document Voice Reader</h3>
+                <span class="muted small" id="reader-meta"></span>
+              </div>
+              <div class="row-actions">
+                <select id="reader-lang" class="select-compact" title="Voice language"></select>
+                <select id="reader-speed" class="select-compact" title="Playback speed">
+                  <option value="0.8">0.8×</option>
+                  <option value="1.0" selected>1.0×</option>
+                  <option value="1.25">1.25×</option>
+                  <option value="1.5">1.5×</option>
+                </select>
+                <button id="reader-close-btn" class="btn btn-ghost btn-sm" type="button" title="Close">✕</button>
+              </div>
+            </div>
+
+            <div class="progress-top">
+              <span id="reader-progress-text" class="small">0 / 0</span>
+              <span id="reader-engine-badge" class="muted small"></span>
+            </div>
+            <div class="progress-track" style="margin-bottom:0.85rem;">
+              <div id="reader-progress-bar" class="progress-fill"></div>
+            </div>
+
+            <div class="reader-controls">
+              <button id="reader-prev-btn" class="btn btn-secondary btn-sm" type="button">⏮</button>
+              <button id="reader-play-btn" class="btn btn-primary btn-sm" type="button">▶ Play</button>
+              <button id="reader-next-btn" class="btn btn-secondary btn-sm" type="button">⏭</button>
+              <button id="reader-stop-btn" class="btn btn-ghost btn-sm" type="button">⏹ Stop</button>
+              <button id="reader-export-btn" class="btn btn-secondary btn-sm" type="button" style="margin-left:auto;" data-i18n="reader_export_wav">💾 Save .wav</button>
+            </div>
+
+            <div id="reader-sections-list" class="reader-sections"></div>
+          </div>
+
           <div id="doc-result-wrap" class="doc-result hidden">
             <div class="doc-result-header">
               <div>
@@ -283,6 +324,7 @@
                 <span class="muted small" id="doc-result-meta"></span>
               </div>
               <div class="row-actions">
+                <button id="doc-listen-result-btn" class="btn btn-secondary" type="button" data-i18n="read_doc_btn">🔊 Read aloud</button>
                 <button id="doc-copy-btn" class="btn btn-secondary" type="button" data-i18n="copy">Copy</button>
                 <a id="doc-download-link" class="btn btn-primary" href="#" download data-i18n="download_doc">Download translated file</a>
               </div>

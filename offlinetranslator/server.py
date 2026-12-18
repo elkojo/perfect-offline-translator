@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import threading
 import uuid
+import wave
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,7 +27,13 @@ from .config import (
     TONES,
     get_language,
 )
-from .documents import SUPPORTED_EXTENSIONS, DocumentTranslationResult, translate_document
+from .documents import (
+    SUPPORTED_EXTENSIONS,
+    DocumentTranslationResult,
+    extract_document_text,
+    split_text_for_reading,
+    translate_document,
+)
 from .engine import TranslationEngine, TranslationRequest
 from .lang_detect import detect_language
 from .ocr import ocr_status
@@ -431,6 +439,62 @@ def create_app(
             },
         )
 
+    @app.route("/api/documents/extract", methods=["POST"])
+    def extract_document_for_reader() -> Response:
+        if "file" not in request.files:
+            return jsonify({"error": "Missing file upload."}), 400
+        f = request.files["file"]
+        filename = f.filename or "document.pdf"
+        content = f.read()
+        if not content:
+            return jsonify({"error": "Uploaded file is empty."}), 400
+        lang_hint = (request.form.get("lang") or request.form.get("lang_hint") or "auto").strip()
+        try:
+            extracted = extract_document_text(filename=filename, content=content, lang_hint=lang_hint)
+            return jsonify(
+                {
+                    "filename": extracted.filename,
+                    "detected_lang": extracted.detected_lang,
+                    "sections": extracted.sections,
+                    "total_chars": extracted.total_chars,
+                    "pages_count": extracted.pages_count,
+                }
+            )
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"error": f"Document extraction failed: {exc}"}), 500
+
+    @app.route("/api/documents/jobs/<job_id>/sections", methods=["GET"])
+    def document_job_sections(job_id: str) -> Response:
+        with doc_jobs_lock:
+            job = doc_jobs.get(job_id)
+        if not job or not job.result:
+            return jsonify({"error": "Translated document not ready"}), 404
+        res = job.result
+        try:
+            ext = re.sub(r"^.*(\.[^.]+)$", r"\1", res.output_filename).lower() if "." in res.output_filename else ".txt"
+            if ext in {".docx", ".odt"}:
+                extracted = extract_document_text(
+                    filename=res.output_filename,
+                    content=res.output_bytes,
+                    lang_hint=res.target_lang,
+                )
+                sections = extracted.sections
+            else:
+                text = res.output_bytes.decode("utf-8", errors="replace")
+                sections = split_text_for_reading(text)
+        except Exception:
+            sections = split_text_for_reading(res.preview_text or "")
+        return jsonify(
+            {
+                "filename": res.output_filename,
+                "detected_lang": res.target_lang,
+                "sections": sections,
+                "total_chars": sum(len(s) for s in sections),
+            }
+        )
+
     # ---- Glossary ----
 
     @app.route("/api/glossary", methods=["GET"])
@@ -559,6 +623,77 @@ def create_app(
             return jsonify({"error": str(exc)}), 400
         except Exception as exc:
             return jsonify({"error": f"TTS error: {exc}"}), 500
+
+    @app.route("/api/tts/export", methods=["POST"])
+    def tts_export_wav() -> Response:
+        body = request.get_json(silent=True) or {}
+        raw_sections = body.get("sections")
+        if isinstance(raw_sections, list):
+            sections = [str(s).strip() for s in raw_sections if str(s).strip()]
+        else:
+            sections = split_text_for_reading(str(body.get("text") or ""))
+        if not sections:
+            return jsonify({"error": "No text sections to synthesize."}), 400
+        lang_code = (body.get("lang") or "sk").strip()
+        try:
+            speed = max(0.5, min(2.0, float(body.get("speed", 1.0))))
+        except (TypeError, ValueError):
+            speed = 1.0
+        raw_name = str(body.get("filename") or "document").rsplit(".", 1)[0]
+        safe_stem = re.sub(r"[^A-Za-z0-9._\-]", "_", raw_name).strip("._") or "document"
+
+        # Safety cap (~30 minutes of speech per single WAV export)
+        max_export_chars = 40_000
+        bounded: list[str] = []
+        acc_chars = 0
+        for sec in sections:
+            if acc_chars + len(sec) > max_export_chars and bounded:
+                break
+            bounded.append(sec[:4000])
+            acc_chars += len(sec)
+
+        try:
+            pcm_parts: list[bytes] = []
+            sample_rate = 22050
+            sampwidth = 2
+            nchannels = 1
+            engine_label = ""
+            for sec in bounded:
+                wav_chunk, engine_label = tts_mgr.synthesize_wav(sec, lang_code, speed=speed)
+                with wave.open(io.BytesIO(wav_chunk), "rb") as w_in:
+                    if not pcm_parts:
+                        sample_rate = w_in.getframerate()
+                        sampwidth = w_in.getsampwidth()
+                        nchannels = w_in.getnchannels()
+                    frames = w_in.readframes(w_in.getnframes())
+                    if frames:
+                        pcm_parts.append(frames)
+                        # Add a short 220 ms natural pause between paragraphs
+                        pause_frames = int(sample_rate * 0.22)
+                        pcm_parts.append(b"\x00" * (pause_frames * sampwidth * nchannels))
+            if not pcm_parts:
+                return jsonify({"error": "TTS produced empty audio."}), 500
+            out_buf = io.BytesIO()
+            with wave.open(out_buf, "wb") as w_out:
+                w_out.setnchannels(nchannels)
+                w_out.setsampwidth(sampwidth)
+                w_out.setframerate(sample_rate)
+                w_out.writeframes(b"".join(pcm_parts))
+            return Response(
+                out_buf.getvalue(),
+                mimetype="audio/wav",
+                headers={
+                    "Content-Disposition": f'attachment; filename="{safe_stem}_{lang_code}.wav"',
+                    "X-TTS-Engine": engine_label,
+                    "Cache-Control": "no-store",
+                },
+            )
+        except RuntimeError as exc:
+            if str(exc) == "NO_LOCAL_TTS":
+                return jsonify({"error": "No backend offline TTS engine installed. Download a neural voice in Settings → Voices."}), 503
+            return jsonify({"error": str(exc)}), 500
+        except Exception as exc:
+            return jsonify({"error": f"Audio export error: {exc}"}), 500
 
     @app.route("/api/tts/voices/download", methods=["POST"])
     def tts_download_voice() -> Response:

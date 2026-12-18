@@ -44,6 +44,9 @@
       drop_prompt: "Pretiahnite súbor sem alebo kliknite pre výber",
       choose_file: "Vybrať súbor",
       translate_doc_btn: "Preložiť dokument",
+      read_doc_btn: "🔊 Prečítať nahlas",
+      reader_title: "🔊 Offline čítačka dokumentu (PDF / hlas)",
+      reader_export_wav: "💾 Uložiť .wav",
       doc_done: "Dokument je preložený",
       download_doc: "Stiahnuť preložený súbor",
       glossary_title: "Slovník pojmov (Glosár)",
@@ -164,6 +167,9 @@
       drop_prompt: "Drag & drop a file here or click to browse",
       choose_file: "Choose file",
       translate_doc_btn: "Translate document",
+      read_doc_btn: "🔊 Read aloud",
+      reader_title: "🔊 Offline Document Voice Reader",
+      reader_export_wav: "💾 Save .wav",
       doc_done: "Document translated",
       download_doc: "Download translated file",
       glossary_title: "Terminology Glossary",
@@ -270,6 +276,23 @@
     detectedLang: null,
     abortCtrl: null,
     selectedDocFile: null,
+    lastDocJobId: null,
+    lastDocTargetLang: "sk",
+    reader: {
+      filename: "",
+      sections: [],
+      index: 0,
+      playing: false,
+      paused: false,
+      lang: "sk",
+      speed: 1.0,
+      audio: null,
+      audioUrl: null,
+      prefetchKey: null,
+      prefetchPromise: null,
+      abortCtrl: null,
+      runToken: 0,
+    },
     detectTimer: null,
     ttsVoices: [],
     ttsSherpaAvailable: false,
@@ -398,15 +421,18 @@
     const tgtSel = $("target-lang");
     const gSrc = $("gloss-src-lang");
     const gTgt = $("gloss-tgt-lang");
+    const rLang = $("reader-lang");
     const prevSrc = srcSel.value || localStorage.getItem("ll_src_lang") || "auto";
     const prevTgt = tgtSel.value || localStorage.getItem("ll_tgt_lang") || "en";
     const prevGSrc = gSrc.value || "*";
     const prevGTgt = gTgt.value || "*";
+    const prevRLang = (rLang && rLang.value) || state.reader.lang || "sk";
 
     srcSel.textContent = "";
     tgtSel.textContent = "";
     gSrc.textContent = "";
     gTgt.textContent = "";
+    if (rLang) rLang.textContent = "";
 
     const addOpt = (sel, val, label) => {
       const o = document.createElement("option");
@@ -425,12 +451,14 @@
       addOpt(tgtSel, l.code, lbl);
       addOpt(gSrc, l.code, `${lbl} (${l.code})`);
       addOpt(gTgt, l.code, `${lbl} (${l.code})`);
+      if (rLang) addOpt(rLang, l.code, `${lbl} (${l.code})`);
     });
 
     srcSel.value = prevSrc;
     tgtSel.value = prevTgt;
     gSrc.value = prevGSrc;
     gTgt.value = prevGTgt;
+    if (rLang) rLang.value = prevRLang;
   }
 
   function populateTones() {
@@ -950,6 +978,8 @@
 
       if (job.status === "done") {
         $("start-doc-btn").disabled = false;
+        state.lastDocJobId = jobId;
+        state.lastDocTargetLang = job.target_lang || $("target-lang").value || "sk";
         $("doc-result-wrap").classList.remove("hidden");
         const unitLbl = state.uiLang === "sk" ? "blokov" : "blocks";
         $("doc-result-meta").textContent = `${job.output_filename} • ${job.source_lang} → ${job.target_lang} • ${job.units_translated} ${unitLbl} • ${job.model}`;
@@ -979,6 +1009,366 @@
     } catch (err) {
       $("start-doc-btn").disabled = false;
       showBanner(err.message);
+    }
+  }
+
+  // ---- Offline Document & PDF Audio Reader (Audiobook Mode) ----
+  function stopReaderPlayback({ resetIndex = false } = {}) {
+    const rd = state.reader;
+    rd.runToken += 1;
+    rd.playing = false;
+    rd.paused = false;
+    if (rd.abortCtrl) {
+      try { rd.abortCtrl.abort(); } catch (_) {}
+      rd.abortCtrl = null;
+    }
+    rd.prefetchKey = null;
+    rd.prefetchPromise = null;
+    if (rd.audio) {
+      try { rd.audio.pause(); } catch (_) {}
+      rd.audio.onended = null;
+      rd.audio.onerror = null;
+      rd.audio = null;
+    }
+    if (rd.audioUrl) {
+      try { URL.revokeObjectURL(rd.audioUrl); } catch (_) {}
+      rd.audioUrl = null;
+    }
+    if ("speechSynthesis" in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    if (resetIndex) rd.index = 0;
+    updateReaderUi();
+  }
+
+  function updateReaderUi() {
+    const rd = state.reader;
+    const total = rd.sections.length;
+    const idx = total ? Math.min(Math.max(0, rd.index), total - 1) : 0;
+    const playBtn = $("reader-play-btn");
+    if (playBtn) {
+      if (rd.playing && !rd.paused) {
+        playBtn.textContent = state.uiLang === "sk" ? "⏸ Pozastaviť" : "⏸ Pause";
+      } else if (rd.paused) {
+        playBtn.textContent = state.uiLang === "sk" ? "▶ Pokračovať" : "▶ Resume";
+      } else {
+        playBtn.textContent = state.uiLang === "sk" ? "▶ Prehrať" : "▶ Play";
+      }
+    }
+    const progTxt = $("reader-progress-text");
+    if (progTxt) {
+      const label = state.uiLang === "sk" ? "Odsek" : "Section";
+      progTxt.textContent = total ? `${label} ${idx + 1} / ${total}` : "0 / 0";
+    }
+    const progBar = $("reader-progress-bar");
+    if (progBar) {
+      const pct = total ? Math.round(((idx + (rd.playing ? 0.5 : 0)) / total) * 100) : 0;
+      progBar.style.width = `${Math.min(100, pct)}%`;
+    }
+    const list = $("reader-sections-list");
+    if (list) {
+      const items = list.querySelectorAll(".reader-section-item");
+      items.forEach((el, i) => {
+        const isActive = i === idx;
+        el.classList.toggle("active", isActive);
+        if (isActive && rd.playing) {
+          el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      });
+    }
+  }
+
+  function renderReaderSections() {
+    const rd = state.reader;
+    const list = $("reader-sections-list");
+    if (!list) return;
+    list.textContent = "";
+    rd.sections.forEach((sec, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "reader-section-item" + (i === rd.index ? " active" : "");
+      const num = document.createElement("span");
+      num.className = "reader-section-num";
+      num.textContent = `${i + 1}.`;
+      btn.appendChild(num);
+      btn.appendChild(document.createTextNode(sec));
+      btn.addEventListener("click", () => {
+        stopReaderPlayback();
+        rd.index = i;
+        playReaderFromCurrent();
+      });
+      list.appendChild(btn);
+    });
+    updateReaderUi();
+  }
+
+  function openDocumentReader({ filename, lang, sections, totalChars, autoPlay = true }) {
+    stopSpeaking();
+    stopReaderPlayback({ resetIndex: true });
+    const rd = state.reader;
+    rd.filename = filename || "document";
+    rd.sections = Array.isArray(sections) ? sections.filter((s) => String(s || "").trim()) : [];
+    rd.index = 0;
+    rd.lang = lang || "sk";
+    const rLang = $("reader-lang");
+    if (rLang) {
+      const hasOpt = Array.from(rLang.options).some((o) => o.value === rd.lang);
+      rLang.value = hasOpt ? rd.lang : "sk";
+      rd.lang = rLang.value;
+    }
+    const speedSel = $("reader-speed");
+    rd.speed = speedSel ? parseFloat(speedSel.value) || 1.0 : 1.0;
+
+    const secLbl = state.uiLang === "sk" ? "odsekov" : "sections";
+    const chLbl = state.uiLang === "sk" ? "znakov" : "chars";
+    $("reader-meta").textContent = `${rd.filename} • ${rd.sections.length} ${secLbl} • ${(totalChars || 0).toLocaleString()} ${chLbl}`;
+    $("reader-engine-badge").textContent = "";
+    $("doc-reader-wrap").classList.remove("hidden");
+    renderReaderSections();
+    $("doc-reader-wrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (autoPlay && rd.sections.length > 0) {
+      playReaderFromCurrent();
+    }
+  }
+
+  function fetchReaderAudio(idx, lang, speed, signal) {
+    const rd = state.reader;
+    const text = rd.sections[idx];
+    if (!text) return Promise.resolve(null);
+    return fetch("/api/tts/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang, speed }),
+      signal,
+    }).then(async (resp) => {
+      if (resp.ok) {
+        const engine = resp.headers.get("X-TTS-Engine") || "Offline TTS";
+        const blob = await resp.blob();
+        return { blob, engine, fallbackBrowser: false };
+      }
+      const err = await resp.json().catch(() => ({}));
+      if (err.fallback_browser) {
+        return { blob: null, engine: "Browser SpeechSynthesis", fallbackBrowser: true };
+      }
+      throw new Error(err.error || `HTTP ${resp.status}`);
+    });
+  }
+
+  async function playReaderFromCurrent() {
+    const rd = state.reader;
+    if (!rd.sections.length) return;
+    if (rd.index >= rd.sections.length) rd.index = 0;
+
+    if (rd.paused && rd.audio) {
+      rd.paused = false;
+      rd.playing = true;
+      updateReaderUi();
+      try {
+        await rd.audio.play();
+      } catch (_) {}
+      return;
+    }
+
+    stopSpeaking();
+    const myToken = ++rd.runToken;
+    rd.playing = true;
+    rd.paused = false;
+    rd.abortCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    updateReaderUi();
+
+    try {
+      while (rd.index < rd.sections.length && rd.runToken === myToken) {
+        const idx = rd.index;
+        const lang = rd.lang;
+        const speed = rd.speed;
+        const key = `${idx}|${lang}|${speed}`;
+        updateReaderUi();
+
+        let item;
+        if (rd.prefetchKey === key && rd.prefetchPromise) {
+          item = await rd.prefetchPromise;
+          rd.prefetchKey = null;
+          rd.prefetchPromise = null;
+        } else {
+          item = await fetchReaderAudio(idx, lang, speed, rd.abortCtrl ? rd.abortCtrl.signal : undefined);
+        }
+        if (rd.runToken !== myToken || !item) return;
+
+        $("reader-engine-badge").textContent = item.engine || "";
+
+        if (!item.fallbackBrowser && idx + 1 < rd.sections.length) {
+          const nextKey = `${idx + 1}|${lang}|${speed}`;
+          rd.prefetchKey = nextKey;
+          rd.prefetchPromise = fetchReaderAudio(
+            idx + 1,
+            lang,
+            speed,
+            rd.abortCtrl ? rd.abortCtrl.signal : undefined
+          ).catch(() => null);
+        }
+
+        if (item.fallbackBrowser) {
+          if (!("speechSynthesis" in window)) {
+            throw new Error(state.uiLang === "sk" ? "Žiadny offline TTS hlas nie je dostupný." : "No offline TTS voice available.");
+          }
+          await new Promise((resolve) => {
+            const utt = new SpeechSynthesisUtterance(rd.sections[idx]);
+            utt.lang = lang;
+            utt.rate = speed;
+            utt.onend = resolve;
+            utt.onerror = () => resolve();
+            window.speechSynthesis.speak(utt);
+          });
+        } else {
+          if (rd.audioUrl) {
+            try { URL.revokeObjectURL(rd.audioUrl); } catch (_) {}
+          }
+          rd.audioUrl = URL.createObjectURL(item.blob);
+          const audio = new Audio(rd.audioUrl);
+          rd.audio = audio;
+          await new Promise((resolve, reject) => {
+            audio.onended = resolve;
+            audio.onerror = () => reject(new Error("Audio playback failed."));
+            audio.play().catch(reject);
+          });
+          rd.audio = null;
+        }
+
+        if (rd.runToken !== myToken) return;
+        rd.index += 1;
+      }
+
+      if (rd.runToken === myToken) {
+        rd.playing = false;
+        rd.paused = false;
+        rd.index = Math.max(0, rd.sections.length - 1);
+        updateReaderUi();
+        showToast(state.uiLang === "sk" ? "Čítanie dokumentu dokončené ✓" : "Finished reading document ✓");
+      }
+    } catch (err) {
+      if (rd.runToken !== myToken) return;
+      if (err && err.name === "AbortError") return;
+      rd.playing = false;
+      rd.paused = false;
+      updateReaderUi();
+      showBanner((err && err.message) || (state.uiLang === "sk" ? "Chyba čítania dokumentu" : "Document reader error"));
+    }
+  }
+
+  function toggleReaderPlayPause() {
+    const rd = state.reader;
+    if (rd.playing && !rd.paused && rd.audio) {
+      rd.audio.pause();
+      rd.paused = true;
+      updateReaderUi();
+      return;
+    }
+    if (rd.playing && !rd.paused) {
+      stopReaderPlayback({ resetIndex: false });
+      return;
+    }
+    playReaderFromCurrent();
+  }
+
+  async function startReadSelectedDocument() {
+    if (!state.selectedDocFile) return;
+    const btn = $("read-doc-btn");
+    if (btn) btn.disabled = true;
+    showToast(state.uiLang === "sk" ? "Načítavam text z dokumentu..." : "Extracting text from document...");
+    try {
+      const fd = new FormData();
+      fd.append("file", state.selectedDocFile);
+      fd.append("lang", $("source-lang").value || "auto");
+      const r = await fetch("/api/documents/extract", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Extraction failed");
+      openDocumentReader({
+        filename: data.filename || state.selectedDocFile.name,
+        lang: data.detected_lang || "sk",
+        sections: data.sections || [],
+        totalChars: data.total_chars || 0,
+        autoPlay: true,
+      });
+    } catch (err) {
+      showBanner(err.message || "Failed to read document");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function startReadTranslatedDocument() {
+    const btn = $("doc-listen-result-btn");
+    if (btn) btn.disabled = true;
+    try {
+      if (state.lastDocJobId) {
+        const r = await fetch(`/api/documents/jobs/${encodeURIComponent(state.lastDocJobId)}/sections`);
+        if (r.ok) {
+          const data = await r.json();
+          openDocumentReader({
+            filename: data.filename || "translated",
+            lang: data.detected_lang || state.lastDocTargetLang || $("target-lang").value || "sk",
+            sections: data.sections || [],
+            totalChars: data.total_chars || 0,
+            autoPlay: true,
+          });
+          return;
+        }
+      }
+      const preview = ($("doc-preview")?.textContent || "").trim();
+      if (!preview) return;
+      const chunks = preview.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean);
+      openDocumentReader({
+        filename: "translated",
+        lang: state.lastDocTargetLang || $("target-lang").value || "sk",
+        sections: chunks,
+        totalChars: preview.length,
+        autoPlay: true,
+      });
+    } catch (err) {
+      showBanner(err.message || "Failed to start audio reader");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function exportReaderAudioWav() {
+    const rd = state.reader;
+    if (!rd.sections.length) return;
+    const btn = $("reader-export-btn");
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = state.uiLang === "sk" ? "⏳ Generujem .wav..." : "⏳ Generating .wav...";
+    try {
+      const r = await fetch("/api/tts/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sections: rd.sections,
+          lang: rd.lang,
+          speed: rd.speed,
+          filename: rd.filename,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${r.status}`);
+      }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const stem = (rd.filename || "document").replace(/\.[^.]+$/, "");
+      a.download = `${stem}_${rd.lang}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(state.uiLang === "sk" ? "Audio súbor .wav uložený ✓" : "Audio .wav saved ✓");
+    } catch (err) {
+      showBanner(err.message || "WAV export failed");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
     }
   }
 
@@ -2295,6 +2685,59 @@
     if (e.dataTransfer.files.length) setSelectedDoc(e.dataTransfer.files[0]);
   });
   $("start-doc-btn").addEventListener("click", startDocumentTranslation);
+  if ($("read-doc-btn")) $("read-doc-btn").addEventListener("click", startReadSelectedDocument);
+  if ($("doc-listen-result-btn")) $("doc-listen-result-btn").addEventListener("click", startReadTranslatedDocument);
+  if ($("reader-play-btn")) $("reader-play-btn").addEventListener("click", toggleReaderPlayPause);
+  if ($("reader-prev-btn")) {
+    $("reader-prev-btn").addEventListener("click", () => {
+      if (!state.reader.sections.length) return;
+      const prevIdx = Math.max(0, state.reader.index - 1);
+      stopReaderPlayback();
+      state.reader.index = prevIdx;
+      playReaderFromCurrent();
+    });
+  }
+  if ($("reader-next-btn")) {
+    $("reader-next-btn").addEventListener("click", () => {
+      if (!state.reader.sections.length) return;
+      const nextIdx = Math.min(state.reader.sections.length - 1, state.reader.index + 1);
+      stopReaderPlayback();
+      state.reader.index = nextIdx;
+      playReaderFromCurrent();
+    });
+  }
+  if ($("reader-stop-btn")) {
+    $("reader-stop-btn").addEventListener("click", () => stopReaderPlayback({ resetIndex: true }));
+  }
+  if ($("reader-close-btn")) {
+    $("reader-close-btn").addEventListener("click", () => {
+      stopReaderPlayback({ resetIndex: true });
+      $("doc-reader-wrap").classList.add("hidden");
+    });
+  }
+  if ($("reader-lang")) {
+    $("reader-lang").addEventListener("change", () => {
+      const wasPlaying = state.reader.playing && !state.reader.paused;
+      const curIdx = state.reader.index;
+      stopReaderPlayback();
+      state.reader.lang = $("reader-lang").value;
+      state.reader.index = curIdx;
+      if (wasPlaying) playReaderFromCurrent();
+      else updateReaderUi();
+    });
+  }
+  if ($("reader-speed")) {
+    $("reader-speed").addEventListener("change", () => {
+      const wasPlaying = state.reader.playing && !state.reader.paused;
+      const curIdx = state.reader.index;
+      stopReaderPlayback();
+      state.reader.speed = parseFloat($("reader-speed").value) || 1.0;
+      state.reader.index = curIdx;
+      if (wasPlaying) playReaderFromCurrent();
+      else updateReaderUi();
+    });
+  }
+  if ($("reader-export-btn")) $("reader-export-btn").addEventListener("click", exportReaderAudioWav);
 
   // Glossary events
   $("glossary-form").addEventListener("submit", async (e) => {
