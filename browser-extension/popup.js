@@ -137,12 +137,22 @@
     }
   }
 
+  const POPUP_THEMES = ["carbon", "snow", "cypherpunk"];
+  function applyPopupTheme(theme) {
+    const name = POPUP_THEMES.includes(theme) ? theme : "carbon";
+    POPUP_THEMES.forEach((t) => document.body.classList.toggle(`theme-${t}`, t === name));
+    // Remembered locally so the next popup opens in the right theme without a dark flash.
+    try { localStorage.setItem("pot_popup_theme", name); } catch (_) {}
+  }
+  try { applyPopupTheme(localStorage.getItem("pot_popup_theme")); } catch (_) {}
+
   globalThis.potStorageGet(DEFAULTS).then(async (cfg) => {
     $("target-lang").value = cfg.targetLang || "sk";
     $("secondary-lang").value = cfg.secondaryLang || "en";
     savedModelChoice = cfg.model || "";
     if ($("model-select")) $("model-select").value = savedModelChoice;
     $("theme").value = cfg.theme || "carbon";
+    applyPopupTheme($("theme").value);
     $("server-url").value = cfg.serverUrl || "http://127.0.0.1:8765";
     $("show-pill").checked = !!cfg.showSelectionPill;
     $("auto-flip").checked = cfg.autoFlip !== false;
@@ -176,7 +186,7 @@
     const safeOrigin = normalizeLoopbackOrigin(rawUrl);
     const msgEl = $("saved-msg");
     if (!safeOrigin) {
-      msgEl.style.color = "#f87171";
+      msgEl.style.color = "var(--err)";
       msgEl.textContent = "Blocked: only 127.0.0.1 or localhost URLs are allowed.";
       return;
     }
@@ -193,11 +203,13 @@
       enableDoubleCopy: $("double-copy").checked,
     };
     await globalThis.potStorageSet(next);
-    msgEl.style.color = "#4ade80";
+    msgEl.style.color = "var(--accent)";
     msgEl.textContent = "Saved ✓";
     setTimeout(() => { msgEl.textContent = ""; }, 1400);
     refreshStatus(safeOrigin);
   }
+
+  $("theme").addEventListener("change", () => applyPopupTheme($("theme").value));
 
   ["target-lang", "secondary-lang", "model-select", "theme", "server-url", "show-pill", "auto-flip", "double-copy"].forEach((id) => {
     if ($(id)) $(id).addEventListener("change", save);
