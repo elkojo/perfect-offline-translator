@@ -122,6 +122,13 @@
       hotkey_setting_sub: "Predvolene vypnuté. Po zapnutí dvojité rýchle stlačenie Ctrl+C (Cmd+C+C na macOS) v ľubovoľnej aplikácii otvorí vyskakovací offline preklad.",
       hotkey_enabled_toast: "⚡ Ctrl+C+C rýchly preklad zapnutý",
       hotkey_disabled_toast: "Ctrl+C+C rýchly preklad vypnutý",
+      update_check_title: "🔔 Kontrolovať aktualizácie pri štarte",
+      update_check_sub: "Predvolene vypnuté. Po zapnutí sa aplikácia pri každom štarte raz opýta GitHubu, či existuje novšia verzia. Neodosiela sa žiadny text ani osobné údaje. Blokované režimom Offline Lockdown.",
+      update_check_enabled_toast: "🔔 Kontrola aktualizácií zapnutá",
+      update_check_disabled_toast: "Kontrola aktualizácií vypnutá",
+      update_banner_text: "Je dostupná nová verzia {latest} (máte {current}).",
+      update_banner_link: "Stiahnuť aktualizáciu",
+      update_up_to_date_toast: "✓ Máte najnovšiu verziu ({current})",
       plugin_tip_title: "⚡ Plugin pre preklad označeného textu",
       plugin_tip_body: "Načítajte pribalené rozšírenie browser-extension/ v Chrome, Brave, Edge alebo Firefoxe (alebo systémový skript pre Linux/macOS/Windows) pre okamžitý offline preklad označeného textu.",
     },
@@ -245,6 +252,13 @@
       hotkey_setting_sub: "Off by default. When enabled, pressing Ctrl+C twice quickly (Cmd+C+C on macOS) in any app opens an offline translation popup.",
       hotkey_enabled_toast: "⚡ Ctrl+C+C quick-translate enabled",
       hotkey_disabled_toast: "Ctrl+C+C quick-translate disabled",
+      update_check_title: "🔔 Check for updates on start",
+      update_check_sub: "Off by default. When enabled, the app asks GitHub once per start whether a newer version exists. No text or personal data is sent. Blocked by Offline Network Lockdown.",
+      update_check_enabled_toast: "🔔 Update check enabled",
+      update_check_disabled_toast: "Update check disabled",
+      update_banner_text: "A new version {latest} is available (you have {current}).",
+      update_banner_link: "Download update",
+      update_up_to_date_toast: "✓ You have the latest version ({current})",
       plugin_tip_title: "⚡ Highlight-to-Translate Plugin",
       plugin_tip_body: "Load the bundled browser-extension/ in Chrome, Brave, Edge, or Firefox (or run our Linux/macOS/Windows helper) to translate highlighted text on any webpage or app 100% offline.",
     },
@@ -263,6 +277,8 @@
     needsThemeOnboarding: !savedThemeV14,
     networkLockdown: false,
     doubleCopyHotkey: false,
+    updateCheck: false,
+    updateInfo: null,
     hotkeySupported: false,
     ocrAvailable: false,
     ttsInstalledCount: 0,
@@ -335,6 +351,36 @@
     el.classList.remove("hidden");
   }
 
+  function renderUpdateBanner() {
+    const el = $("update-banner");
+    const info = state.updateInfo;
+    if (!el) return;
+    if (!info || !info.update_available) {
+      el.classList.add("hidden");
+      return;
+    }
+    $("update-banner-text").textContent = t("update_banner_text")
+      .replace("{latest}", `v${info.latest}`)
+      .replace("{current}", `v${info.current}`);
+    $("update-banner-link").href = info.url;
+    el.classList.remove("hidden");
+  }
+
+  async function checkForUpdate(announceUpToDate) {
+    if (!state.updateCheck || state.networkLockdown) return;
+    try {
+      const r = await fetch("/api/update/check");
+      if (!r.ok) return;
+      const info = await r.json();
+      if (!info.checked) return;
+      state.updateInfo = info;
+      renderUpdateBanner();
+      if (announceUpToDate && !info.update_available) {
+        showToast(t("update_up_to_date_toast").replace("{current}", `v${info.current}`));
+      }
+    } catch (_) {}
+  }
+
   const THEME_ORDER = ["carbon", "snow", "cypherpunk"];
   const THEME_LABELS = { carbon: "Carbon", snow: "Snow", cypherpunk: "Cypherpunk" };
 
@@ -373,6 +419,9 @@
     const lbl = $("lockdown-label");
     if (lbl) lbl.textContent = state.networkLockdown ? t("network_lock_active") : t("network_lock_title");
 
+    const ucCb = $("update-check-cb");
+    if (ucCb) ucCb.checked = !!state.updateCheck;
+
     const hkCb = $("double-copy-hotkey-cb");
     if (hkCb) hkCb.checked = !!state.doubleCopyHotkey;
     const hkCard = $("hotkey-card");
@@ -396,6 +445,7 @@
       const k = el.getAttribute("data-i18n");
       el.textContent = t(k);
     });
+    renderUpdateBanner();
     document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
       const k = el.getAttribute("data-i18n-placeholder");
       el.setAttribute("placeholder", t(k));
@@ -633,11 +683,13 @@
       }
       state.networkLockdown = !!data.network_lockdown;
       state.doubleCopyHotkey = !!data.double_copy_hotkey;
+      state.updateCheck = !!data.update_check;
       state.hotkeySupported = !!data.hotkey_supported;
       state.ocrAvailable = !!(data.ocr && data.ocr.available);
       state.ttsInstalledCount = data.tts_installed_count || 0;
       state.sttInstalledCount = data.stt_installed_count || 0;
       updateSettingsReadinessUI();
+      checkForUpdate(false);
 
       const badge = $("offline-status-badge");
       if (data.ollama && data.ollama.online) {
@@ -1796,6 +1848,33 @@
         showToast(state.doubleCopyHotkey ? t("hotkey_enabled_toast") : t("hotkey_disabled_toast"));
       }
     } catch (_) {}
+  });
+
+  $("update-check-cb").addEventListener("change", async (e) => {
+    const enabled = !!e.target.checked;
+    try {
+      const r = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ update_check: enabled }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        state.updateCheck = !!d.update_check;
+        updateSettingsReadinessUI();
+        showToast(state.updateCheck ? t("update_check_enabled_toast") : t("update_check_disabled_toast"));
+        if (state.updateCheck) {
+          checkForUpdate(true);
+        } else {
+          state.updateInfo = null;
+          renderUpdateBanner();
+        }
+      }
+    } catch (_) {}
+  });
+
+  $("update-banner-close").addEventListener("click", () => {
+    $("update-banner").classList.add("hidden");
   });
 
   $("ui-lang-btn").addEventListener("click", () => {

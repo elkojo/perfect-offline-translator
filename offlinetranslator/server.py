@@ -41,6 +41,7 @@ from .ollama_client import OfflineViolationError, OllamaClient, OllamaConnection
 from .storage import LocalStorage
 from .stt import OfflineSttManager
 from .tts import OfflineTtsManager
+from . import update_check
 
 
 @dataclass
@@ -109,6 +110,9 @@ def create_app(
     stt_mgr = OfflineSttManager()
     lockdown_file = (store.db_path.parent / ".network_lockdown")
     hotkey_file = (store.db_path.parent / ".double_copy_hotkey")
+    update_check_file = (store.db_path.parent / ".update_check")
+    update_result: dict[str, Any] = {}
+    update_lock = threading.Lock()
 
     def _is_network_locked() -> bool:
         return lockdown_file.is_file()
@@ -138,6 +142,16 @@ def create_app(
         if hotkey_controller is not None:
             return bool(hotkey_controller.set_enabled(want))
         return want
+
+    def _is_update_check_enabled() -> bool:
+        return update_check_file.is_file()
+
+    def _set_update_check_enabled(enabled: bool) -> None:
+        if enabled:
+            update_check_file.parent.mkdir(parents=True, exist_ok=True)
+            update_check_file.write_text("1\n", encoding="utf-8")
+        else:
+            update_check_file.unlink(missing_ok=True)
 
     doc_jobs: dict[str, _DocumentJob] = {}
     doc_jobs_lock = threading.Lock()
@@ -172,6 +186,7 @@ def create_app(
                 "portable": IS_PORTABLE,
                 "network_lockdown": _is_network_locked(),
                 "double_copy_hotkey": _is_double_copy_enabled(),
+                "update_check": _is_update_check_enabled(),
                 "hotkey_supported": hotkey_controller is not None,
                 "ocr": ocr_status(),
                 "tts_installed_count": len(tts_mgr.list_installed_ids()),
@@ -836,16 +851,36 @@ def create_app(
                 _set_network_locked(bool(body["network_lockdown"]))
             if "double_copy_hotkey" in body:
                 _set_double_copy_enabled(bool(body["double_copy_hotkey"]))
+            if "update_check" in body:
+                _set_update_check_enabled(bool(body["update_check"]))
         return jsonify(
             {
                 "network_lockdown": _is_network_locked(),
                 "double_copy_hotkey": _is_double_copy_enabled(),
+                "update_check": _is_update_check_enabled(),
                 "hotkey_supported": hotkey_controller is not None,
                 "ocr": ocr_status(),
                 "tts_installed_count": len(tts_mgr.list_installed_ids()),
                 "stt_installed_count": len(stt_mgr.list_installed_ids()),
             }
         )
+
+    # ---- Opt-in update check (off by default, blocked by Network Lockdown) ----
+
+    @app.route("/api/update/check", methods=["GET"])
+    def check_update() -> Response:
+        if _is_network_locked():
+            return jsonify({"checked": False, "reason": "network_lockdown", "current": __version__})
+        if not _is_update_check_enabled():
+            return jsonify({"checked": False, "reason": "disabled", "current": __version__})
+        with update_lock:
+            # One successful request per app run is enough; retry only after a failure.
+            if not update_result.get("checked"):
+                update_result.clear()
+                update_result.update(
+                    update_check.check_for_update(__version__, fetch=update_check.fetch_latest_release)
+                )
+            return jsonify(dict(update_result))
 
     @app.route("/api/hotkey/suppress", methods=["POST"])
     def hotkey_suppress() -> Response:

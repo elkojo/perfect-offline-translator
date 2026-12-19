@@ -62,6 +62,11 @@
 
     <!-- Offline/Ollama Alert Banner -->
     <div id="alert-banner" class="alert-banner hidden" role="alert"></div>
+    <div id="update-banner" class="alert-banner update-banner hidden" role="status">
+      <span id="update-banner-text"></span>
+      <a id="update-banner-link" href="#" target="_blank" rel="noopener noreferrer" data-i18n="update_banner_link">Download update</a>
+      <button type="button" id="update-banner-close" class="update-banner-close" aria-label="Close">×</button>
+    </div>
 
     <!-- MAIN CONTENT -->
     <main class="main-container">
@@ -578,6 +583,14 @@
           <div class="muted small" data-i18n="hotkey_setting_sub">Off by default. When enabled, pressing Ctrl+C twice quickly (Cmd+C+C on macOS) in any app opens an offline translation popup.</div>
         </div>
         <input type="checkbox" id="double-copy-hotkey-cb" style="width:20px; height:20px; accent-color: var(--success); cursor:pointer;" />
+      </div>
+
+      <div class="lockdown-card" id="update-check-card" style="margin-top: 0.75rem;">
+        <div>
+          <strong data-i18n="update_check_title">🔔 Check for updates on start</strong>
+          <div class="muted small" data-i18n="update_check_sub">Off by default. When enabled, the app asks GitHub once per start whether a newer version exists. No text or personal data is sent. Blocked by Offline Network Lockdown.</div>
+        </div>
+        <input type="checkbox" id="update-check-cb" style="width:20px; height:20px; accent-color: var(--success); cursor:pointer;" />
       </div>
 
       <div class="lockdown-card" style="margin-top: 0.75rem; flex-direction: column; align-items: flex-start; gap: 0.35rem;">
