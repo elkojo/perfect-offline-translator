@@ -474,7 +474,7 @@ def create_app(
         res = job.result
         try:
             ext = re.sub(r"^.*(\.[^.]+)$", r"\1", res.output_filename).lower() if "." in res.output_filename else ".txt"
-            if ext in {".docx", ".odt"}:
+            if ext in {".docx", ".odt", ".epub"}:
                 extracted = extract_document_text(
                     filename=res.output_filename,
                     content=res.output_bytes,
@@ -599,6 +599,7 @@ def create_app(
         body = request.get_json(silent=True) or {}
         text = (body.get("text") or "").strip()
         lang_code = (body.get("lang") or "en").strip()
+        voice_id = (body.get("voice_id") or "").strip() or None
         try:
             speed = float(body.get("speed", 1.0))
         except (TypeError, ValueError):
@@ -606,7 +607,7 @@ def create_app(
         if not text:
             return jsonify({"error": "Text is required."}), 400
         try:
-            wav_bytes, engine_label = tts_mgr.synthesize_wav(text, lang_code, speed=speed)
+            wav_bytes, engine_label = tts_mgr.synthesize_wav(text, lang_code, speed=speed, voice_id=voice_id)
             return Response(
                 wav_bytes,
                 mimetype="audio/wav",
@@ -635,6 +636,7 @@ def create_app(
         if not sections:
             return jsonify({"error": "No text sections to synthesize."}), 400
         lang_code = (body.get("lang") or "sk").strip()
+        voice_id = (body.get("voice_id") or "").strip() or None
         try:
             speed = max(0.5, min(2.0, float(body.get("speed", 1.0))))
         except (TypeError, ValueError):
@@ -658,8 +660,9 @@ def create_app(
             sampwidth = 2
             nchannels = 1
             engine_label = ""
+            pause_sec = max(0.08, min(0.22, 0.16 / speed))
             for sec in bounded:
-                wav_chunk, engine_label = tts_mgr.synthesize_wav(sec, lang_code, speed=speed)
+                wav_chunk, engine_label = tts_mgr.synthesize_wav(sec, lang_code, speed=speed, voice_id=voice_id)
                 with wave.open(io.BytesIO(wav_chunk), "rb") as w_in:
                     if not pcm_parts:
                         sample_rate = w_in.getframerate()
@@ -668,8 +671,8 @@ def create_app(
                     frames = w_in.readframes(w_in.getnframes())
                     if frames:
                         pcm_parts.append(frames)
-                        # Add a short 220 ms natural pause between paragraphs
-                        pause_frames = int(sample_rate * 0.22)
+                        # Natural speed-scaled pause between paragraphs
+                        pause_frames = int(sample_rate * pause_sec)
                         pcm_parts.append(b"\x00" * (pause_frames * sampwidth * nchannels))
             if not pcm_parts:
                 return jsonify({"error": "TTS produced empty audio."}), 500

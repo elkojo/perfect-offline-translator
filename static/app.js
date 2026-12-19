@@ -38,8 +38,8 @@
       alt_loading: "Analyzujem kontext, idiómy a alternatívy lokálne...",
       alt_list_heading: "Alternatívne preklady",
       nuances_heading: "Vysvetlenie kontextu a idiómov",
-      doc_title: "Offline preklad dokumentov a skenov (PDF + OCR)",
-      doc_sub: "Podporuje .pdf (textové aj naskenované cez offline OCR do 150 MB), .odt, .docx, obrázky (.png, .jpg), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
+      doc_title: "Offline preklad a čítanie dokumentov / e-kníh (EPUB, PDF + OCR)",
+      doc_sub: "Podporuje .epub (e-knihy), .pdf (textové aj naskenované cez offline OCR do 150 MB), .odt, .docx, obrázky (.png, .jpg), .md, .txt a titulky .srt / .vtt. Dokument nikdy neopustí váš počítač.",
       doc_uses_current: "Použije aktuálne nastavenie jazykov, tónu, kontextu, glosára a modelu:",
       drop_prompt: "Pretiahnite súbor sem alebo kliknite pre výber",
       choose_file: "Vybrať súbor",
@@ -161,8 +161,8 @@
       alt_loading: "Analyzing context, idioms, and alternatives locally...",
       alt_list_heading: "Alternative translations",
       nuances_heading: "Contextual & idiomatic notes",
-      doc_title: "Offline Document & Image Translation (PDF + OCR)",
-      doc_sub: "Supports .pdf (text & scanned image-only PDFs via offline OCR up to 150 MB), .odt, .docx, images (.png, .jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
+      doc_title: "Offline Document & E-book Translation / Voice Reader (EPUB, PDF + OCR)",
+      doc_sub: "Supports .epub (e-books), .pdf (text & scanned image-only PDFs via offline OCR up to 150 MB), .odt, .docx, images (.png, .jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.",
       doc_uses_current: "Uses your currently selected languages, tone, context, glossary, and model:",
       drop_prompt: "Drag & drop a file here or click to browse",
       choose_file: "Choose file",
@@ -1118,6 +1118,8 @@
     }
     const speedSel = $("reader-speed");
     rd.speed = speedSel ? parseFloat(speedSel.value) || 1.0 : 1.0;
+    rd.voiceId = "";
+    populateReaderVoices();
 
     const secLbl = state.uiLang === "sk" ? "odsekov" : "sections";
     const chLbl = state.uiLang === "sk" ? "znakov" : "chars";
@@ -1131,14 +1133,40 @@
     }
   }
 
-  function fetchReaderAudio(idx, lang, speed, signal) {
+  async function populateReaderVoices() {
+    const sel = $("reader-voice");
+    if (!sel) return;
+    const prev = state.reader.voiceId || "";
+    try {
+      const r = await fetch("/api/tts/voices");
+      if (!r.ok) return;
+      const data = await r.json();
+      const installed = (data.voices || []).filter((v) => v.installed);
+      sel.textContent = "";
+      const autoOpt = document.createElement("option");
+      autoOpt.value = "";
+      autoOpt.textContent = state.uiLang === "sk" ? "Auto hlas" : "Auto voice";
+      sel.appendChild(autoOpt);
+      for (const v of installed) {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = v.title;
+        sel.appendChild(opt);
+      }
+      sel.value = installed.some((v) => v.id === prev) ? prev : "";
+      state.reader.voiceId = sel.value;
+      sel.classList.toggle("hidden", installed.length === 0);
+    } catch (_) {}
+  }
+
+  function fetchReaderAudio(idx, lang, speed, voiceId, signal) {
     const rd = state.reader;
     const text = rd.sections[idx];
     if (!text) return Promise.resolve(null);
     return fetch("/api/tts/speak", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, lang, speed }),
+      body: JSON.stringify({ text, lang, speed, voice_id: voiceId || undefined }),
       signal,
     }).then(async (resp) => {
       if (resp.ok) {
@@ -1181,7 +1209,8 @@
         const idx = rd.index;
         const lang = rd.lang;
         const speed = rd.speed;
-        const key = `${idx}|${lang}|${speed}`;
+        const voiceId = rd.voiceId || "";
+        const key = `${idx}|${lang}|${speed}|${voiceId}`;
         updateReaderUi();
 
         let item;
@@ -1190,19 +1219,20 @@
           rd.prefetchKey = null;
           rd.prefetchPromise = null;
         } else {
-          item = await fetchReaderAudio(idx, lang, speed, rd.abortCtrl ? rd.abortCtrl.signal : undefined);
+          item = await fetchReaderAudio(idx, lang, speed, voiceId, rd.abortCtrl ? rd.abortCtrl.signal : undefined);
         }
         if (rd.runToken !== myToken || !item) return;
 
         $("reader-engine-badge").textContent = item.engine || "";
 
         if (!item.fallbackBrowser && idx + 1 < rd.sections.length) {
-          const nextKey = `${idx + 1}|${lang}|${speed}`;
+          const nextKey = `${idx + 1}|${lang}|${speed}|${voiceId}`;
           rd.prefetchKey = nextKey;
           rd.prefetchPromise = fetchReaderAudio(
             idx + 1,
             lang,
             speed,
+            voiceId,
             rd.abortCtrl ? rd.abortCtrl.signal : undefined
           ).catch(() => null);
         }
@@ -1346,6 +1376,7 @@
           sections: rd.sections,
           lang: rd.lang,
           speed: rd.speed,
+          voice_id: rd.voiceId || undefined,
           filename: rd.filename,
         }),
       });
@@ -2721,6 +2752,19 @@
       const curIdx = state.reader.index;
       stopReaderPlayback();
       state.reader.lang = $("reader-lang").value;
+      state.reader.voiceId = "";
+      if ($("reader-voice")) $("reader-voice").value = "";
+      state.reader.index = curIdx;
+      if (wasPlaying) playReaderFromCurrent();
+      else updateReaderUi();
+    });
+  }
+  if ($("reader-voice")) {
+    $("reader-voice").addEventListener("change", () => {
+      const wasPlaying = state.reader.playing && !state.reader.paused;
+      const curIdx = state.reader.index;
+      stopReaderPlayback();
+      state.reader.voiceId = $("reader-voice").value || "";
       state.reader.index = curIdx;
       if (wasPlaying) playReaderFromCurrent();
       else updateReaderUi();

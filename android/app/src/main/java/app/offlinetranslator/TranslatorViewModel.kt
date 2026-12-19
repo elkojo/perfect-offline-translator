@@ -5,7 +5,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +17,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
 import org.json.JSONObject
 import app.offlinetranslator.data.GlossaryItem
 import app.offlinetranslator.data.HistoryItem
@@ -117,12 +122,16 @@ data class TranslatorUiState(
     val readerExtractLabel: String = "",
     val readerDocName: String = "",
     val readerLang: String = "sk",
+    val readerVoiceId: String? = null,
     val readerSections: List<String> = emptyList(),
     val readerIndex: Int = 0,
     val readerIsPlaying: Boolean = false,
     val readerSpeed: Float = 1.0f,
     val readerEngineLabel: String = "",
     val readerError: String? = null,
+    val isExportingReaderWav: Boolean = false,
+    val readerExportProgress: Float = 0f,
+    val readerExportLabel: String = "",
     // Offline Neural TTS
     val isSpeaking: Boolean = false,
     val speakingTag: String? = null,
@@ -206,6 +215,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private var translateJob: Job? = null
     private var docJob: Job? = null
     private var readerJob: Job? = null
+    private var readerExportJob: Job? = null
     private var downloadJob: Job? = null
     private var ttsJob: Job? = null
     private var voiceDownloadJob: Job? = null
@@ -1124,16 +1134,17 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         stopSpeaking()
         stopReaderPlayback()
         viewModelScope.launch {
-            val fullText = try {
-                if (res.outputFilename.endsWith(".txt", true) || res.outputFilename.endsWith(".md", true)) {
-                    res.outputFile.readText(Charsets.UTF_8)
+            val sections = try {
+                if (res.outputFilename.endsWith(".epub", true)) {
+                    DocumentTranslator.extractEpubSectionsFromBytes(res.outputFile.readBytes()).first
+                } else if (res.outputFilename.endsWith(".txt", true) || res.outputFilename.endsWith(".md", true)) {
+                    DocumentTranslator.splitForSpeech(res.outputFile.readText(Charsets.UTF_8))
                 } else {
-                    res.previewText
+                    DocumentTranslator.splitForSpeech(res.previewText)
                 }
             } catch (_: Throwable) {
-                res.previewText
+                DocumentTranslator.splitForSpeech(res.previewText)
             }
-            val sections = DocumentTranslator.splitForSpeech(fullText)
             if (sections.isEmpty()) {
                 _ui.update { it.copy(readerError = "No readable text found.") }
                 return@launch
@@ -1193,10 +1204,117 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val wasPlaying = _ui.value.readerIsPlaying
         val idx = _ui.value.readerIndex
         stopReaderPlayback()
-        _ui.update { it.copy(readerLang = langCode) }
+        _ui.update { it.copy(readerLang = langCode, readerVoiceId = null) }
         if (wasPlaying && _ui.value.readerSections.isNotEmpty()) {
             playReaderFrom(idx)
         }
+    }
+
+    fun setReaderVoiceId(voiceId: String?) {
+        val wasPlaying = _ui.value.readerIsPlaying
+        val idx = _ui.value.readerIndex
+        stopReaderPlayback()
+        _ui.update { it.copy(readerVoiceId = voiceId) }
+        if (wasPlaying && _ui.value.readerSections.isNotEmpty()) {
+            playReaderFrom(idx)
+        }
+    }
+
+    fun defaultReaderWavFilename(): String {
+        val cur = _ui.value
+        val rawStem = cur.readerDocName.substringBeforeLast('.').ifBlank { "audiobook" }
+            .replace(Regex("[^A-Za-z0-9._\\-]"), "_")
+            .trim('.', '_')
+            .ifBlank { "audiobook" }
+        val tag = cur.readerVoiceId ?: cur.readerLang
+        return "${rawStem}_${tag}.wav"
+    }
+
+    fun exportReaderWavTo(targetUri: Uri, onDone: (Boolean, String) -> Unit) {
+        val cur = _ui.value
+        if (cur.readerSections.isEmpty() || cur.isExportingReaderWav) return
+        val isSk = AppStringsCatalog.resolve(cur.uiLang).code == "sk"
+        stopReaderPlayback()
+        readerExportJob?.cancel()
+        _ui.update {
+            it.copy(
+                isExportingReaderWav = true,
+                readerExportProgress = 0.02f,
+                readerExportLabel = if (isSk) "Pripravujem offline WAV audioknihu..." else "Preparing offline WAV audiobook...",
+                readerError = null,
+            )
+        }
+        readerExportJob = viewModelScope.launch {
+            val tmpFile = File(getApplication<Application>().cacheDir, "reader_export_${System.currentTimeMillis()}.wav")
+            try {
+                val sections = cur.readerSections
+                val outcome = ttsEngine.exportSectionsToWav(
+                    sections = sections,
+                    langCode = cur.readerLang,
+                    speed = cur.readerSpeed,
+                    preferredVoiceByLang = cur.preferredTtsVoices,
+                    forcedVoiceId = cur.readerVoiceId,
+                    outFile = tmpFile,
+                    onProgress = { done, total ->
+                        val frac = if (total > 0) done.toFloat() / total.toFloat() else 0f
+                        _ui.update {
+                            it.copy(
+                                readerExportProgress = frac.coerceIn(0.02f, 0.98f),
+                                readerExportLabel = if (isSk) {
+                                    "Syntetizujem WAV: $done / $total odsekov..."
+                                } else {
+                                    "Synthesizing WAV: $done / $total paragraphs..."
+                                },
+                            )
+                        }
+                    },
+                )
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(targetUri)?.use { out ->
+                        tmpFile.inputStream().use { inp -> inp.copyTo(out) }
+                    } ?: error("Could not write WAV file.")
+                }
+                val mb = tmpFile.length() / (1024.0 * 1024.0)
+                val msg = if (isSk) {
+                    "Audiokniha uložená (%.1f MB • %s) ✓".format(mb, outcome.engineLabel)
+                } else {
+                    "Audiobook saved (%.1f MB • %s) ✓".format(mb, outcome.engineLabel)
+                }
+                _ui.update {
+                    it.copy(
+                        isExportingReaderWav = false,
+                        readerExportProgress = 1f,
+                        readerExportLabel = "",
+                        readerEngineLabel = outcome.engineLabel,
+                    )
+                }
+                onDone(true, msg)
+            } catch (t: Throwable) {
+                val cancelled = t is kotlinx.coroutines.CancellationException
+                val errMsg = if (cancelled) {
+                    if (isSk) "Export WAV zrušený." else "WAV export cancelled."
+                } else {
+                    t.message ?: (if (isSk) "Chyba pri exporte WAV." else "WAV export failed.")
+                }
+                _ui.update {
+                    it.copy(
+                        isExportingReaderWav = false,
+                        readerExportProgress = 0f,
+                        readerExportLabel = "",
+                        readerError = if (cancelled) null else errMsg,
+                    )
+                }
+                onDone(false, errMsg)
+            } finally {
+                tmpFile.delete()
+            }
+        }
+    }
+
+    fun cancelReaderWavExport() {
+        readerExportJob?.cancel()
+        readerExportJob = null
+        _ui.update { it.copy(isExportingReaderWav = false, readerExportProgress = 0f, readerExportLabel = "") }
     }
 
     fun setReaderSpeed(speed: Float) {
@@ -1218,6 +1336,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeDocumentReader() {
+        cancelReaderWavExport()
         stopReaderPlayback()
         _ui.update {
             it.copy(
@@ -1248,23 +1367,63 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         readerJob = viewModelScope.launch {
+            var prefetched: Deferred<app.offlinetranslator.engine.SynthesizedAudio?>? = null
             try {
                 for (idx in clampedStart until sections.size) {
                     val cur = _ui.value
                     _ui.update { it.copy(readerIndex = idx) }
-                    val outcome = ttsEngine.speak(
-                        text = sections[idx],
-                        langCode = cur.readerLang,
-                        speed = cur.readerSpeed,
-                        preferredVoiceByLang = cur.preferredTtsVoices,
-                        onEngineResolved = { info ->
-                            _ui.update { it.copy(readerEngineLabel = info.engineLabel) }
-                        },
-                    )
-                    _ui.update { it.copy(readerEngineLabel = outcome.engineLabel) }
+                    val currentAudio = if (prefetched != null) {
+                        val ready = prefetched.await()
+                        prefetched = null
+                        ready
+                    } else {
+                        ttsEngine.synthesizePcm(
+                            text = sections[idx],
+                            langCode = cur.readerLang,
+                            speed = cur.readerSpeed,
+                            preferredVoiceByLang = cur.preferredTtsVoices,
+                            forcedVoiceId = cur.readerVoiceId,
+                        )
+                    }
+
+                    if (currentAudio != null) {
+                        _ui.update { it.copy(readerEngineLabel = currentAudio.engineLabel) }
+                        // Lookahead pre-synthesis: generate next paragraph in parallel while current plays!
+                        if (idx + 1 < sections.size) {
+                            val nextText = sections[idx + 1]
+                            val nextLang = cur.readerLang
+                            val nextSpeed = cur.readerSpeed
+                            val nextPrefs = cur.preferredTtsVoices
+                            val nextVoice = cur.readerVoiceId
+                            prefetched = async(Dispatchers.IO) {
+                                ttsEngine.synthesizePcm(
+                                    text = nextText,
+                                    langCode = nextLang,
+                                    speed = nextSpeed,
+                                    preferredVoiceByLang = nextPrefs,
+                                    forcedVoiceId = nextVoice,
+                                )
+                            }
+                        }
+                        ttsEngine.playPreSynthesized(currentAudio)
+                    } else {
+                        // System offline TTS fallback (when no Sherpa-ONNX pack is installed for this language)
+                        val outcome = ttsEngine.speak(
+                            text = sections[idx],
+                            langCode = cur.readerLang,
+                            speed = cur.readerSpeed,
+                            preferredVoiceByLang = cur.preferredTtsVoices,
+                            forcedVoiceId = cur.readerVoiceId,
+                            onEngineResolved = { info ->
+                                _ui.update { it.copy(readerEngineLabel = info.engineLabel) }
+                            },
+                        )
+                        _ui.update { it.copy(readerEngineLabel = outcome.engineLabel) }
+                    }
                 }
                 _ui.update { it.copy(readerIsPlaying = false) }
             } catch (t: Throwable) {
+                prefetched?.cancel()
                 val cancelled = t is kotlinx.coroutines.CancellationException
                 _ui.update {
                     it.copy(
@@ -1272,6 +1431,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                         readerError = if (cancelled) null else (t.message ?: "TTS playback failed."),
                     )
                 }
+            } finally {
+                prefetched?.cancel()
             }
         }
     }
@@ -2118,12 +2279,31 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         refreshHistory()
     }
 
-    fun clearTranslationMemory() {
-        db.clearTm()
+    fun clearTranslationMemory(onDone: (String) -> Unit = {}) {
+        val count = db.clearTm()
         val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
-        _ui.update {
-            it.copy(statusLine = if (isSk) "Pamäť prekladov vyčistená" else "Translation Memory cleared")
+        val msg = if (isSk) {
+            "Cache prekladov (TM) vyčistená ($count záznamov). História ostala zachovaná."
+        } else {
+            "Translation cache (TM) cleared ($count entries). History kept."
         }
+        _ui.update { it.copy(statusLine = msg) }
+        onDone(msg)
+    }
+
+    fun clearAllHistory(keepFavorites: Boolean = true, onDone: (String) -> Unit = {}) {
+        val count = db.clearHistory(keepFavorites)
+        refreshHistory()
+        val isSk = AppStringsCatalog.resolve(_ui.value.uiLang).code == "sk"
+        val msg = if (isSk) {
+            if (keepFavorites) "História vymazaná ($count záznamov, obľúbené ★ zachované)"
+            else "Celá história vymazaná ($count záznamov)"
+        } else {
+            if (keepFavorites) "History cleared ($count items, ★ favorites kept)"
+            else "All history cleared ($count items)"
+        }
+        _ui.update { it.copy(statusLine = msg) }
+        onDone(msg)
     }
 
     fun restoreFromHistory(item: HistoryItem) {

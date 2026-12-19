@@ -265,4 +265,79 @@ class LanguageCatalogAndSecurityTest {
             assertTrue("Section too long (${sec.length}): $sec", sec.length <= 75)
         }
     }
+
+    @Test
+    fun epubReaderFollowsSpineDecodesEntitiesAndBlocksXxe() {
+        fun buildEpub(ch1: String, ch2: String): ByteArray {
+            val baos = java.io.ByteArrayOutputStream()
+            java.util.zip.ZipOutputStream(baos).use { zos ->
+                fun put(name: String, content: String) {
+                    zos.putNextEntry(java.util.zip.ZipEntry(name))
+                    zos.write(content.toByteArray(Charsets.UTF_8))
+                    zos.closeEntry()
+                }
+                put("mimetype", "application/epub+zip")
+                put(
+                    "META-INF/container.xml",
+                    """<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+                )
+                put(
+                    "OEBPS/content.opf",
+                    """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><manifest><item id="a" href="a_second.xhtml" media-type="application/xhtml+xml"/><item id="b" href="z_first.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="b"/><itemref idref="a"/></spine></package>"""
+                )
+                put("OEBPS/a_second.xhtml", ch2)
+                put("OEBPS/z_first.xhtml", ch1)
+            }
+            return baos.toByteArray()
+        }
+
+        val ch1 = """<?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">
+            <html xmlns="http://www.w3.org/1999/xhtml"><head><title>Skip</title><style>p{color:red}</style></head>
+            <body><h1>Prvá kapitola</h1><p>Dobrý&nbsp;deň &mdash; slovenská kniha.</p></body></html>"""
+        val ch2 = """<?xml version="1.0" encoding="UTF-8"?>
+            <html xmlns="http://www.w3.org/1999/xhtml"><body><p>Druhá kapitola&hellip;</p></body></html>"""
+
+        val (sections, chCount) = app.offlinetranslator.engine.DocumentTranslator.extractEpubSectionsFromBytes(
+            buildEpub(ch1, ch2)
+        )
+        assertEquals(2, chCount)
+        assertEquals("Prvá kapitola", sections[0])
+        assertTrue(sections[1].contains("Dobrý"))
+        assertTrue(sections[1].contains("— slovenská kniha."))
+        assertTrue(sections.last().contains("Druhá kapitola…"))
+        assertTrue(sections.none { it.contains("color:red") })
+
+        val evil = """<?xml version="1.0"?><!DOCTYPE html [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><html><body><p>&xxe;</p></body></html>"""
+        try {
+            app.offlinetranslator.engine.DocumentTranslator.extractEpubSectionsFromBytes(buildEpub(evil, ch2))
+            fail("Expected XXE EPUB to be blocked")
+        } catch (_: IllegalStateException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun ttsPauseCompressionAndWavHeaderValid() {
+        val sr = 1000
+        // 500ms lead + 200ms voice + 800ms pause + 200ms voice + 500ms trail = 2200 samples
+        val raw = FloatArray(2200) { i ->
+            when {
+                i in 500 until 700 -> 0.4f
+                i in 1500 until 1700 -> 0.4f
+                else -> 0.0f
+            }
+        }
+        val tight = app.offlinetranslator.engine.OfflineTtsEngine.compressSpeechPauses(raw, sr, 1.5f)
+        assertTrue("Expected tight length < 650, got ${tight.size}", tight.size < 650)
+        assertTrue("Expected voice preserved (>= 450), got ${tight.size}", tight.size >= 450)
+
+        val hdr = app.offlinetranslator.engine.OfflineTtsEngine.buildWavHeader(22050, 4000L)
+        assertEquals(44, hdr.size)
+        assertEquals("RIFF", String(hdr, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(hdr, 8, 4, Charsets.US_ASCII))
+        assertEquals("data", String(hdr, 36, 4, Charsets.US_ASCII))
+        assertTrue(TtsVoiceCatalog.findById("coqui-sk") != null)
+        assertEquals("piper-sk", TtsVoiceCatalog.recommendedForLanguage("sk")?.id)
+    }
 }

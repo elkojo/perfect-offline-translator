@@ -5,7 +5,7 @@
 - Website: https://offlinetranslator.app/
 - Source Code (MIT): https://github.com/wilderko/perfect-offline-translator
 - Latest Release: https://github.com/wilderko/perfect-offline-translator/releases/latest
-- Current Version: v1.5.4 (2026-12-19)
+- Current Version: v1.5.5 (2026-12-19)
 - Privacy Policy: https://offlinetranslator.app/privacy.html
 
 ## Official Distribution Channels
@@ -19,7 +19,7 @@
 ## Core Capabilities (100% On-Device / Air-Gapped Ready)
 
 - **Context-Aware Neural Translation (55 Languages)**: Uses open-weight Google TranslateGemma 4B (imatrix i1-Q6_K / i1-Q4_K_M on Android; `translategemma:4b` default and optional `translategemma:12b` on Desktop via local Ollama) plus lightweight Tencent Hy-MT3 1.8B for 4–6 GB RAM phones. Preserves idioms, formality/tone presets, custom domain context, glossaries, and code/URL placeholders.
-- **100% Offline PDF & Document Voice Reader (Audiobook Mode)**: Upload any `.pdf` (text or scanned via offline OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, or image in the Files tab and tap **Read aloud** using downloaded Sherpa-ONNX neural voices — zero LLM required, Play/Pause, Next/Prev, tap-to-jump paragraphs, speed (`0.8×–1.5×`), and full-document `.wav` audiobook export on Desktop.
+- **100% Offline EPUB, PDF & Document Voice Reader (Audiobook Mode)**: Upload any `.epub` e-book, `.pdf` (text or scanned via offline OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, or image in the Files tab and tap **Read aloud** using downloaded Sherpa-ONNX neural voices — zero LLM required, gapless lookahead playback, smart pause compression, Play/Pause, Next/Prev, tap-to-jump paragraphs, speaker picker, speed (`0.8×–2.0×`), and full-document `.wav` audiobook export on both Android and Desktop.
 - **Offline Document & Scanned PDF Translation (up to 150 MB)**: Translates `.pdf` (including image-only scanned PDFs via bundled open-source Tesseract 5 OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, and photos while preserving document styles, tables, and embedded images.
 - **Offline Neural TTS & Live 2-Way Speech Interpreter (ASR)**: Powered by Sherpa-ONNX (Kokoro-82M Studio Multi-Lang + Piper VITS across 47+ languages; NVIDIA Parakeet-TDT 0.6B v3 + OpenAI Whisper Large-v3-Turbo + Silero VAD v5).
 - **Hardware Acceleration & Air-Gap Security**: Bundled `llama.cpp` (ARMv9 NEON) + Apache-2.0 Google LiteRT-LM runtime (Tensor NPU/GPU, zero Play Services), in-app **Offline Network Lockdown**, and 1-tap OS Network permission revocation guide for GrapheneOS / Android.

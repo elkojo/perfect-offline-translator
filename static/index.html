@@ -241,7 +241,7 @@
           <div class="section-header">
             <div>
               <h2 data-i18n="doc_title">Offline document translation</h2>
-              <p class="muted" data-i18n="doc_sub">Supports .docx and .odt (preserving styles &amp; tables), .pdf (text &amp; scanned OCR up to 150 MB), images (.png/.jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.</p>
+              <p class="muted" data-i18n="doc_sub">Supports .epub e-books, .pdf (text &amp; scanned OCR up to 150 MB), .docx &amp; .odt (preserving styles &amp; tables), images (.png/.jpg), .md, .txt, and .srt / .vtt subtitles. Files never leave your computer.</p>
             </div>
           </div>
 
@@ -253,10 +253,10 @@
           </div>
 
           <div id="dropzone" class="dropzone">
-            <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.pdf,.srt,.vtt,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" hidden />
+            <input type="file" id="doc-file-input" accept=".txt,.md,.markdown,.docx,.odt,.epub,.pdf,.srt,.vtt,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" hidden />
             <div class="dropzone-icon">📄</div>
             <p class="dropzone-title" data-i18n="drop_prompt">Drag &amp; drop a file here or click to browse</p>
-            <p class="muted small">.pdf (text &amp; scanned OCR, max 150 MB) • .odt • .docx • .png/.jpg (OCR) • .md • .txt • .srt</p>
+            <p class="muted small">.epub • .pdf (text &amp; scanned OCR, max 150 MB) • .odt • .docx • .png/.jpg (OCR) • .md • .txt • .srt</p>
             <button id="pick-file-btn" class="btn btn-secondary" type="button" data-i18n="choose_file">Choose file</button>
           </div>
 
@@ -288,11 +288,14 @@
               </div>
               <div class="row-actions">
                 <select id="reader-lang" class="select-compact" title="Voice language"></select>
+                <select id="reader-voice" class="select-compact" title="Installed voice"></select>
                 <select id="reader-speed" class="select-compact" title="Playback speed">
                   <option value="0.8">0.8×</option>
                   <option value="1.0" selected>1.0×</option>
                   <option value="1.25">1.25×</option>
                   <option value="1.5">1.5×</option>
+                  <option value="1.75">1.75×</option>
+                  <option value="2.0">2.0×</option>
                 </select>
                 <button id="reader-close-btn" class="btn btn-ghost btn-sm" type="button" title="Close">✕</button>
               </div>
@@ -466,7 +469,7 @@
     <div class="modal-card card">
       <div class="modal-head">
         <div>
-          <span class="muted small" style="display:block; color: var(--success); font-weight: 700;">Perfect Offline Translator v1.5.4</span>
+          <span class="muted small" style="display:block; color: var(--success); font-weight: 700;">Perfect Offline Translator v1.5.5</span>
           <h2 id="theme-onboard-title" data-i18n="theme_onboard_title">Choose your theme</h2>
         </div>
       </div>
@@ -585,7 +588,7 @@
       <div class="modal-foot">
         <a href="https://offlinetranslator.app" target="_blank" rel="noopener noreferrer">offlinetranslator.app</a>
         <span>•</span>
-        <span>v1.5.4</span>
+        <span>v1.5.5</span>
       </div>
     </div>
   </div>

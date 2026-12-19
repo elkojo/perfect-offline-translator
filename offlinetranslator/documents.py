@@ -1,14 +1,19 @@
-"""Offline document translation pipeline (.txt, .md, .docx, .pdf, .srt, .vtt)."""
+"""Offline document translation & audiobook extraction pipeline (.txt, .md, .docx, .odt, .epub, .pdf, .srt, .vtt, images)."""
 
 from __future__ import annotations
 
+import html
+import html.entities
 import io
+import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Callable
+from urllib.parse import unquote
 
 from docx import Document
 from pypdf import PdfReader
@@ -28,7 +33,7 @@ from .ocr import IMAGE_EXTENSIONS, ocr_image_bytes, ocr_pdf_page
 from .ollama_client import detect_model_profile
 from .prompts import TranslationContext, build_translation_messages
 
-SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".pdf", ".srt", ".vtt"} | IMAGE_EXTENSIONS
+SUPPORTED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx", ".odt", ".epub", ".pdf", ".srt", ".vtt"} | IMAGE_EXTENSIONS
 MAX_DOCUMENT_BYTES = 150 * 1024 * 1024  # 150 MB raw limit (supports large PDFs & books)
 MAX_ZIP_ENTRIES = 2000
 MAX_ZIP_TOTAL_UNCOMPRESSED = 300 * 1024 * 1024  # 300 MB decompressed limit (zip bomb defense)
@@ -166,6 +171,20 @@ def translate_document(
 
     if ext == ".odt":
         return _translate_odt(
+            engine=engine,
+            out_stem=out_stem,
+            content=content,
+            source_lang=source_lang,
+            target_lang=target_lang,
+            model=model,
+            tone=tone,
+            context_note=context_note,
+            preserve_code=preserve_code,
+            progress_cb=progress_cb,
+        )
+
+    if ext == ".epub":
+        return _translate_epub(
             engine=engine,
             out_stem=out_stem,
             content=content,
@@ -714,6 +733,342 @@ def _translate_subtitles(
     )
 
 
+_XML_PREDEFINED_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
+_EPUB_ENTITY_RE = re.compile(r"&([A-Za-z][A-Za-z0-9]+);")
+_EPUB_HARMLESS_DOCTYPE_RE = re.compile(r"<!DOCTYPE\s+[^>\[\<]+>", re.IGNORECASE)
+_EPUB_BLOCK_TAGS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "figcaption", "dt", "dd", "td", "th"}
+_EPUB_SKIP_TAGS = {"head", "script", "style", "svg", "noscript", "rt"}
+
+
+def _prepare_safe_epub_xml(raw_bytes: bytes) -> str:
+    """Validate EPUB XML/XHTML against XXE/DTD attacks and convert HTML named entities for strict XML parsing."""
+    text = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff")
+    upper = text.upper()
+    if "<!ENTITY" in upper:
+        raise ValueError("Blocked unsafe EPUB XML containing ENTITY declarations (XXE protection).")
+    if "<!DOCTYPE" in upper:
+        # Block any internal DTD subset (`<!DOCTYPE foo [ ... ]>`), allow only harmless XHTML/HTML doctypes.
+        for m in re.finditer(r"<!DOCTYPE[^>]*>", text, re.IGNORECASE):
+            if "[" in m.group(0):
+                raise ValueError("Blocked unsafe EPUB XML containing internal DTD subset (XXE protection).")
+        text = _EPUB_HARMLESS_DOCTYPE_RE.sub("", text)
+        if "<!DOCTYPE" in text.upper():
+            raise ValueError("Blocked unsafe EPUB XML containing malformed DOCTYPE declaration.")
+
+    def _replace_entity(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name in _XML_PREDEFINED_ENTITIES:
+            return match.group(0)
+        cp = html.entities.name2codepoint.get(name)
+        return f"&#{cp};" if cp is not None else match.group(0)
+
+    return _EPUB_ENTITY_RE.sub(_replace_entity, text)
+
+
+class _EpubHtmlTextExtractor(HTMLParser):
+    """Extract clean reading paragraphs from EPUB XHTML/HTML chapters without external dependencies."""
+
+    _BREAK_TAGS = {
+        "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote",
+        "div", "br", "tr", "section", "article", "figcaption", "dt", "dd", "hr",
+    }
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip_depth = 0
+        self._skip_stack: list[str] = []
+        self._buf: list[str] = []
+        self.blocks: list[str] = []
+
+    def _flush(self) -> None:
+        if not self._buf:
+            return
+        text = re.sub(r"\s+", " ", "".join(self._buf)).strip()
+        self._buf.clear()
+        if text:
+            self.blocks.append(text)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t in _EPUB_SKIP_TAGS:
+            self._skip_depth += 1
+            self._skip_stack.append(t)
+            return
+        if self._skip_depth == 0 and t in self._BREAK_TAGS:
+            self._flush()
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if self._skip_stack and self._skip_stack[-1] == t:
+            self._skip_stack.pop()
+            self._skip_depth = max(0, self._skip_depth - 1)
+            return
+        if self._skip_depth == 0 and t in self._BREAK_TAGS:
+            self._flush()
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0 and data:
+            self._buf.append(data)
+
+    def finish(self) -> list[str]:
+        self._flush()
+        return self.blocks
+
+
+def _extract_epub_chapter_text(raw_bytes: bytes) -> list[str]:
+    text = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff")
+    upper = text.upper()
+    if "<!ENTITY" in upper:
+        raise ValueError("Blocked unsafe EPUB chapter containing ENTITY declarations.")
+    parser = _EpubHtmlTextExtractor()
+    parser.feed(text)
+    parser.close()
+    return parser.finish()
+
+
+def _resolve_epub_spine(zf: zipfile.ZipFile) -> tuple[str | None, list[str], str | None]:
+    """Resolve (opf_path, ordered_chapter_paths, dc_language) from an EPUB archive."""
+    names = zf.namelist()
+    lower_map = {n.lower(): n for n in names}
+
+    opf_path: str | None = None
+    container_name = lower_map.get("meta-inf/container.xml")
+    if container_name:
+        try:
+            c_root = ET.fromstring(_prepare_safe_epub_xml(zf.read(container_name)))
+            for el in c_root.iter():
+                local = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+                if local == "rootfile":
+                    fp = (el.attrib.get("full-path") or "").strip().lstrip("/")
+                    if fp:
+                        opf_path = fp if fp in names else lower_map.get(fp.lower())
+                        break
+        except ValueError:
+            raise
+        except Exception:
+            opf_path = None
+
+    if not opf_path:
+        opf_path = next((n for n in names if n.lower().endswith(".opf")), None)
+
+    dc_lang: str | None = None
+    chapters: list[str] = []
+    seen: set[str] = set()
+
+    if opf_path and opf_path in names:
+        opf_dir = posixpath.dirname(opf_path)
+        opf_root = ET.fromstring(_prepare_safe_epub_xml(zf.read(opf_path)))
+        manifest: dict[str, tuple[str, str]] = {}
+        for el in opf_root.iter():
+            local = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+            if local == "language" and not dc_lang and (el.text or "").strip():
+                dc_lang = (el.text or "").strip()
+            elif local == "item":
+                item_id = (el.attrib.get("id") or "").strip()
+                href = (el.attrib.get("href") or "").strip()
+                mtype = (el.attrib.get("media-type") or "").strip().lower()
+                if item_id and href:
+                    manifest[item_id] = (href, mtype)
+
+        for el in opf_root.iter():
+            local = el.tag.split("}")[-1] if "}" in el.tag else el.tag
+            if local != "itemref":
+                continue
+            idref = (el.attrib.get("idref") or "").strip()
+            if idref not in manifest:
+                continue
+            href, mtype = manifest[idref]
+            href_clean = unquote(href.split("#", 1)[0]).strip()
+            if not href_clean:
+                continue
+            joined = posixpath.normpath(posixpath.join(opf_dir, href_clean)) if opf_dir else posixpath.normpath(href_clean)
+            joined = joined.lstrip("/")
+            if joined.startswith("..") or "/../" in f"/{joined}/":
+                raise ValueError(f"Blocked unsafe EPUB chapter path: {href!r}")
+            actual = joined if joined in names else lower_map.get(joined.lower())
+            if not actual or actual in seen:
+                continue
+            ext = Path(actual).suffix.lower()
+            if "html" in mtype or ext in {".xhtml", ".html", ".htm"}:
+                seen.add(actual)
+                chapters.append(actual)
+
+    if not chapters:
+        for n in sorted(names):
+            ext = Path(n).suffix.lower()
+            if ext in {".xhtml", ".html", ".htm"} and n not in seen:
+                seen.add(n)
+                chapters.append(n)
+
+    return opf_path, chapters, dc_lang
+
+
+def _local_tag(el: ET.Element) -> str:
+    return el.tag.split("}")[-1].lower() if "}" in el.tag else el.tag.lower()
+
+
+def _has_nested_block_or_media(el: ET.Element) -> tuple[bool, bool]:
+    """Return (has_nested_block, has_embedded_media) for descendants of an XHTML element."""
+    has_block = False
+    has_media = False
+    for child in el.iter():
+        if child is el:
+            continue
+        t = _local_tag(child)
+        if t in _EPUB_BLOCK_TAGS:
+            has_block = True
+        if t in {"img", "svg", "image", "audio", "video"}:
+            has_media = True
+    return has_block, has_media
+
+
+def _translate_epub(
+    *,
+    engine: TranslationEngine,
+    out_stem: str,
+    content: bytes,
+    source_lang: str,
+    target_lang: str,
+    model: str | None,
+    tone: str,
+    context_note: str,
+    preserve_code: bool,
+    progress_cb: ProgressCallback | None,
+) -> DocumentTranslationResult:
+    """Translate an .epub e-book completely offline while preserving chapters, CSS, cover, and images."""
+    _validate_zip_archive(content)
+    with zipfile.ZipFile(io.BytesIO(content), "r") as zin:
+        entries = {info.filename: zin.read(info.filename) for info in zin.infolist()}
+        opf_path, chapter_paths, dc_lang = _resolve_epub_spine(zin)
+
+    if not chapter_paths:
+        raise ValueError("Invalid .epub file: no readable XHTML/HTML chapters found.")
+
+    # Parse every chapter XML safely and gather translatable leaf block units
+    parsed_chapters: list[tuple[str, ET.Element, list[tuple[ET.Element, str]]]] = []
+    all_samples: list[str] = []
+    for ch_path in chapter_paths:
+        raw_ch = entries.get(ch_path)
+        if not raw_ch:
+            continue
+        try:
+            root = ET.fromstring(_prepare_safe_epub_xml(raw_ch))
+        except ValueError:
+            raise
+        except Exception:
+            # Skip unparseable HTML fragments without failing the entire book
+            continue
+
+        units: list[tuple[ET.Element, str]] = []
+        for el in root.iter():
+            tag = _local_tag(el)
+            if tag not in _EPUB_BLOCK_TAGS and tag != "title":
+                continue
+            has_block, has_media = _has_nested_block_or_media(el)
+            if has_block or has_media:
+                continue
+            txt = re.sub(r"\s+", " ", "".join(el.itertext())).strip()
+            if not txt:
+                continue
+            units.append((el, txt))
+            if len(all_samples) < 30:
+                all_samples.append(txt)
+        if units:
+            parsed_chapters.append((ch_path, root, units))
+
+    total_units = sum(len(u) for _, _, u in parsed_chapters)
+    if total_units == 0:
+        if any(k.lower() == "meta-inf/encryption.xml" for k in entries):
+            raise ValueError("This .epub appears to be DRM-protected (encrypted chapters cannot be read offline).")
+        raise ValueError("EPUB contains no readable text to translate.")
+
+    if source_lang == "auto":
+        resolved_src = detect_language("\n".join(all_samples)).code
+    else:
+        resolved_src = get_language(source_lang).code
+    resolved_tgt = get_language(target_lang).code
+    model_name, model_profile = engine.resolve_model(model)
+    glossary = engine.storage.get_active_glossary_map(resolved_src, resolved_tgt)
+
+    translated_preview_lines: list[str] = []
+    prev_src = ""
+    prev_tgt = ""
+    done = 0
+
+    for ch_idx, (ch_path, root, units) in enumerate(parsed_chapters, start=1):
+        for el, txt in units:
+            done += 1
+            if progress_cb:
+                progress_cb(done - 1, total_units, f"EPUB ch {ch_idx}/{len(parsed_chapters)} ({done}/{total_units})")
+            translated = _translate_unit_with_context(
+                engine,
+                text=txt,
+                source_lang_code=resolved_src,
+                target_lang_code=resolved_tgt,
+                model_name=model_name,
+                model_profile=model_profile,
+                tone=tone,
+                context_note=context_note,
+                glossary=glossary,
+                prev_source=prev_src,
+                prev_translation=prev_tgt,
+                preserve_code=preserve_code,
+            )
+            # Replace element content cleanly while keeping element tag & CSS attributes
+            for child in list(el):
+                el.remove(child)
+            el.text = translated
+            translated_preview_lines.append(translated)
+            prev_src = extract_context_tail(txt)
+            prev_tgt = extract_context_tail(translated)
+
+        # Register clean XHTML default namespace so output stays valid EPUB XHTML
+        ET.register_namespace("", "http://www.w3.org/1999/xhtml")
+        xml_out = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        entries[ch_path] = xml_out
+
+    # Update <dc:language> in OPF metadata to target language when present
+    if opf_path and opf_path in entries:
+        try:
+            opf_root = ET.fromstring(_prepare_safe_epub_xml(entries[opf_path]))
+            for el in opf_root.iter():
+                if _local_tag(el) == "language":
+                    el.text = resolved_tgt
+                    break
+            entries[opf_path] = ET.tostring(opf_root, encoding="utf-8", xml_declaration=True)
+        except Exception:
+            pass
+
+    if progress_cb:
+        progress_cb(total_units, total_units, "Done")
+
+    # Write valid EPUB OCF ZIP with uncompressed `mimetype` entry FIRST
+    out_buf = io.BytesIO()
+    with zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as zout:
+        if "mimetype" in entries:
+            zout.writestr("mimetype", entries["mimetype"], compress_type=zipfile.ZIP_STORED)
+        else:
+            zout.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for name, data in entries.items():
+            if name == "mimetype":
+                continue
+            zout.writestr(name, data)
+
+    preview_text, preview_truncated, total_chars = _make_preview("\n\n".join(translated_preview_lines))
+    return DocumentTranslationResult(
+        output_bytes=out_buf.getvalue(),
+        output_filename=f"{out_stem}.epub",
+        mime_type="application/epub+zip",
+        units_translated=total_units,
+        source_lang=resolved_src,
+        target_lang=resolved_tgt,
+        model=model_name,
+        preview_text=preview_text,
+        preview_truncated=preview_truncated,
+        total_chars=total_chars,
+    )
+
+
 @dataclass
 class ExtractedDocument:
     filename: str
@@ -852,6 +1207,16 @@ def extract_document_text(
                 txt = "".join(el.itertext()).strip()
                 if txt:
                     extracted_blocks.append(txt)
+    elif ext == ".epub":
+        _validate_zip_archive(content)
+        with zipfile.ZipFile(io.BytesIO(content), "r") as zin:
+            _, chapter_paths, _ = _resolve_epub_spine(zin)
+            pages_count = len(chapter_paths)
+            has_encryption = any(n.lower() == "meta-inf/encryption.xml" for n in zin.namelist())
+            for ch_path in chapter_paths:
+                extracted_blocks.extend(_extract_epub_chapter_text(zin.read(ch_path)))
+        if not extracted_blocks and has_encryption:
+            raise ValueError("This .epub appears to be DRM-protected (encrypted chapters cannot be read offline).")
     elif ext == ".pdf":
         reader = PdfReader(io.BytesIO(content))
         pages_count = len(reader.pages)

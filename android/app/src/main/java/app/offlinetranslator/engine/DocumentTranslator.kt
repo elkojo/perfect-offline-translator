@@ -14,6 +14,7 @@ import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.URLDecoder
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -68,6 +69,264 @@ class DocumentTranslator(
         private val SENTENCE_SPLIT_RE = Regex("(?<=[.!?\\u2026])\\s+")
         private val PAGE_MARKER_RE = Regex("^\\s*(?:<!--\\s*Page\\s+\\d+\\s*-->|#{1,6}\\s*Page\\s+\\d+|---+)\\s*$", RegexOption.IGNORE_CASE)
         private val SRT_TS_RE = Regex("^\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s*-->\\s*\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}")
+
+        private val EPUB_BLOCK_TAGS = setOf(
+            "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "figcaption", "dt", "dd", "td", "th"
+        )
+        private val EPUB_MEDIA_TAGS = setOf("img", "svg", "image", "audio", "video")
+        private val EPUB_HARMLESS_DOCTYPE_RE = Regex("<!DOCTYPE\\s+[^>\\[<]+>", RegexOption.IGNORE_CASE)
+        private val EPUB_ENTITY_RE = Regex("&([A-Za-z][A-Za-z0-9]+);")
+        private val EPUB_NUM_ENTITY_RE = Regex("&#(x?[0-9A-Fa-f]+);")
+        private val EPUB_SKIP_BLOCK_RE = Regex("<(head|script|style|svg|noscript|rt)\\b[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)
+        private val EPUB_BREAK_TAG_RE = Regex("</?(?:p|h[1-6]|li|blockquote|div|br|tr|section|article|figcaption|dt|dd|hr)\\b[^>]*>", RegexOption.IGNORE_CASE)
+        private val EPUB_ANY_TAG_RE = Regex("<[^>]+>")
+
+        private val HTML_ENTITY_CODEPOINTS: Map<String, Int> = mapOf(
+            "nbsp" to 160, "shy" to 173, "copy" to 169, "reg" to 174, "trade" to 8482,
+            "mdash" to 8212, "ndash" to 8211, "hellip" to 8230,
+            "lsquo" to 8216, "rsquo" to 8217, "sbquo" to 8218,
+            "ldquo" to 8220, "rdquo" to 8221, "bdquo" to 8222,
+            "laquo" to 171, "raquo" to 187, "lsaquo" to 8249, "rsaquo" to 8250,
+            "bull" to 8226, "middot" to 183, "sect" to 167, "para" to 182,
+            "deg" to 176, "plusmn" to 177, "times" to 215, "divide" to 247,
+            "euro" to 8364, "pound" to 163, "yen" to 165, "cent" to 162,
+            "thinsp" to 8201, "ensp" to 8194, "emsp" to 8195, "zwnj" to 8204, "zwj" to 8205,
+        )
+
+        private fun decodeUriPath(raw: String): String = try {
+            URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+        } catch (_: Throwable) {
+            raw
+        }
+
+        private fun normalizePosixPath(baseDir: String, relHref: String): String {
+            val clean = decodeUriPath(relHref.substringBefore('#').trim())
+            val combined = if (baseDir.isNotEmpty() && !clean.startsWith("/")) "$baseDir/$clean" else clean
+            val stack = ArrayDeque<String>()
+            for (part in combined.split('/')) {
+                when {
+                    part.isEmpty() || part == "." -> continue
+                    part == ".." -> {
+                        if (stack.isEmpty()) error("Blocked unsafe EPUB chapter path traversal: $relHref")
+                        stack.removeLast()
+                    }
+                    else -> stack.addLast(part)
+                }
+            }
+            return stack.joinToString("/")
+        }
+
+        internal fun readZipEntriesSafe(bytes: ByteArray): LinkedHashMap<String, ByteArray> {
+            val map = linkedMapOf<String, ByteArray>()
+            var totalUncompressed = 0L
+            var entryCount = 0
+            ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    val name = entry.name
+                    if (name.startsWith("/") || name.startsWith("\\") || name.contains("..")) {
+                        error("Blocked unsafe ZIP archive (path traversal: $name).")
+                    }
+                    if (!entry.isDirectory) {
+                        entryCount++
+                        if (entryCount > MAX_ZIP_ENTRIES) {
+                            error("Document archive contains too many entries (limit $MAX_ZIP_ENTRIES).")
+                        }
+                        val baos = ByteArrayOutputStream()
+                        val buf = ByteArray(32 * 1024)
+                        var entryBytes = 0L
+                        while (true) {
+                            val n = zis.read(buf)
+                            if (n <= 0) break
+                            entryBytes += n
+                            totalUncompressed += n
+                            if (entryBytes > MAX_ZIP_ENTRY_BYTES || totalUncompressed > MAX_ZIP_TOTAL_BYTES) {
+                                error("Document archive exceeds decompression safety limit (ZIP bomb protection).")
+                            }
+                            baos.write(buf, 0, n)
+                        }
+                        map[name] = baos.toByteArray()
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+            return map
+        }
+
+        internal fun prepareSafeEpubXml(bytes: ByteArray): ByteArray {
+            var text = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+            if (text.contains("<!ENTITY", ignoreCase = true)) {
+                error("Blocked unsafe EPUB XML containing ENTITY declarations (XXE protection).")
+            }
+            if (text.contains("<!DOCTYPE", ignoreCase = true)) {
+                for (m in Regex("<!DOCTYPE[^>]*>", RegexOption.IGNORE_CASE).findAll(text)) {
+                    if (m.value.contains('[')) {
+                        error("Blocked unsafe EPUB XML containing internal DTD subset (XXE protection).")
+                    }
+                }
+                text = EPUB_HARMLESS_DOCTYPE_RE.replace(text, "")
+                if (text.contains("<!DOCTYPE", ignoreCase = true)) {
+                    error("Blocked unsafe EPUB XML containing malformed DOCTYPE declaration.")
+                }
+            }
+            text = EPUB_ENTITY_RE.replace(text) { m ->
+                val name = m.groupValues[1]
+                when (name) {
+                    "amp", "lt", "gt", "quot", "apos" -> m.value
+                    else -> HTML_ENTITY_CODEPOINTS[name]?.let { "&#$it;" } ?: m.value
+                }
+            }
+            return text.toByteArray(Charsets.UTF_8)
+        }
+
+        internal fun parseEpubXml(bytes: ByteArray): org.w3c.dom.Document {
+            val safeBytes = prepareSafeEpubXml(bytes)
+            val factory = DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                isExpandEntityReferences = false
+                try { isXIncludeAware = false } catch (_: Throwable) {}
+                listOf(
+                    "http://apache.org/xml/features/disallow-doctype-decl" to true,
+                    "http://xml.org/sax/features/external-general-entities" to false,
+                    "http://xml.org/sax/features/external-parameter-entities" to false,
+                    "http://apache.org/xml/features/nonvalidating/load-external-dtd" to false,
+                ).forEach { (feat, value) ->
+                    try { setFeature(feat, value) } catch (_: Throwable) {}
+                }
+            }
+            return factory.newDocumentBuilder().parse(ByteArrayInputStream(safeBytes))
+        }
+
+        private fun decodeHtmlEntities(input: String): String {
+            var out = EPUB_NUM_ENTITY_RE.replace(input) { m ->
+                val raw = m.groupValues[1]
+                val cp = if (raw.startsWith("x", true)) raw.substring(1).toIntOrNull(16) else raw.toIntOrNull(10)
+                if (cp != null && cp in 1..0x10FFFF) String(Character.toChars(cp)) else m.value
+            }
+            out = EPUB_ENTITY_RE.replace(out) { m ->
+                when (val name = m.groupValues[1]) {
+                    "amp" -> "&"
+                    "lt" -> "<"
+                    "gt" -> ">"
+                    "quot" -> "\""
+                    "apos" -> "'"
+                    else -> HTML_ENTITY_CODEPOINTS[name]?.let { String(Character.toChars(it)) } ?: m.value
+                }
+            }
+            return out
+        }
+
+        fun extractEpubChapterBlocks(rawHtml: String): List<String> {
+            if (rawHtml.contains("<!ENTITY", ignoreCase = true)) {
+                error("Blocked unsafe EPUB chapter containing ENTITY declarations.")
+            }
+            val cleaned = rawHtml.removePrefix("\uFEFF")
+                .replace(Regex("<!--[\\s\\S]*?-->"), " ")
+                .replace(EPUB_SKIP_BLOCK_RE, " ")
+                .replace(EPUB_BREAK_TAG_RE, "\n\n")
+                .replace(EPUB_ANY_TAG_RE, " ")
+            return cleaned.split(Regex("\n{2,}"))
+                .map { decodeHtmlEntities(it).replace(Regex("\\s+"), " ").trim() }
+                .filter { it.isNotEmpty() }
+        }
+
+        internal data class EpubSpineInfo(
+            val opfPath: String?,
+            val chapterPaths: List<String>,
+            val hasEncryptionXml: Boolean,
+        )
+
+        internal fun resolveEpubSpine(entries: Map<String, ByteArray>): EpubSpineInfo {
+            val lowerMap = entries.keys.associateBy { it.lowercase() }
+            var opfPath: String? = null
+            val containerName = lowerMap["meta-inf/container.xml"]
+            if (containerName != null) {
+                val cDoc = parseEpubXml(entries[containerName]!!)
+                val all = cDoc.getElementsByTagName("*")
+                for (i in 0 until all.length) {
+                    val el = all.item(i) as? Element ?: continue
+                    val local = (el.localName ?: el.tagName).substringAfter(':')
+                    if (local.equals("rootfile", ignoreCase = true)) {
+                        val fp = el.getAttribute("full-path").trim().trimStart('/')
+                        if (fp.isNotEmpty()) {
+                            opfPath = if (entries.containsKey(fp)) fp else lowerMap[fp.lowercase()]
+                            break
+                        }
+                    }
+                }
+            }
+            if (opfPath == null) {
+                opfPath = entries.keys.firstOrNull { it.endsWith(".opf", ignoreCase = true) }
+            }
+
+            val chapters = mutableListOf<String>()
+            val seen = mutableSetOf<String>()
+            if (opfPath != null && entries.containsKey(opfPath)) {
+                val opfDir = if ('/' in opfPath) opfPath.substringBeforeLast('/') else ""
+                val opfDoc = parseEpubXml(entries[opfPath]!!)
+                val manifest = mutableMapOf<String, Pair<String, String>>()
+                val all = opfDoc.getElementsByTagName("*")
+                for (i in 0 until all.length) {
+                    val el = all.item(i) as? Element ?: continue
+                    val local = (el.localName ?: el.tagName).substringAfter(':')
+                    if (local.equals("item", ignoreCase = true)) {
+                        val id = el.getAttribute("id").trim()
+                        val href = el.getAttribute("href").trim()
+                        val mtype = el.getAttribute("media-type").trim().lowercase()
+                        if (id.isNotEmpty() && href.isNotEmpty()) {
+                            manifest[id] = href to mtype
+                        }
+                    }
+                }
+                for (i in 0 until all.length) {
+                    val el = all.item(i) as? Element ?: continue
+                    val local = (el.localName ?: el.tagName).substringAfter(':')
+                    if (!local.equals("itemref", ignoreCase = true)) continue
+                    val idref = el.getAttribute("idref").trim()
+                    val (href, mtype) = manifest[idref] ?: continue
+                    val norm = normalizePosixPath(opfDir, href)
+                    val actual = if (entries.containsKey(norm)) norm else lowerMap[norm.lowercase()]
+                    if (actual != null && actual !in seen) {
+                        val lowerActual = actual.lowercase()
+                        if ("html" in mtype || lowerActual.endsWith(".xhtml") || lowerActual.endsWith(".html") || lowerActual.endsWith(".htm")) {
+                            seen += actual
+                            chapters += actual
+                        }
+                    }
+                }
+            }
+
+            if (chapters.isEmpty()) {
+                for (name in entries.keys.sorted()) {
+                    val lower = name.lowercase()
+                    if ((lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) && name !in seen) {
+                        seen += name
+                        chapters += name
+                    }
+                }
+            }
+            return EpubSpineInfo(
+                opfPath = opfPath,
+                chapterPaths = chapters,
+                hasEncryptionXml = lowerMap.containsKey("meta-inf/encryption.xml"),
+            )
+        }
+
+        /** Extract ordered speech sections and chapter count directly from EPUB bytes (100% offline, JVM-testable). */
+        fun extractEpubSectionsFromBytes(epubBytes: ByteArray): Pair<List<String>, Int> {
+            val entries = readZipEntriesSafe(epubBytes)
+            val spine = resolveEpubSpine(entries)
+            val blocks = mutableListOf<String>()
+            for (chPath in spine.chapterPaths) {
+                val raw = entries[chPath]?.toString(Charsets.UTF_8) ?: continue
+                blocks += extractEpubChapterBlocks(raw)
+            }
+            if (blocks.isEmpty() && spine.hasEncryptionXml) {
+                error("This .epub appears to be DRM-protected (encrypted chapters cannot be read offline).")
+            }
+            return splitForSpeech(blocks.joinToString("\n\n")) to spine.chapterPaths.size
+        }
 
         /** Clean extracted PDF/Markdown text and split into natural speech-sized paragraphs. */
         fun splitForSpeech(rawText: String, maxChars: Int = 420): List<String> {
@@ -219,6 +478,7 @@ class DocumentTranslator(
         when (ext) {
             ".docx" -> translateDocx(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
             ".odt" -> translateOdt(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
+            ".epub" -> translateEpub(rawBytes, outName, sourceLang, targetLang, translateUnit, onProgress)
             ".txt", ".md", ".markdown" -> translatePlainText(
                 rawBytes,
                 outName,
@@ -228,7 +488,7 @@ class DocumentTranslator(
                 translateUnit,
                 onProgress,
             )
-            else -> error("Unsupported format '$ext'. Supported: .pdf, .odt, .docx, .txt, .md, .png, .jpg, .webp")
+            else -> error("Unsupported format '$ext'. Supported: .epub, .pdf, .odt, .docx, .txt, .md, .png, .jpg, .webp")
         }
     }
 
@@ -571,6 +831,142 @@ class DocumentTranslator(
         )
     }
 
+    private fun hasNestedBlockOrMedia(el: Element): Boolean {
+        val descendants = el.getElementsByTagName("*")
+        for (i in 0 until descendants.length) {
+            val child = descendants.item(i) as? Element ?: continue
+            val tag = (child.localName ?: child.tagName).substringAfter(':').lowercase()
+            if (tag in EPUB_BLOCK_TAGS || tag in EPUB_MEDIA_TAGS) return true
+        }
+        return false
+    }
+
+    private suspend fun translateEpub(
+        rawBytes: ByteArray,
+        outName: String,
+        sourceLang: String,
+        targetLang: String,
+        translateUnit: suspend (String, String, String, String, String) -> String,
+        onProgress: (Int, Int, String) -> Unit,
+    ): AndroidDocResult {
+        val entries = readZipEntriesSafe(rawBytes)
+        val spine = resolveEpubSpine(entries)
+        if (spine.chapterPaths.isEmpty()) {
+            error("Invalid .epub file: no readable XHTML/HTML chapters found.")
+        }
+
+        data class ParsedChapter(
+            val path: String,
+            val doc: org.w3c.dom.Document,
+            val units: List<Pair<Element, String>>,
+        )
+
+        val parsed = mutableListOf<ParsedChapter>()
+        val samples = mutableListOf<String>()
+
+        for (chPath in spine.chapterPaths) {
+            val chBytes = entries[chPath] ?: continue
+            val doc = try {
+                parseEpubXml(chBytes)
+            } catch (t: IllegalStateException) {
+                throw t
+            } catch (_: Throwable) {
+                continue
+            }
+            val all = doc.getElementsByTagName("*")
+            val units = mutableListOf<Pair<Element, String>>()
+            for (i in 0 until all.length) {
+                val el = all.item(i) as? Element ?: continue
+                val tag = (el.localName ?: el.tagName).substringAfter(':').lowercase()
+                if (tag !in EPUB_BLOCK_TAGS && tag != "title") continue
+                if (hasNestedBlockOrMedia(el)) continue
+                val txt = (el.textContent ?: "").replace(Regex("\\s+"), " ").trim()
+                if (txt.isEmpty()) continue
+                units += el to txt
+                if (samples.size < 30) samples += txt
+            }
+            if (units.isNotEmpty()) {
+                parsed += ParsedChapter(chPath, doc, units)
+            }
+        }
+
+        val totalUnits = parsed.sumOf { it.units.size }
+        if (totalUnits == 0) {
+            if (spine.hasEncryptionXml) {
+                error("This .epub appears to be DRM-protected (encrypted chapters cannot be translated offline).")
+            }
+            error("EPUB contains no readable text to translate.")
+        }
+
+        val resolvedSrc = if (sourceLang == "auto") {
+            LanguageDetector.detect(samples.joinToString("\n")).code
+        } else {
+            sourceLang
+        }
+
+        val preview = mutableListOf<String>()
+        var prevSrc = ""
+        var prevTgt = ""
+        var done = 0
+
+        for ((chIdx, ch) in parsed.withIndex()) {
+            for ((el, txt) in ch.units) {
+                if (!coroutineContext.isActive) error("Document translation cancelled.")
+                done++
+                onProgress(done - 1, totalUnits, "EPUB ${chIdx + 1}/${parsed.size} ($done/$totalUnits)")
+                val translated = translateUnit(txt, resolvedSrc, targetLang, prevSrc, prevTgt)
+                while (el.firstChild != null) {
+                    el.removeChild(el.firstChild)
+                }
+                el.appendChild(ch.doc.createTextNode(translated))
+                preview += translated
+                prevSrc = txt.takeLast(240)
+                prevTgt = translated.takeLast(240)
+            }
+            entries[ch.path] = serializeXml(ch.doc)
+        }
+
+        // Update <dc:language> metadata in OPF file when present
+        val opfPath = spine.opfPath
+        if (opfPath != null && entries.containsKey(opfPath)) {
+            try {
+                val opfDoc = parseEpubXml(entries[opfPath]!!)
+                val all = opfDoc.getElementsByTagName("*")
+                for (i in 0 until all.length) {
+                    val el = all.item(i) as? Element ?: continue
+                    val local = (el.localName ?: el.tagName).substringAfter(':')
+                    if (local.equals("language", ignoreCase = true)) {
+                        el.textContent = targetLang
+                        break
+                    }
+                }
+                entries[opfPath] = serializeXml(opfDoc)
+            } catch (_: Throwable) {
+                // Keep original OPF if metadata update fails
+            }
+        }
+
+        if (!entries.containsKey("mimetype")) {
+            entries["mimetype"] = "application/epub+zip".toByteArray(Charsets.US_ASCII)
+        }
+
+        onProgress(totalUnits, totalUnits, "Done")
+        val outBytes = writeZipEntries(entries, storeMimetypeFirst = true)
+        val outFile = File(outDir, outName).apply { writeBytes(outBytes) }
+        val fullPreview = preview.joinToString("\n\n")
+        return AndroidDocResult(
+            outputFile = outFile,
+            outputFilename = outName,
+            mimeType = "application/epub+zip",
+            unitsTranslated = totalUnits,
+            sourceLang = resolvedSrc,
+            targetLang = targetLang,
+            previewText = fullPreview.take(MAX_PREVIEW_CHARS),
+            previewTruncated = fullPreview.length > MAX_PREVIEW_CHARS,
+            totalChars = fullPreview.length,
+        )
+    }
+
     private fun findFirstChildSpan(el: Element, textNs: String): Element? {
         val children = el.childNodes
         for (i in 0 until children.length) {
@@ -582,43 +978,8 @@ class DocumentTranslator(
         return null
     }
 
-    private fun readZipEntries(bytes: ByteArray): LinkedHashMap<String, ByteArray> {
-        val map = linkedMapOf<String, ByteArray>()
-        var totalUncompressed = 0L
-        var entryCount = 0
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                val name = entry.name
-                if (name.startsWith("/") || name.startsWith("\\") || name.contains("..")) {
-                    error("Blocked unsafe ZIP archive (path traversal: $name).")
-                }
-                if (!entry.isDirectory) {
-                    entryCount++
-                    if (entryCount > MAX_ZIP_ENTRIES) {
-                        error("Document archive contains too many entries (limit $MAX_ZIP_ENTRIES).")
-                    }
-                    val baos = ByteArrayOutputStream()
-                    val buf = ByteArray(32 * 1024)
-                    var entryBytes = 0L
-                    while (true) {
-                        val n = zis.read(buf)
-                        if (n <= 0) break
-                        entryBytes += n
-                        totalUncompressed += n
-                        if (entryBytes > MAX_ZIP_ENTRY_BYTES || totalUncompressed > MAX_ZIP_TOTAL_BYTES) {
-                            error("Document archive exceeds decompression safety limit (ZIP bomb protection).")
-                        }
-                        baos.write(buf, 0, n)
-                    }
-                    map[name] = baos.toByteArray()
-                }
-                zis.closeEntry()
-                entry = zis.nextEntry
-            }
-        }
-        return map
-    }
+    private fun readZipEntries(bytes: ByteArray): LinkedHashMap<String, ByteArray> =
+        readZipEntriesSafe(bytes)
 
     private fun writeZipEntries(entries: Map<String, ByteArray>, storeMimetypeFirst: Boolean): ByteArray {
         val baos = ByteArrayOutputStream()
@@ -750,6 +1111,12 @@ class DocumentTranslator(
                         if (txt.isNotEmpty()) blocks += txt
                     }
                 }
+            }
+            ".epub" -> {
+                onProgress(0, 1, "Reading EPUB...")
+                val (epubSections, chCount) = extractEpubSectionsFromBytes(readStreamBounded(uri, filename))
+                pagesCount = chCount
+                blocks += epubSections
             }
             ".srt", ".vtt" -> {
                 val raw = readStreamBounded(uri, filename).toString(Charsets.UTF_8).replace("\r\n", "\n")

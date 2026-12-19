@@ -81,8 +81,9 @@ TTS_VOICES: tuple[TtsVoiceSpec, ...] = (
         132_400_000,
         featured=True,
     ),
-    TtsVoiceSpec("piper-sk", "Slovenčina • Lili (Piper Neural)", "Piper Neural", "vits", ("sk",), "vits-piper-sk_SK-lili-medium-int8.tar.bz2", "21 MB", 21_300_000, featured=True),
-    TtsVoiceSpec("piper-cs", "Čeština • Jirka (Piper Neural)", "Piper Neural", "vits", ("cs",), "vits-piper-cs_CZ-jirka-medium-int8.tar.bz2", "21 MB", 21_000_000, featured=True),
+    TtsVoiceSpec("piper-sk", "Slovenčina • Lili ♀ (Piper Neural)", "Piper Neural", "vits", ("sk",), "vits-piper-sk_SK-lili-medium-int8.tar.bz2", "21 MB", 21_300_000, featured=True),
+    TtsVoiceSpec("coqui-sk", "Slovenčina • Coqui VITS (alt. hlas)", "Coqui Neural", "vits", ("sk",), "vits-coqui-sk-cv.tar.bz2", "67 MB", 67_066_628),
+    TtsVoiceSpec("piper-cs", "Čeština • Jirka ♂ (Piper Neural)", "Piper Neural", "vits", ("cs",), "vits-piper-cs_CZ-jirka-medium-int8.tar.bz2", "21 MB", 21_000_000, featured=True),
     TtsVoiceSpec("piper-de", "Deutsch • Thorsten (Piper Neural)", "Piper Neural", "vits", ("de",), "vits-piper-de_DE-thorsten-medium-int8.tar.bz2", "21 MB", 20_900_000, featured=True),
     TtsVoiceSpec("piper-en", "English • Lessac (Piper Lite)", "Piper Neural", "vits", ("en",), "vits-piper-en_US-lessac-medium-int8.tar.bz2", "21 MB", 21_000_000),
     TtsVoiceSpec("piper-fr", "Français • Siwis (Piper Neural)", "Piper Neural", "vits", ("fr", "fr-CA"), "vits-piper-fr_FR-siwis-medium-int8.tar.bz2", "21 MB", 20_900_000),
@@ -104,7 +105,7 @@ TTS_VOICES: tuple[TtsVoiceSpec, ...] = (
     TtsVoiceSpec("coqui-bg", "Български (Coqui VITS)", "Coqui Neural", "vits", ("bg",), "vits-coqui-bg-cv.tar.bz2", "67 MB", 67_000_000),
     TtsVoiceSpec("coqui-hr", "Hrvatski (Coqui VITS)", "Coqui Neural", "vits", ("hr",), "vits-coqui-hr-cv.tar.bz2", "67 MB", 67_100_000),
     TtsVoiceSpec("piper-sr", "Srpski (Piper Neural)", "Piper Neural", "vits", ("sr",), "vits-piper-sr_RS-serbski_institut-medium-int8.tar.bz2", "23 MB", 23_400_000),
-    TtsVoiceSpec("piper-sl", "Slovenščina • Artur (Piper Neural)", "Piper Neural", "vits", ("sl",), "vits-piper-sl_SI-artur-medium-int8.tar.bz2", "21 MB", 21_400_000),
+    TtsVoiceSpec("piper-sl", "Slovenščina (Slovenian) • Artur ♂ (Piper Neural)", "Piper Neural", "vits", ("sl",), "vits-piper-sl_SI-artur-medium-int8.tar.bz2", "21 MB", 21_400_000),
     TtsVoiceSpec("piper-el", "Ελληνικά • Rapunzelina (Piper Neural)", "Piper Neural", "vits", ("el",), "vits-piper-el_GR-rapunzelina-low-int8.tar.bz2", "21 MB", 21_100_000),
     TtsVoiceSpec("piper-tr", "Türkçe • DFKI (Piper Neural)", "Piper Neural", "vits", ("tr",), "vits-piper-tr_TR-dfki-medium-int8.tar.bz2", "21 MB", 21_100_000),
     TtsVoiceSpec("piper-lt", "Lietuvių • Ingutė (Piper Neural)", "Piper Neural", "vits", ("lt",), "vits-piper-lt_LT-ingute-medium-int8.tar.bz2", "21 MB", 21_200_000),
@@ -165,6 +166,53 @@ def _find_onnx(voice_dir: Path) -> Path | None:
         if "int8" in f.name.lower():
             return f
     return onnx_files[0] if onnx_files else None
+
+
+def compress_speech_pauses(
+    samples: list[float],
+    sample_rate: int,
+    speed: float = 1.0,
+    threshold: float = 0.008,
+) -> list[float]:
+    """Trim dead leading/trailing air and compress overly long Piper/VITS internal pauses."""
+    n = len(samples)
+    if n == 0 or sample_rate <= 0:
+        return list(samples)
+
+    spd = max(0.6, min(2.0, float(speed)))
+    lead_keep = int(sample_rate * 0.015)
+    trail_keep = int(sample_rate * 0.035)
+    max_internal_pause = int(sample_rate * max(0.08, min(0.22, 0.18 / spd)))
+
+    first_voice = -1
+    for i, s in enumerate(samples):
+        if abs(s) >= threshold:
+            first_voice = i
+            break
+    if first_voice == -1:
+        return list(samples[: min(n, int(sample_rate * 0.05))])
+
+    last_voice = first_voice
+    for i in range(n - 1, first_voice - 1, -1):
+        if abs(samples[i]) >= threshold:
+            last_voice = i
+            break
+
+    start = max(0, first_voice - lead_keep)
+    end = min(n, last_voice + trail_keep + 1)
+
+    out: list[float] = []
+    silent_run = 0
+    for i in range(start, end):
+        s = samples[i]
+        if abs(s) < threshold:
+            silent_run += 1
+            if silent_run <= max_internal_pause:
+                out.append(s)
+        else:
+            silent_run = 0
+            out.append(s)
+    return out
 
 
 def _float_samples_to_wav_bytes(samples: list[float], sample_rate: int) -> bytes:
@@ -357,7 +405,7 @@ class OfflineTtsManager:
                             dst.write(buf)
 
     def synthesize_wav(
-        self, text: str, lang_code: str, speed: float = 1.0
+        self, text: str, lang_code: str, speed: float = 1.0, voice_id: str | None = None
     ) -> tuple[bytes, str]:
         cleaned = (text or "").strip()
         if not cleaned:
@@ -366,8 +414,12 @@ class OfflineTtsManager:
             cleaned = cleaned[:5000]
         speed = max(0.5, min(2.0, float(speed)))
 
-        # 1) Try Sherpa-ONNX neural voice if runtime & voice pack are installed
-        pack = self.pick_installed_voice(lang_code)
+        # 1) Try explicit installed Sherpa voice if requested, otherwise best match for lang_code
+        pack: TtsVoiceSpec | None = None
+        if voice_id and voice_id in self.list_installed_ids():
+            pack = TTS_VOICES_BY_ID.get(voice_id)
+        if pack is None:
+            pack = self.pick_installed_voice(lang_code)
         if pack is not None and self.sherpa_available():
             wav_bytes = self._synth_sherpa(pack, cleaned, lang_code, speed)
             return wav_bytes, pack.engine_badge
@@ -451,7 +503,8 @@ class OfflineTtsManager:
             tts = self._loaded_tts
             audio = tts.generate(text, sid=sid, speed=speed)
 
-        return _float_samples_to_wav_bytes(audio.samples, audio.sample_rate)
+        tight = compress_speech_pauses(list(audio.samples), int(audio.sample_rate), speed=speed)
+        return _float_samples_to_wav_bytes(tight, audio.sample_rate)
 
     def _synth_os_offline(
         self, text: str, lang_code: str, speed: float

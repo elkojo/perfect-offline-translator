@@ -1248,6 +1248,7 @@ private fun DocumentsTab(
                         onClick = {
                             openDocPicker.launch(
                                 arrayOf(
+                                    "application/epub+zip",
                                     "application/pdf",
                                     "image/*",
                                     "application/vnd.oasis.opendocument.text",
@@ -1424,8 +1425,19 @@ private fun DocumentAudioReaderCard(
     s: UiStrings,
     vm: TranslatorViewModel,
 ) {
+    val context = LocalContext.current
     val extras = LocalAppThemeExtras.current
     val listState = rememberLazyListState()
+    var voiceMenuOpen by remember { mutableStateOf(false) }
+
+    val saveWavPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { uri ->
+        if (uri != null) {
+            vm.exportReaderWavTo(uri) { _, msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     LaunchedEffect(state.readerIndex, state.readerSections.size) {
         if (state.readerSections.isNotEmpty() && state.readerIndex in state.readerSections.indices) {
             listState.animateScrollToItem(state.readerIndex)
@@ -1511,7 +1523,7 @@ private fun DocumentAudioReaderCard(
             }
 
             if (state.readerSections.isNotEmpty()) {
-                // Voice language selector + Speed chips
+                // Voice language selector + explicit Installed Voice picker + Speed chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1532,6 +1544,68 @@ private fun DocumentAudioReaderCard(
                     )
                 }
 
+                // Explicit Installed Neural Voice Picker (lets user pick Lili, Coqui SK, Jirka ♂, Artur ♂, Kokoro directly!)
+                val installedVoicePacks = remember(state.installedVoiceIds) {
+                    TtsVoiceCatalog.voices.filter { it.id in state.installedVoiceIds }
+                }
+                if (installedVoicePacks.isNotEmpty()) {
+                    val activePackTitle = state.readerVoiceId
+                        ?.let { id -> installedVoicePacks.firstOrNull { it.id == id }?.title }
+                        ?: s.docReaderAutoVoice
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "${s.docReaderInstalledVoiceLabel}:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(
+                                onClick = { voiceMenuOpen = true },
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    activePackTitle,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = voiceMenuOpen,
+                                onDismissRequest = { voiceMenuOpen = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(s.docReaderAutoVoice) },
+                                    onClick = {
+                                        voiceMenuOpen = false
+                                        vm.setReaderVoiceId(null)
+                                    },
+                                )
+                                installedVoicePacks.forEach { pack ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (pack.id == state.readerVoiceId) "✓ ${pack.title}" else pack.title,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        },
+                                        onClick = {
+                                            voiceMenuOpen = false
+                                            vm.setReaderVoiceId(pack.id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1542,7 +1616,14 @@ private fun DocumentAudioReaderCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    listOf(0.8f to "0.8×", 1.0f to "1.0×", 1.25f to "1.25×", 1.5f to "1.5×").forEach { (spd, label) ->
+                    listOf(
+                        0.8f to "0.8×",
+                        1.0f to "1.0×",
+                        1.25f to "1.25×",
+                        1.5f to "1.5×",
+                        1.75f to "1.75×",
+                        2.0f to "2.0×",
+                    ).forEach { (spd, label) ->
                         FilterChip(
                             selected = kotlin.math.abs(state.readerSpeed - spd) < 0.05f,
                             onClick = { vm.setReaderSpeed(spd) },
@@ -1614,6 +1695,41 @@ private fun DocumentAudioReaderCard(
                         enabled = state.readerIsPlaying,
                     ) {
                         Icon(Icons.Default.Stop, contentDescription = s.stopAudioBtn)
+                    }
+                }
+
+                // Offline .wav Audiobook Export Row
+                if (state.isExportingReaderWav) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                state.readerExportLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = vm::cancelReaderWavExport) {
+                                Text(s.cancelBtn)
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { state.readerExportProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { saveWavPicker.launch(vm.defaultReaderWavFilename()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.docReaderSaveWavBtn)
                     }
                 }
 
@@ -1766,8 +1882,70 @@ private fun HistoryTab(
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = vm::clearTranslationMemory) { Text(s.clearCacheBtn) }
+        var showClearHistoryDialog by remember { mutableStateOf(false) }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = {
+                    vm.clearTranslationMemory { msg ->
+                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                    }
+                },
+            ) {
+                Text(s.clearCacheBtn)
+            }
+            if (state.history.isNotEmpty()) {
+                TextButton(
+                    onClick = { showClearHistoryDialog = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(s.clearHistoryBtn)
+                }
+            }
+        }
+
+        if (showClearHistoryDialog) {
+            AlertDialog(
+                onDismissRequest = { showClearHistoryDialog = false },
+                title = { Text(s.clearHistoryDialogTitle) },
+                text = { Text(s.clearHistoryDialogBody) },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showClearHistoryDialog = false
+                            vm.clearAllHistory(keepFavorites = true) { msg ->
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                    ) {
+                        Text(s.clearHistoryKeepFavBtn)
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { showClearHistoryDialog = false }) {
+                            Text(s.cancelBtn)
+                        }
+                        TextButton(
+                            onClick = {
+                                showClearHistoryDialog = false
+                                vm.clearAllHistory(keepFavorites = false) { msg ->
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text(s.clearHistoryAllBtn)
+                        }
+                    }
+                },
+            )
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

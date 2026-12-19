@@ -64,7 +64,7 @@ Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, 
 Get pre-packaged releases from **[offlinetranslator.app](https://offlinetranslator.app)** or **[GitHub Releases](https://github.com/wilderko/perfect-offline-translator/releases)**:
 
 ### Android
-- Download `perfect-offline-translator-v1.5.4-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
+- Download `perfect-offline-translator-v1.5.5-arm64-v8a.apk` (recommended for modern phones) or install via **[Zapstore](https://zapstore.dev/apps/app.offlinetranslator)**.
 - **100% offline engine bundled inside the APK (zero Google Play Services, GrapheneOS ready):** `llama.cpp` (ARMv9 NEON GGUF) + Apache-2.0 **Google LiteRT-LM** runtime + `Sherpa-ONNX` (ASR + VAD + TTS) + `Tesseract 5` OCR + `pdfbox-android`.
 - **Quality-First Automatic Model Selection on First Launch:**
   - **12–16 GB RAM Flagships**: **`TranslateGemma 4B (imatrix i1-Q6_K, 3.19 GB)`** — dedicated 55-language Google translator for maximum idiom & grammar accuracy.
@@ -86,8 +86,8 @@ Download `Perfect_Offline_Translator-x86_64.AppImage` from GitHub Releases, make
 
 **Or from `.tar.gz` archive:**
 ```bash
-tar xzf perfect-offline-translator-v1.5.4-linux.tar.gz
-cd perfect-offline-translator-v1.5.4-linux
+tar xzf perfect-offline-translator-v1.5.5-linux.tar.gz
+cd perfect-offline-translator-v1.5.5-linux
 pip install -r requirements.txt
 ollama pull translategemma:4b
 ./linux/install-linux-app.sh
@@ -106,8 +106,8 @@ nix run github:wilderko/perfect-offline-translator#cli      # CLI
 
 **Or script installer (Apple Silicon & Intel):**
 ```bash
-unzip perfect-offline-translator-v1.5.4-macos.zip
-cd perfect-offline-translator-v1.5.4-macos
+unzip perfect-offline-translator-v1.5.5-macos.zip
+cd perfect-offline-translator-v1.5.5-macos
 ./macos/install-macos.sh
 ```
 Compiles a native Mach-O launcher, ad-hoc signs `Perfect Offline Translator.app` into `/Applications`, sets up Python 3.10+ venv, runs a launch smoke test, and pulls `translategemma:12b` locally into Ollama.
@@ -118,7 +118,7 @@ Compiles a native Mach-O launcher, ad-hoc signs `Perfect Offline Translator.app`
 2. Double-click **`PerfectOfflineTranslator.exe`** — all data (`.\data\`) stays inside the unzipped folder (no `%LOCALAPPDATA%` or Registry writes).
 3. Uses existing local Ollama automatically, or run **`Setup-Portable-Ollama.bat`** once to unpack zero-admin portable Ollama into `.\ollama\` + `.\models\` inside the same folder!
 
-**Or script installer (`perfect-offline-translator-v1.5.4-windows.zip`):**
+**Or script installer (`perfect-offline-translator-v1.5.5-windows.zip`):**
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\windows\install-windows.ps1
 ```

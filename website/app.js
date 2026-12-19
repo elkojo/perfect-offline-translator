@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "1.5.4";
+  const VERSION = "1.5.5";
   const RELEASE_BASE = `https://github.com/wilderko/perfect-offline-translator/releases/download/v${VERSION}`;
 
   const EXAMPLE_SOURCES = [

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Perfect Offline Translator",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "100% offline highlight-to-translate powered by your local Perfect Offline Translator desktop app (55 languages, zero cloud).",
   "homepage_url": "https://offlinetranslator.app",
   "icons": {

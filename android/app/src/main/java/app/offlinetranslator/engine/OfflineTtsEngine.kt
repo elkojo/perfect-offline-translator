@@ -25,6 +25,9 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -40,6 +43,12 @@ data class TtsSpeakOutcome(
     val suggestedPackId: String? = null,
 )
 
+data class SynthesizedAudio(
+    val pcm16: ShortArray,
+    val sampleRate: Int,
+    val engineLabel: String,
+)
+
 /**
  * 100% offline Text-to-Speech engine for Android:
  * 1) Primary: Sherpa-ONNX on-device neural TTS (Kokoro-82M + Piper VITS + Coqui/Mimic3/MMS)
@@ -47,6 +56,90 @@ data class TtsSpeakOutcome(
  * 2) Automatic fallback: Android's built-in offline TextToSpeech engine (zero extra downloads).
  */
 class OfflineTtsEngine(private val context: Context) {
+    companion object {
+        /**
+         * Trims dead leading/trailing air and compresses overly long Piper/VITS internal pauses
+         * so audiobooks play smoothly even at 1.25x–2.0x speed.
+         */
+        fun compressSpeechPauses(
+            samples: FloatArray,
+            sampleRate: Int,
+            speed: Float = 1.0f,
+            threshold: Float = 0.008f,
+        ): ShortArray {
+            val n = samples.size
+            if (n == 0 || sampleRate <= 0) return ShortArray(0)
+            val spd = speed.coerceIn(0.6f, 2.0f)
+            val leadKeep = (sampleRate * 0.015f).toInt().coerceAtLeast(1)
+            val trailKeep = (sampleRate * 0.035f).toInt().coerceAtLeast(1)
+            val maxPauseSec = (0.18f / spd).coerceIn(0.08f, 0.22f)
+            val maxInternalPause = (sampleRate * maxPauseSec).toInt().coerceAtLeast(1)
+
+            var firstVoice = -1
+            for (i in 0 until n) {
+                val av = if (samples[i] < 0f) -samples[i] else samples[i]
+                if (av >= threshold) {
+                    firstVoice = i
+                    break
+                }
+            }
+            if (firstVoice == -1) {
+                val keep = minOf(n, (sampleRate * 0.05f).toInt())
+                return ShortArray(keep)
+            }
+
+            var lastVoice = firstVoice
+            for (i in n - 1 downTo firstVoice) {
+                val av = if (samples[i] < 0f) -samples[i] else samples[i]
+                if (av >= threshold) {
+                    lastVoice = i
+                    break
+                }
+            }
+
+            val start = (firstVoice - leadKeep).coerceAtLeast(0)
+            val end = (lastVoice + trailKeep + 1).coerceAtMost(n)
+            val tmp = ShortArray(end - start)
+            var outLen = 0
+            var silentRun = 0
+            for (i in start until end) {
+                val v = samples[i].coerceIn(-1f, 1f)
+                val av = if (v < 0f) -v else v
+                if (av < threshold) {
+                    silentRun++
+                    if (silentRun <= maxInternalPause) {
+                        tmp[outLen++] = (v * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                    }
+                } else {
+                    silentRun = 0
+                    tmp[outLen++] = (v * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                }
+            }
+            return if (outLen == tmp.size) tmp else tmp.copyOf(outLen)
+        }
+
+        internal fun buildWavHeader(sampleRate: Int, dataBytes: Long): ByteArray {
+            val totalDataLen = (dataBytes + 36L).coerceAtMost(0xFFFFFFFFL)
+            val clampedData = dataBytes.coerceAtMost(0xFFFFFFFFL)
+            val byteRate = sampleRate * 2 // mono 16-bit PCM
+            val bb = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+            bb.put("RIFF".toByteArray(Charsets.US_ASCII))
+            bb.putInt(totalDataLen.toInt())
+            bb.put("WAVE".toByteArray(Charsets.US_ASCII))
+            bb.put("fmt ".toByteArray(Charsets.US_ASCII))
+            bb.putInt(16) // PCM chunk size
+            bb.putShort(1) // PCM format
+            bb.putShort(1) // mono
+            bb.putInt(sampleRate)
+            bb.putInt(byteRate)
+            bb.putShort(2) // block align
+            bb.putShort(16) // bits per sample
+            bb.put("data".toByteArray(Charsets.US_ASCII))
+            bb.putInt(clampedData.toInt())
+            return bb.array()
+        }
+    }
+
     private val tag = "OfflineTtsEngine"
     val voicesDir: File = File(context.filesDir, "tts_voices").apply { mkdirs() }
 
@@ -266,6 +359,7 @@ class OfflineTtsEngine(private val context: Context) {
         langCode: String,
         speed: Float = 1.0f,
         preferredVoiceByLang: Map<String, String> = emptyMap(),
+        forcedVoiceId: String? = null,
         onEngineResolved: (TtsSpeakOutcome) -> Unit = {},
     ): TtsSpeakOutcome = withContext(Dispatchers.IO) {
         val cleaned = text.trim()
@@ -274,12 +368,11 @@ class OfflineTtsEngine(private val context: Context) {
         stop()
         stopRequested.set(false)
 
-        val installedIds = listInstalledVoiceIds()
-        val pack = TtsVoiceCatalog.pickInstalledForLanguage(langCode, installedIds, preferredVoiceByLang)
+        val pack = resolveSherpaPack(langCode, preferredVoiceByLang, forcedVoiceId)
 
         if (pack != null) {
             val outcome = TtsSpeakOutcome(
-                engineLabel = pack.engineBadge,
+                engineLabel = pack.title,
                 usedNeural = true,
                 suggestedPackId = null,
             )
@@ -300,13 +393,207 @@ class OfflineTtsEngine(private val context: Context) {
         outcome
     }
 
-    private suspend fun speakWithSherpa(
-        pack: TtsVoicePack,
+    private fun resolveSherpaPack(
+        langCode: String,
+        preferredVoiceByLang: Map<String, String>,
+        forcedVoiceId: String?,
+    ): TtsVoicePack? {
+        val installedIds = listInstalledVoiceIds()
+        if (!forcedVoiceId.isNullOrBlank() && forcedVoiceId in installedIds) {
+            TtsVoiceCatalog.findById(forcedVoiceId)?.let { return it }
+        }
+        return TtsVoiceCatalog.pickInstalledForLanguage(langCode, installedIds, preferredVoiceByLang)
+    }
+
+    /**
+     * Synthesize a paragraph into silence-trimmed PCM16 audio off the playback thread
+     * for seamless lookahead audiobook playback (returns null when falling back to system TTS).
+     */
+    suspend fun synthesizePcm(
         text: String,
         langCode: String,
-        speed: Float,
-    ) = ttsMutex.withLock {
-        if (stopRequested.get()) return@withLock
+        speed: Float = 1.0f,
+        preferredVoiceByLang: Map<String, String> = emptyMap(),
+        forcedVoiceId: String? = null,
+    ): SynthesizedAudio? = withContext(Dispatchers.IO) {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return@withContext null
+        val pack = resolveSherpaPack(langCode, preferredVoiceByLang, forcedVoiceId) ?: return@withContext null
+
+        ttsMutex.withLock {
+            if (!coroutineContext.isActive) return@withLock null
+            val (tts, sid) = prepareSherpaLocked(pack, langCode)
+            val sentences = splitIntoSpeechSentences(cleaned)
+            if (sentences.isEmpty()) return@withLock null
+
+            val chunks = mutableListOf<ShortArray>()
+            var sr = tts.sampleRate().coerceIn(8000, 48000)
+            val gapSamples = (sr * (0.065f / speed.coerceIn(0.6f, 2.0f)).coerceIn(0.03f, 0.1f)).toInt()
+
+            for ((idx, sentence) in sentences.withIndex()) {
+                if (!coroutineContext.isActive) return@withLock null
+                val audio = tts.generate(text = sentence, sid = sid, speed = speed.coerceIn(0.5f, 2.0f))
+                if (audio.samples.isEmpty()) continue
+                sr = audio.sampleRate.takeIf { it in 8000..48000 } ?: sr
+                val tight = compressSpeechPauses(audio.samples, sr, speed)
+                if (tight.isNotEmpty()) {
+                    if (chunks.isNotEmpty() && gapSamples > 0) {
+                        chunks += ShortArray(gapSamples)
+                    }
+                    chunks += tight
+                }
+            }
+            if (chunks.isEmpty()) return@withLock null
+            val totalLen = chunks.sumOf { it.size }
+            val merged = ShortArray(totalLen)
+            var pos = 0
+            for (c in chunks) {
+                System.arraycopy(c, 0, merged, pos, c.size)
+                pos += c.size
+            }
+            SynthesizedAudio(pcm16 = merged, sampleRate = sr, engineLabel = pack.title)
+        }
+    }
+
+    /** Play pre-synthesized PCM16 audio directly with minimal gap and instant cancellation. */
+    suspend fun playPreSynthesized(audio: SynthesizedAudio) = withContext(Dispatchers.IO) {
+        if (audio.pcm16.isEmpty()) return@withContext
+        stopRequested.set(false)
+        val sr = audio.sampleRate.coerceIn(8000, 48000)
+        val minBuf = AudioTrack.getMinBufferSize(
+            sr,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        ).coerceAtLeast(sr / 2 * 2)
+
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sr)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBuf * 2)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+
+        var totalFramesWritten = 0L
+        try {
+            activeTrack = track
+            track.play()
+            var offset = 0
+            val chunkSize = 4096
+            while (offset < audio.pcm16.size && !stopRequested.get() && coroutineContext.isActive) {
+                val toWrite = minOf(chunkSize, audio.pcm16.size - offset)
+                val written = track.write(audio.pcm16, offset, toWrite, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) break
+                offset += written
+                totalFramesWritten += written.toLong()
+            }
+            if (!stopRequested.get() && coroutineContext.isActive && totalFramesWritten > 0L) {
+                val padFrames = (sr * 5) / 100 // crisp 50ms tail so last syllable never clips
+                if (padFrames > 0) {
+                    val silence = ShortArray(padFrames)
+                    val written = track.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
+                    if (written > 0) totalFramesWritten += written.toLong()
+                }
+                val drainStart = System.currentTimeMillis()
+                while (!stopRequested.get() && coroutineContext.isActive && System.currentTimeMillis() - drainStart < 6000L) {
+                    val played = track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                    if (played >= totalFramesWritten) break
+                    try {
+                        Thread.sleep(15)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
+                try { track.stop() } catch (_: Throwable) {}
+            }
+        } finally {
+            if (activeTrack === track) activeTrack = null
+            try { track.release() } catch (_: Throwable) {}
+        }
+    }
+
+    /**
+     * Synthesize an entire list of document/book sections directly into a single offline RIFF/WAVE file
+     * on disk with constant memory usage and crisp speed-scaled pauses between paragraphs.
+     */
+    suspend fun exportSectionsToWav(
+        sections: List<String>,
+        langCode: String,
+        speed: Float = 1.0f,
+        preferredVoiceByLang: Map<String, String> = emptyMap(),
+        forcedVoiceId: String? = null,
+        outFile: File,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): TtsSpeakOutcome = withContext(Dispatchers.IO) {
+        val pack = resolveSherpaPack(langCode, preferredVoiceByLang, forcedVoiceId)
+            ?: error("No offline Sherpa-ONNX neural voice installed for '$langCode'. Download a voice in the Models tab first.")
+        if (sections.isEmpty()) error("No readable text sections to export.")
+
+        val spd = speed.coerceIn(0.5f, 2.0f)
+        val pauseSec = (0.14f / spd).coerceIn(0.07f, 0.20f)
+        var sampleRate = 22050
+        var totalDataBytes = 0L
+
+        ttsMutex.withLock {
+            val (tts, sid) = prepareSherpaLocked(pack, langCode)
+            sampleRate = tts.sampleRate().coerceIn(8000, 48000)
+            val paraPauseBytes = ByteArray((sampleRate * pauseSec).toInt() * 2)
+
+            RandomAccessFile(outFile, "rw").use { raf ->
+                raf.setLength(0L)
+                raf.write(buildWavHeader(sampleRate, 0L))
+
+                for ((idx, sec) in sections.withIndex()) {
+                    if (!coroutineContext.isActive) {
+                        outFile.delete()
+                        error("WAV export cancelled.")
+                    }
+                    onProgress(idx, sections.size)
+                    val sentences = splitIntoSpeechSentences(sec)
+                    for (sentence in sentences) {
+                        if (!coroutineContext.isActive) {
+                            outFile.delete()
+                            error("WAV export cancelled.")
+                        }
+                        val audio = tts.generate(text = sentence, sid = sid, speed = spd)
+                        if (audio.samples.isEmpty()) continue
+                        if (totalDataBytes == 0L && audio.sampleRate in 8000..48000) {
+                            sampleRate = audio.sampleRate
+                        }
+                        val pcm = compressSpeechPauses(audio.samples, sampleRate, spd)
+                        if (pcm.isNotEmpty()) {
+                            val bytes = ByteArray(pcm.size * 2)
+                            val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                            for (s in pcm) bb.putShort(s)
+                            raf.write(bytes)
+                            totalDataBytes += bytes.size.toLong()
+                        }
+                    }
+                    if (totalDataBytes > 0L && idx < sections.lastIndex) {
+                        raf.write(paraPauseBytes)
+                        totalDataBytes += paraPauseBytes.size.toLong()
+                    }
+                }
+                if (totalDataBytes == 0L) error("TTS produced empty audio.")
+                raf.seek(0L)
+                raf.write(buildWavHeader(sampleRate, totalDataBytes))
+            }
+        }
+        onProgress(sections.size, sections.size)
+        TtsSpeakOutcome(engineLabel = pack.title, usedNeural = true)
+    }
+
+    private fun prepareSherpaLocked(pack: TtsVoicePack, langCode: String): Pair<OfflineTts, Int> {
         val kokoroMapping = if (pack.type == TtsVoiceType.KOKORO_MULTI) {
             TtsVoiceCatalog.kokoroSpeakers[langCode]
                 ?: TtsVoiceCatalog.kokoroSpeakers[langCode.substringBefore('-')]
@@ -318,9 +605,19 @@ class OfflineTtsEngine(private val context: Context) {
             null, "en-us", "zh" -> ""
             else -> kokoroMapping.espeakLang
         }
-
         val tts = ensureSherpaLoadedLocked(pack, kokoroConfigLang)
         val sid = kokoroMapping?.speakerId ?: 0
+        return tts to sid
+    }
+
+    private suspend fun speakWithSherpa(
+        pack: TtsVoicePack,
+        text: String,
+        langCode: String,
+        speed: Float,
+    ) = ttsMutex.withLock {
+        if (stopRequested.get()) return@withLock
+        val (tts, sid) = prepareSherpaLocked(pack, langCode)
         val sentences = splitIntoSpeechSentences(text)
         if (sentences.isEmpty()) return@withLock
 
@@ -368,15 +665,9 @@ class OfflineTtsEngine(private val context: Context) {
                     created.play()
                 }
 
-                val pcm16 = ShortArray(samples.size)
-                var peak = 0f
-                for (i in samples.indices) {
-                    val v = samples[i].coerceIn(-1f, 1f)
-                    val av = if (v < 0f) -v else v
-                    if (av > peak) peak = av
-                    pcm16[i] = (v * 32767f).toInt().coerceIn(-32768, 32767).toShort()
-                }
-                Log.i(tag, "Sherpa TTS playing ${pcm16.size} samples @ ${sr}Hz (peak=%.3f)".format(peak))
+                val pcm16 = compressSpeechPauses(samples, sr, speed)
+                if (pcm16.isEmpty()) continue
+                Log.i(tag, "Sherpa TTS playing ${pcm16.size} trimmed samples @ ${sr}Hz (raw=${samples.size})")
 
                 var offset = 0
                 val chunkSize = 4096
@@ -396,7 +687,7 @@ class OfflineTtsEngine(private val context: Context) {
 
             val tr = track
             if (tr != null && !stopRequested.get() && totalFramesWritten > 0L) {
-                val padFrames = (trackSampleRate * 15) / 100
+                val padFrames = (trackSampleRate * 6) / 100
                 if (padFrames > 0) {
                     val silence = ShortArray(padFrames)
                     val written = tr.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
@@ -407,7 +698,7 @@ class OfflineTtsEngine(private val context: Context) {
                     val played = tr.playbackHeadPosition.toLong() and 0xFFFFFFFFL
                     if (played >= totalFramesWritten) break
                     try {
-                        Thread.sleep(25)
+                        Thread.sleep(15)
                     } catch (_: InterruptedException) {
                         break
                     }

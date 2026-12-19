@@ -143,8 +143,8 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, resolveDbNameW
         )
     }
 
-    fun clearTm() {
-        writableDatabase.delete("translation_memory", null, null)
+    fun clearTm(): Int {
+        return writableDatabase.delete("translation_memory", null, null)
     }
 
     // ---- History ----
@@ -222,6 +222,14 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, resolveDbNameW
 
     fun deleteHistory(id: Long) {
         writableDatabase.delete("history", "id = ?", arrayOf(id.toString()))
+    }
+
+    fun clearHistory(keepFavorites: Boolean = true): Int {
+        return if (keepFavorites) {
+            writableDatabase.delete("history", "favorite = 0", null)
+        } else {
+            writableDatabase.delete("history", null, null)
+        }
     }
 
     // ---- Glossary ----

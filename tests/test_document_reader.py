@@ -12,10 +12,12 @@ from unittest.mock import patch
 
 from docx import Document
 
-from offlinetranslator.documents import extract_document_text, split_text_for_reading
+from offlinetranslator.documents import extract_document_text, split_text_for_reading, translate_document
+from offlinetranslator.engine import TranslationEngine
+from offlinetranslator.ollama_client import ModelInfo, OllamaClient
 from offlinetranslator.server import create_app
 from offlinetranslator.storage import LocalStorage
-from offlinetranslator.tts import _float_samples_to_wav_bytes
+from offlinetranslator.tts import _float_samples_to_wav_bytes, compress_speech_pauses
 
 
 def _make_minimal_pdf(text: str) -> bytes:
@@ -72,6 +74,50 @@ def _make_odt(paragraphs: list[str], extra_xml_prefix: str = "") -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
         zf.writestr("content.xml", content_xml.encode("utf-8"))
+    return buf.getvalue()
+
+
+def _make_epub(
+    chapters: list[tuple[str, str]],
+    *,
+    lang: str = "sk",
+    spine_order: list[int] | None = None,
+    extra_entries: dict[str, bytes] | None = None,
+) -> bytes:
+    """Build a spec-compliant OCF EPUB archive with explicit spine ordering."""
+    order = spine_order if spine_order is not None else list(range(len(chapters)))
+    manifest_items = "\n".join(
+        f'    <item id="ch{i}" href="{name}" media-type="application/xhtml+xml"/>'
+        for i, (name, _) in enumerate(chapters)
+    )
+    spine_items = "\n".join(f'    <itemref idref="ch{idx}"/>' for idx in order)
+    container_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        "<rootfiles>"
+        '<rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+        "</rootfiles></container>"
+    )
+    opf_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        "<dc:title>Test Ebook</dc:title>"
+        f"<dc:language>{lang}</dc:language>"
+        "</metadata>"
+        f"<manifest>\n{manifest_items}\n</manifest>"
+        f"<spine>\n{spine_items}\n</spine>"
+        "</package>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        zf.writestr("META-INF/container.xml", container_xml.encode("utf-8"))
+        zf.writestr("OEBPS/content.opf", opf_xml.encode("utf-8"))
+        for name, xhtml in chapters:
+            zf.writestr(f"OEBPS/{name}", xhtml.encode("utf-8"))
+        for k, v in (extra_entries or {}).items():
+            zf.writestr(k, v)
     return buf.getvalue()
 
 
@@ -206,9 +252,151 @@ class TestDocumentReader(unittest.TestCase):
                 self.assertEqual(wf.getnchannels(), 1)
                 self.assertEqual(wf.getsampwidth(), 2)
                 self.assertEqual(wf.getframerate(), 22050)
-                # 2 sections × (400 speech frames + 220 ms natural pause)
-                expected_pause = int(22050 * 0.22)
+                # 2 sections × (400 speech frames + 160 ms natural pause at 1.0x)
+                expected_pause = int(22050 * 0.16)
                 self.assertEqual(wf.getnframes(), 2 * (400 + expected_pause))
+
+    def test_compress_speech_pauses_trims_dead_air(self) -> None:
+        sr = 1000
+        # 500ms lead silence + 200ms voice + 800ms internal pause + 200ms voice + 500ms trail silence
+        raw = [0.0] * 500 + [0.4] * 200 + [0.0] * 800 + [0.4] * 200 + [0.0] * 500
+        out = compress_speech_pauses(raw, sample_rate=sr, speed=1.5)
+        # At 1.5x, internal pause capped at 120ms, lead 15ms, trail 35ms -> total ~570 samples (vs 2200 raw!)
+        self.assertLess(len(out), 650)
+        self.assertGreaterEqual(len(out), 450)
+
+    def test_extract_epub_spine_order_entities_and_doctype(self) -> None:
+        ch_a = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Ignored</title>'
+            "<style>body { color: black; }</style></head><body>"
+            "<h1>Druhá kapitola</h1><p>Koniec knihy&hellip;</p></body></html>"
+        )
+        ch_b = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            "<!DOCTYPE html>"
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+            "<h1>Prvá kapitola</h1>"
+            "<p>Dobrý&nbsp;deň &mdash; toto je slovenská elektronická kniha.</p>"
+            "<script>alert('ignore');</script></body></html>"
+        )
+        # Put ch_b FIRST in spine even though filename 'z_first.xhtml' sorts after 'a_second.xhtml'
+        epub = _make_epub(
+            [("a_second.xhtml", ch_a), ("z_first.xhtml", ch_b)],
+            lang="sk",
+            spine_order=[1, 0],
+        )
+        res = extract_document_text(filename="roman.epub", content=epub, lang_hint="auto")
+        self.assertEqual(res.pages_count, 2)
+        self.assertEqual(res.detected_lang, "sk")
+        self.assertGreaterEqual(len(res.sections), 4)
+        self.assertEqual(res.sections[0], "Prvá kapitola")
+        self.assertIn("Dobrý deň — toto je slovenská elektronická kniha.", res.sections[1])
+        self.assertIn("Koniec knihy…", res.sections[-1])
+        self.assertFalse(any("alert" in s or "color: black" in s for s in res.sections))
+
+    def test_epub_xxe_entity_and_drm_blocked(self) -> None:
+        evil_xhtml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE html [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body><p>&xxe;</p></body></html>'
+        )
+        evil_epub = _make_epub([("ch1.xhtml", evil_xhtml)], lang="en")
+        with self.assertRaises(ValueError):
+            extract_document_text(filename="evil.epub", content=evil_epub, lang_hint="en")
+
+        drm_epub = _make_epub(
+            [("ch1.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"><body></body></html>')],
+            lang="en",
+            extra_entries={"META-INF/encryption.xml": b"<encryption/>"},
+        )
+        with self.assertRaisesRegex(ValueError, "DRM"):
+            extract_document_text(filename="drm.epub", content=drm_epub, lang_hint="en")
+
+    def test_translate_epub_and_flask_extract_endpoint(self) -> None:
+        ch1 = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+            '<html xmlns="http://www.w3.org/1999/xhtml"><body>'
+            '<p><img src="cover.jpg" alt="cover"/></p>'
+            '<h1 class="title">Chapter One</h1>'
+            "<p>Hello&nbsp;world &mdash; welcome to offline reading.</p>"
+            "</body></html>"
+        )
+        epub = _make_epub(
+            [("ch1.xhtml", ch1)],
+            lang="en",
+            extra_entries={"OEBPS/style.css": b"body { font-size: 1em; }"},
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            store = LocalStorage(Path(td) / "test.db")
+            app = create_app(storage=store)
+            client = app.test_client()
+
+            # Test Flask /api/documents/extract endpoint with .epub upload
+            r_ext = client.post(
+                "/api/documents/extract",
+                data={"file": (io.BytesIO(epub), "book.epub"), "lang": "en"},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(r_ext.status_code, 200)
+            payload = r_ext.get_json()
+            self.assertEqual(payload["pages_count"], 1)
+            self.assertIn("Chapter One", payload["sections"][0])
+
+            # Test full offline EPUB translation preserving OCF mimetype, CSS, and <img>
+            class _FakeClient(OllamaClient):
+                def __init__(self) -> None:
+                    super().__init__(base_url="http://127.0.0.1:11434")
+
+                def list_models(self):
+                    return [
+                        ModelInfo(
+                            name="translategemma:4b",
+                            size_bytes=3_300_000_000,
+                            parameter_size="4B",
+                            quantization="Q4_K_M",
+                            family="gemma3",
+                            capabilities=("completion",),
+                            is_cloud=False,
+                            is_embedding_only=False,
+                            is_translation_specialized=True,
+                            supports_thinking=False,
+                        )
+                    ]
+
+                def chat(self, model, messages, **kwargs):
+                    src = messages[-1]["content"].strip().splitlines()[-1]
+                    return f"[SK] {src}", {"eval_count": 5}
+
+            engine = TranslationEngine(storage=store, ollama=_FakeClient())
+            tr = translate_document(
+                engine,
+                filename="book.epub",
+                content=epub,
+                source_lang="en",
+                target_lang="sk",
+            )
+            self.assertEqual(tr.output_filename, "book_sk.epub")
+            self.assertEqual(tr.mime_type, "application/epub+zip")
+            self.assertEqual(tr.units_translated, 2)
+
+            with zipfile.ZipFile(io.BytesIO(tr.output_bytes), "r") as zout:
+                infos = zout.infolist()
+                self.assertEqual(infos[0].filename, "mimetype")
+                self.assertEqual(infos[0].compress_type, zipfile.ZIP_STORED)
+                self.assertIn("OEBPS/style.css", zout.namelist())
+                out_ch = zout.read("OEBPS/ch1.xhtml").decode("utf-8")
+                self.assertIn("cover.jpg", out_ch)
+                self.assertIn("[SK]", out_ch)
+                out_opf = zout.read("OEBPS/content.opf").decode("utf-8")
+                self.assertIn(">sk<", out_opf)
+
+            # Verify translated .epub can also be loaded straight into the offline voice reader
+            re_read = extract_document_text(filename=tr.output_filename, content=tr.output_bytes, lang_hint="sk")
+            self.assertTrue(any("[SK]" in sec for sec in re_read.sections))
 
 
 if __name__ == "__main__":

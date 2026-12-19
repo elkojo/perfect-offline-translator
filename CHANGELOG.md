@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.5.5 (2026-12-19)
+
+### Added
+- **📚 Full `.epub` E-Book Support (Audiobook Voice Reader & Whole-Book Offline Translation — Android & Desktop)**:
+  - Open any `.epub` e-book in the **Files / Documents** tab and tap **🔊 Read aloud** to listen chapter-by-chapter in exact `<spine>` reading order using your downloaded offline Sherpa-ONNX neural voices — zero LLM required.
+  - Translate entire `.epub` books completely offline into `<book>_<lang>.epub` while preserving chapters, CSS styles, cover images, OCF uncompressed `mimetype`, and updating `<dc:language>` metadata (with full Zip-Slip, XXE/ENTITY, and DRM detection guards).
+- **💾 Offline `.wav` Audiobook Export on Android**:
+  - Save any PDF, EPUB, DOCX, ODT, or TXT document directly into a single offline `.wav` audiobook file right from the Document Audio Reader card on Android (constant-memory streaming synthesis with live progress bar and cancel support).
+- **🎙️ Explicit Installed-Voice Picker + 2nd Slovak Voice (`Coqui VITS`)**:
+  - Pick any installed neural voice directly in the Audio Reader on both Android and Desktop (e.g., switch between `Slovenčina • Lili ♀`, new `Slovenčina • Coqui VITS`, `Čeština • Jirka ♂`, or `Slovenščina (Slovenian) • Artur ♂` in 1 tap). Clarified Slovenian vs. Slovak labels and added gender indicators across the voice catalog.
+- **🗑️ Android History Clear Button + Instant TM Cache Feedback**:
+  - Added a dedicated **Clear history** button with confirmation dialog (*Clear & keep ★ favorites* / *Delete all*) alongside clear Toast feedback when tapping **Clear TM cache** (showing exact cleared count while explaining history is preserved).
+
+### Improved
+- **⚡ Smooth Audiobook Playback & Eliminated Long Pauses**:
+  - Added smart DSP silence trimming & internal pause compression (`compressSpeechPauses`) on both Android and Desktop, cutting dead air between sentences/paragraphs (e.g., capping internal pauses at `120 ms` at `1.5×` speed).
+  - Added background **lookahead pre-synthesis** on Android (synthesizes paragraph `i+1` while paragraph `i` plays) and added **`1.75×` and `2.0×`** playback speed presets on both Android and Desktop.
+
 ## v1.5.4 (2026-12-19)
 
 ### Added
