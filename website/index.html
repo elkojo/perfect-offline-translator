@@ -31,7 +31,92 @@
 
   <link rel="icon" type="image/png" href="/assets/icon.png" />
   <link rel="apple-touch-icon" href="/assets/icon.png" />
-  <link rel="stylesheet" href="/styles.css?v=153" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs.txt Overview" />
+  <link rel="stylesheet" href="/styles.css?v=154" />
+
+  <!-- Structured Data (JSON-LD: SoftwareApplication + FAQPage for Google, Bing & AI Search) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://offlinetranslator.app/#software",
+        "name": "Perfect Offline Translator",
+        "alternateName": "Offline Translator",
+        "url": "https://offlinetranslator.app/",
+        "downloadUrl": "https://github.com/wilderko/perfect-offline-translator/releases/latest",
+        "installUrl": "https://github.com/wilderko/perfect-offline-translator/releases/latest",
+        "softwareVersion": "1.5.4",
+        "datePublished": "2026-12-12",
+        "dateModified": "2026-12-19",
+        "applicationCategory": "UtilitiesApplication",
+        "applicationSubCategory": "Translation & Offline AI",
+        "operatingSystem": "Android, GrapheneOS, Linux, macOS, Windows, Chrome, Firefox",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "image": "https://offlinetranslator.app/assets/og-preview.png?v=2",
+        "screenshot": "https://offlinetranslator.app/assets/og-preview.png?v=2",
+        "description": "100% offline, open-source context-aware neural AI translator, PDF & document audiobook voice reader, offline OCR, and live 2-way voice interpreter across 55 languages — comparable to DeepL with zero cloud traffic and zero Google Play Services.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "100% offline context-aware neural translation across 55 languages (Google TranslateGemma 4B & Tencent Hy-MT3)",
+          "100% offline PDF & document voice reader (audiobook mode) with Sherpa-ONNX neural voices and WAV export",
+          "Offline OCR for scanned image-only PDFs and photos up to 150 MB via bundled Tesseract 5",
+          "Official Chrome Web Store & Firefox Add-ons highlight-to-translate extensions (zero cloud traffic)",
+          "100% offline speech recognition (Parakeet-TDT 0.6B v3, Whisper Large-v3-Turbo, Silero VAD) & live 2-way interpreter",
+          "Zero Google Play Services, GrapheneOS ready, with Offline Network Lockdown kill-switch",
+          "Android APK & Zapstore, Linux AppImage & Nix Flake, macOS Apple Silicon DMG, Windows Portable ZIP"
+        ],
+        "sameAs": [
+          "https://github.com/wilderko/perfect-offline-translator",
+          "https://chromewebstore.google.com/detail/perfect-offline-translato/egbgdaglhpioimiacjcoebjnahcibcfa",
+          "https://addons.mozilla.org/firefox/addon/perfect-offline-translator/",
+          "https://zapstore.dev/apps/app.offlinetranslator"
+        ],
+        "author": {
+          "@type": "Organization",
+          "name": "Perfect Offline Translator",
+          "url": "https://offlinetranslator.app/"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://offlinetranslator.app/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does Perfect Offline Translator send any text, PDFs, or audio to the cloud?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. All translation, OCR, speech recognition, and neural text-to-speech run 100% locally on your device. Even the Chrome and Firefox browser extensions communicate exclusively with local loopback 127.0.0.1. After downloading your offline packs, you can enable Offline Network Lockdown and revoke the OS Network permission completely."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can Perfect Offline Translator read PDF documents aloud offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Open the Files tab on Android or Desktop, pick any PDF (including scanned image-only PDFs via offline OCR), DOCX, ODT, or TXT document, and tap Read aloud to play it sequentially with downloaded Sherpa-ONNX neural voices, speed control, tap-to-jump paragraphs, and offline WAV export on Desktop."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on GrapheneOS without Google Play Services?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The Android APK bundles llama.cpp, Apache-2.0 Google LiteRT-LM with zero Play Services, Sherpa-ONNX TTS/ASR, and Tesseract 5 OCR. It is also distributed on Zapstore and supports air-gapped operation after initial model download."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <header class="site-header">
@@ -478,6 +563,6 @@
   </footer>
 
   <div id="toast" class="toast hidden" role="status"></div>
-  <script src="/app.js?v=153e"></script>
+  <script src="/app.js?v=154"></script>
 </body>
 </html>

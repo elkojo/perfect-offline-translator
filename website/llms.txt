@@ -1,0 +1,43 @@
+# Perfect Offline Translator
+
+> 100% offline, open-source (MIT) context-aware AI translator, document/PDF voice reader (audiobook mode), offline OCR, and real-time voice interpreter — comparable in translation quality to DeepL and Google Translate, with zero cloud traffic, zero tracking, and zero Google Play Services.
+
+- Website: https://offlinetranslator.app/
+- Source Code (MIT): https://github.com/wilderko/perfect-offline-translator
+- Latest Release: https://github.com/wilderko/perfect-offline-translator/releases/latest
+- Current Version: v1.5.4 (2026-12-19)
+- Privacy Policy: https://offlinetranslator.app/privacy.html
+
+## Official Distribution Channels
+
+- [Chrome Web Store Extension (Chrome, Brave, Edge, Vivaldi)](https://chromewebstore.google.com/detail/perfect-offline-translato/egbgdaglhpioimiacjcoebjnahcibcfa): Strict `activeTab` + `scripting` MV3 extension (zero broad host permissions, zero cloud bytes) connecting to local loopback `127.0.0.1` ports `8765–8769`.
+- [Firefox Add-ons (AMO)](https://addons.mozilla.org/firefox/addon/perfect-offline-translator/): Official Firefox & LibreWolf highlight-to-translate extension powered by the local desktop app.
+- [Zapstore (Android / GrapheneOS)](https://zapstore.dev/apps/app.offlinetranslator): Decentralized Nostr-signed Android distribution with zero Google Play Services.
+- [GitHub Releases (Android APK, Linux AppImage & binary, Windows Portable ZIP & EXE, macOS Apple Silicon DMG)](https://github.com/wilderko/perfect-offline-translator/releases/latest)
+- [1-Line Linux Installer](https://offlinetranslator.app/install.sh): `curl -fsSL https://offlinetranslator.app/install.sh | bash`
+
+## Core Capabilities (100% On-Device / Air-Gapped Ready)
+
+- **Context-Aware Neural Translation (55 Languages)**: Uses open-weight Google TranslateGemma 4B (imatrix i1-Q6_K / i1-Q4_K_M on Android; `translategemma:4b` default and optional `translategemma:12b` on Desktop via local Ollama) plus lightweight Tencent Hy-MT3 1.8B for 4–6 GB RAM phones. Preserves idioms, formality/tone presets, custom domain context, glossaries, and code/URL placeholders.
+- **100% Offline PDF & Document Voice Reader (Audiobook Mode)**: Upload any `.pdf` (text or scanned via offline OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, or image in the Files tab and tap **Read aloud** using downloaded Sherpa-ONNX neural voices — zero LLM required, Play/Pause, Next/Prev, tap-to-jump paragraphs, speed (`0.8×–1.5×`), and full-document `.wav` audiobook export on Desktop.
+- **Offline Document & Scanned PDF Translation (up to 150 MB)**: Translates `.pdf` (including image-only scanned PDFs via bundled open-source Tesseract 5 OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, and photos while preserving document styles, tables, and embedded images.
+- **Offline Neural TTS & Live 2-Way Speech Interpreter (ASR)**: Powered by Sherpa-ONNX (Kokoro-82M Studio Multi-Lang + Piper VITS across 47+ languages; NVIDIA Parakeet-TDT 0.6B v3 + OpenAI Whisper Large-v3-Turbo + Silero VAD v5).
+- **Hardware Acceleration & Air-Gap Security**: Bundled `llama.cpp` (ARMv9 NEON) + Apache-2.0 Google LiteRT-LM runtime (Tensor NPU/GPU, zero Play Services), in-app **Offline Network Lockdown**, and 1-tap OS Network permission revocation guide for GrapheneOS / Android.
+- **Desktop Ergonomics & Themes**: 3 themes (Carbon OLED black, Snow white, Neon Cypherpunk), optional opt-in DeepL-style `Ctrl+C+C` Quick-Translate hotkey, and floating **Highlight-to-Translate** overlay on Android (`Perfect Translate` text selection action).
+
+## Supported Platforms
+
+- **Android (API 26+ / GrapheneOS ready)**: Standalone signed APKs (`arm64-v8a`, `universal`) and Zapstore.
+- **Linux**: Portable `x86_64.AppImage`, standalone binary, 1-line installer, GTK 4 / Web UI / CLI, and Nix Flake (`nix run github:wilderko/perfect-offline-translator`).
+- **Windows 10/11**: True Portable ZIP (`PerfectOfflineTranslator.exe`, unzip-and-run with zero install/admin/Registry writes + optional zero-admin portable Ollama) and standalone `.exe`.
+- **macOS (Apple Silicon & Intel)**: Native `Perfect-Offline-Translator-macos-arm64.dmg` drag-to-Applications bundle and universal script installer.
+
+## Supported Languages (55 Production Languages)
+
+Arabic (Saudi Arabia, Egypt), Bengali, Bulgarian, Catalan, Chinese (Simplified, Traditional), Croatian, Czech, Danish, Dutch, English, Estonian, Filipino, Finnish, French (France, Canada), German, Greek, Gujarati, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Korean, Latvian, Lithuanian, Malayalam, Marathi, Norwegian, Persian, Polish, Portuguese (Europe, Brazil), Punjabi, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish (Spain, Mexico), Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
+
+## Why Users Choose Perfect Offline Translator
+
+- True DeepL-class contextual translation (idioms, tone, technical prose) that works completely offline in Airplane Mode.
+- Strictly zero telemetry, zero accounts, zero API keys, zero subscription fees, MIT open-source license.
+- Private alternative to DeepL, Google Translate, and cloud PDF/voice-reader services for journalists, lawyers, engineers, security researchers, travelers, and GrapheneOS/Linux users.

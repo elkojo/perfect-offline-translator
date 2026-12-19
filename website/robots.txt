@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+
+# Explicitly welcome AI search & discovery crawlers
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+Sitemap: https://offlinetranslator.app/sitemap.xml
+# AI / LLM structured overview: https://offlinetranslator.app/llms.txt
