@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.5.4 (2026-12-19)
+
+### Added
+- **🔊 100% Offline PDF & Document Voice Reader (Audiobook Mode) — Android & Desktop**:
+  - Open the **Files / Documents** tab, pick any `.pdf` (text or scanned via offline OCR), `.docx`, `.odt`, `.txt`, `.md`, `.srt/.vtt`, or image, and tap **🔊 Read aloud** to listen immediately using your downloaded Sherpa-ONNX neural voices (e.g., Slovak `sk_SK-lili-medium`, Kokoro-82M, Piper VITS) — **zero LLM translation required, 100% offline & Network-Lockdown safe**.
+  - **🔊 Listen on translated documents**: play any freshly translated document aloud directly from the result card in the target language.
+  - **Full Audiobook Controls**: `⏮ / ▶ / ⏸ / ⏭ / ⏹`, interactive clickable paragraph list with auto-scroll, instant voice language switching, playback speed (`0.8× / 1.0× / 1.25× / 1.5×`), lookahead gapless playback, and **💾 Save `.wav`** full-document offline audiobook export on Desktop (`/api/documents/extract`, `/api/documents/jobs/<id>/sections`, `/api/tts/export`).
+- **🌐 Official Chrome Web Store & Firefox Add-ons (AMO) Browser Extensions**:
+  - Highlight-to-translate directly in Chrome, Brave, Edge, Vivaldi, and Firefox with zero cloud traffic — auto-discovers the running Desktop app across shared loopback ports (`8765–8769`, `18765–18766`).
+- **⚡ Faster Desktop Default Model & Shared Port Pool**:
+  - Desktop now defaults to **`translategemma:4b`** for fast local responses (with `translategemma:12b` remaining available on demand in Settings/Models) and deterministic loopback port negotiation (`8765–8769`).
+- **🍎 macOS Native `.dmg` & Launch Reliability Fixes**:
+  - Native compiled Mach-O launcher, ad-hoc signing, quarantine stripping, Python 3.10+ discovery, and Bash 3.2 compatibility.
+
 ## v1.5.3 (2026-12-15)
 
 ### Fixed

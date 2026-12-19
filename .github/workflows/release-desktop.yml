@@ -161,7 +161,7 @@ jobs:
           exec "$HERE/usr/bin/perfect-offline-translator" "$@"
           EOF
           chmod +x AppDir/AppRun
-          curl -fL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o appimagetool.AppImage
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o appimagetool.AppImage
           chmod +x appimagetool.AppImage
           ARCH=x86_64 ./appimagetool.AppImage --appimage-extract-and-run AppDir dist/Perfect_Offline_Translator-x86_64.AppImage
           chmod +x dist/Perfect_Offline_Translator-x86_64.AppImage
